@@ -13,12 +13,12 @@ The app ships with a full **English / Russian** UI (English by default) — swit
 
 | | |
 |---|---|
-| ![Setup](assets/screenshots/01-setup-en.png) | ![Models](assets/screenshots/02-models-en.png) |
+| ![Setup](assets/screenshots/app-setup.png) | ![Models](assets/screenshots/app-models.png) |
 | **One-click engine install** with GPU check and diagnostics | **Model catalog** with live Hugging Face listings and resumable downloads |
-| ![Chat](assets/screenshots/03-chat-en.png) | ![Help](assets/screenshots/05-help-en.png) |
+| ![Chat](assets/screenshots/app-chat.png) | ![Help](assets/screenshots/app-help.png) |
 | **Streaming chat** with conversations, parameters and token stats | **Built-in help**: step-by-step guide right inside the app |
 
-More: [server control](assets/screenshots/04-server-en.png) · the app also has a built-in help tab (❓) explaining every step in plain language.
+More: [server control](assets/screenshots/app-server.png) · the app also has a built-in help tab (❓) explaining every step in plain language.
 
 ## Install
 

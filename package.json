@@ -1,7 +1,7 @@
 {
   "name": "basalt-ui",
   "productName": "Basalt Hub",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Desktop app for the Basalt local LLM engine: download, install and chat",
   "author": "Nero-Dark <darknero1337@gmail.com>",
   "license": "MIT",
@@ -27,6 +27,8 @@
     "vite": "^7.0.0"
   },
   "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
     "extract-zip": "^2.0.1"
   },
   "build": {
@@ -49,7 +51,9 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "artifactName": "${productName}-${version}-win-${arch}-setup.${ext}"
@@ -64,7 +68,10 @@
       "target": [
         {
           "target": "dmg",
-          "arch": ["x64", "arm64"]
+          "arch": [
+            "x64",
+            "arm64"
+          ]
         }
       ],
       "category": "public.app-category.developer-tools",
@@ -74,11 +81,15 @@
       "target": [
         {
           "target": "deb",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         },
         {
           "target": "AppImage",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "category": "Utility",
