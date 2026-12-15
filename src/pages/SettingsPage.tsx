@@ -89,7 +89,7 @@ export default function SettingsPage({
         <div className="card">
           <h3>О приложении</h3>
           <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.6, margin: 0 }}>
-            <b>Basalt Hub</b> — графическая оболочка для движка локального вывода{' '}
+            <b>Basalt Hub</b> — независимая оболочка для движка локального вывода{' '}
             <a
               href="https://github.com/jesdga95/basalt"
               onClick={(e) => {
@@ -99,10 +99,12 @@ export default function SettingsPage({
             >
               Basalt
             </a>{' '}
-            (MIT). Движок требует видеокарту NVIDIA Blackwell (RTX 50-й серии) и драйвер R580+.
+            (MIT). Приложение не аффилировано с авторами движка; название используется для описания
+            совместимости. Движок и модели скачиваются с официальных источников (GitHub, Hugging Face) и
+            подпадают под их лицензии.
             <br />
-            Скачанные модели хранятся на Hugging Face и остаются вашими; всё общение идёт напрямую с вашим
-            компьютером.
+            Движок требует видеокарту NVIDIA Blackwell (RTX 50-й серии) и драйвер R580+.
+            Всё общение идёт напрямую с вашим компьютером.
           </p>
         </div>
       </div>
