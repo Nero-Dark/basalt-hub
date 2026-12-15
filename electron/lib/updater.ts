@@ -1,8 +1,8 @@
-import { app, ipcMain, shell, type BrowserWindow } from 'electron';
+﻿import { app, ipcMain, shell, type BrowserWindow } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { spawn, execFileSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { downloadFile } from './http';
 import { tMain } from './i18n';
 import { stopServerQuiet } from './server';
@@ -111,6 +111,76 @@ export async function autoCheckAndNotify(getWin: () => BrowserWindow | null) {
   }
 }
 
+/**
+ * The upgrade helper for Windows. Runs from %TEMP% (survives the app's exit):
+ *   1. waits until the app process is really gone (bounded — proceeds anyway)
+ *   2. launches the downloaded installer WITH its wizard — the user clicks through
+ *      SmartScreen / the setup pages themselves
+ * No silent uninstall step on purpose: the per-user NSIS installer overwrites the
+ * same install dir and the same registry uninstall key, and the silent uninstaller
+ * was seen hanging forever (an old batch chain blocked on `Uninstall /S` and the
+ * installer never launched, so the update looked "dead"). Simple beats clever.
+ * Every step is logged to a persistent file (the app data dir), so a failed
+ * update can always be diagnosed. Pure PowerShell instead of a .bat wrapper:
+ * no cmd quoting traps, real try/catch, single log writer. ASCII only.
+ * Parameters arrive as a JSON blob in the BASALT_UPDATE_PARAMS env var — passing
+ * them as -File arguments breaks when a value starts with '-' (PowerShell's -File
+ * parser treats it as another parameter name).
+ */
+const UPDATE_PS1 = [
+  '$cfg = $null',
+  'try { $cfg = $env:BASALT_UPDATE_PARAMS | ConvertFrom-Json } catch { }',
+  'if (-not $cfg) { exit 1 }',
+  '$AppPid = [int]$cfg.AppPid',
+  '$Installer = [string]$cfg.Installer',
+  '$Log = [string]$cfg.Log',
+  '',
+  'function Write-Log {',
+  '  param([string]$Message)',
+  '  try {',
+  "    ('[{0}] {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Message) | Add-Content -LiteralPath $Log",
+  '  } catch {',
+  '    # logging must never break the upgrade',
+  '  }',
+  '}',
+  '',
+  'Write-Log "upgrade started, waiting for pid $AppPid"',
+  '',
+  '# 1. wait until the app is really gone (bounded; we proceed even if it is not)',
+  'for ($i = 0; $i -lt 30; $i++) {',
+  '  if (-not (Get-Process -Id $AppPid -ErrorAction SilentlyContinue)) { break }',
+  '  Start-Sleep -Seconds 1',
+  '}',
+  'if (Get-Process -Id $AppPid -ErrorAction SilentlyContinue) {',
+  "  Write-Log 'app still running after 30s, launching the installer anyway'",
+  '} else {',
+  "  Write-Log 'app exited'",
+  '}',
+  '',
+  '# give Windows a moment to release file locks held by the dying app',
+  'Start-Sleep -Seconds 2',
+  '',
+  '# 2. launch the installer — the user clicks through SmartScreen and the wizard',
+  'Write-Log "starting installer: $Installer"',
+  'if (-not (Test-Path -LiteralPath $Installer)) {',
+  '  Write-Log "installer file is missing: $Installer"',
+  '} else {',
+  '  try {',
+  '    Start-Process -FilePath $Installer -WorkingDirectory (Split-Path -Parent $Installer)',
+  "    Write-Log 'installer launched'",
+  '  } catch {',
+  '    Write-Log "installer failed to start: $($_.Exception.Message)"',
+  '  }',
+  '}',
+  '',
+  '# best effort self-cleanup; the app also purges the temp dir on its next startup',
+  'try {',
+  '  Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue',
+  '} catch {',
+  '}',
+  '',
+].join('\r\n');
+
 export function registerUpdaterIpc(getWin: () => BrowserWindow | null) {
   // drop installer leftovers from earlier update attempts on startup
   cleanupStaleInstaller();
@@ -162,53 +232,44 @@ export function registerUpdaterIpc(getWin: () => BrowserWindow | null) {
       // small delay so the IPC response reaches the renderer before the app quits
       await new Promise((r) => setTimeout(r, 300));
 
-      const uninstaller = findOldUninstaller();
       const installer = downloadedPath;
-      // The upgrade runs from a .bat file that survives our exit:
-      // wait until this process is really gone -> silently uninstall the old copy -> run the installer.
-      // NOTE: spawn WITHOUT detached:true — on Windows DETACHED_PROCESS makes cmd.exe get a
-      // fresh console and the "hide window" flag is ignored, which flashed terminal windows.
-      // The uninstall keeps user data (no deleteAppDataOnUninstall), so settings/conversations survive.
-      const uninstallCmd = uninstaller ? `call "${uninstaller.path}" /S ${uninstaller.flags}`.trimEnd() : '';
-      const batPath = path.join(UPDATE_TMP_DIR, 'apply-update.bat');
-      const bat = [
-        '@echo off',
-        'setlocal',
-        `set "LOG=%~dp0update.log"`,
-        `echo [%DATE% %TIME%] upgrade started, waiting for pid %1 >> "%LOG%"`,
-        'set /a N=0',
-        ':waitloop',
-        'set /a N+=1',
-        `if %N% gtr 90 ( echo [%DATE% %TIME%] wait timeout, proceeding >> "%LOG%" & goto proceed )`,
-        `tasklist /FI "PID eq %1" 2>nul | findstr /C:"%1" >nul`,
-        'if %errorlevel%==0 (',
-        '  ping -n 2 127.0.0.1 >nul',
-        '  goto waitloop',
-        ')',
-        ':proceed',
-        `echo [%DATE% %TIME%] app exited >> "%LOG%"`,
-        uninstaller
-          ? [
-              `if exist "${uninstaller.path}" (`,
-              `  echo [%DATE% %TIME%] uninstalling >> "%LOG%"`,
-              `  ${uninstallCmd} >> "%LOG%" 2>&1`,
-              `  echo [%DATE% %TIME%] uninstall exit code %errorlevel% >> "%LOG%"`,
-              ')',
-            ].join('\r\n')
-          : `echo [%DATE% %TIME%] no old uninstaller found >> "%LOG%"`,
-        'ping -n 4 127.0.0.1 >nul',
-        `echo [%DATE% %TIME%] starting installer >> "%LOG%"`,
-        `start "" "${installer}"`,
-        `echo [%DATE% %TIME%] done >> "%LOG%"`,
-        'del "%~f0"',
-      ].join('\r\n');
-      fs.writeFileSync(batPath, bat, 'utf8');
-      const helper = spawn(process.env.COMSPEC || 'cmd.exe', ['/c', batPath, String(process.pid)], {
-        windowsHide: true,
-        stdio: 'ignore',
-        cwd: UPDATE_TMP_DIR,
+      // The upgrade runs from a PowerShell script that survives our exit (see UPDATE_PS1):
+      // it waits for us to really quit, then opens the installer for the user.
+      // Spawn WITHOUT detached:true — DETACHED_PROCESS gives the helper a fresh console
+      // and the "hide window" flag is ignored, which flashed terminal windows.
+      // User data (settings/conversations) is never touched.
+      const logPath = path.join(app.getPath('userData'), 'update.log');
+      fs.mkdirSync(path.dirname(logPath), { recursive: true });
+      const ps1Path = path.join(UPDATE_TMP_DIR, 'apply-update.ps1');
+      fs.writeFileSync(ps1Path, UPDATE_PS1, 'utf8');
+      const params = JSON.stringify({
+        AppPid: process.pid,
+        Installer: installer,
+        Log: logPath,
       });
-      helper.unref();
+      try {
+        const helper = spawn(
+          'powershell.exe',
+          ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ps1Path],
+          {
+            windowsHide: true,
+            stdio: 'ignore',
+            cwd: UPDATE_TMP_DIR,
+            env: { ...process.env, BASALT_UPDATE_PARAMS: params },
+          },
+        );
+        helper.on('error', (err) => {
+          try {
+            fs.appendFileSync(logPath, `[${new Date().toISOString()}] spawn failed: ${String(err)}\n`);
+          } catch {
+            /* ignore */
+          }
+        });
+        helper.unref();
+      } catch (err) {
+        installing = false;
+        return { ok: false, error: String(err instanceof Error ? err.message : err) };
+      }
       app.quit();
       return { ok: true };
     }
@@ -217,59 +278,4 @@ export function registerUpdaterIpc(getWin: () => BrowserWindow | null) {
     await shell.openPath(downloadedPath);
     return { ok: true };
   });
-}
-
-/**
- * Locate the uninstaller of a previously installed copy (by DisplayName), so the
- * upgrade can remove it silently first — no second version left next to the new one.
- * Also returns the extra flags from the registry UninstallString (e.g. /currentuser —
- * dropping it makes the per-user uninstaller take the machine-wide path and fail).
- */
-function findOldUninstaller(): { path: string; flags: string } | null {
-  if (process.platform !== 'win32') return null;
-  const roots = [
-    'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
-    'HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
-    'HKLM\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
-  ];
-  const regQuery = (args: string[]): string => {
-    try {
-      return execFileSync('reg', args, { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
-    } catch {
-      return ''; // exit code 1 = nothing found / key missing
-    }
-  };
-  for (const root of roots) {
-    // substring search: electron-builder writes DisplayName as "Basalt Hub <version>"
-    const out = regQuery(['query', root, '/s', '/f', 'Basalt Hub', '/d']);
-    const keys = new Set<string>();
-    for (const line of out.split(/\r?\n/)) {
-      const m = line.match(/^(HKEY_[^\r\n]+?)\s*$/);
-      if (m) keys.add(m[1].trim());
-    }
-    for (const key of keys) {
-      // make sure it really is our app, not something whose data merely mentions the name
-      const dn = regQuery(['query', key, '/v', 'DisplayName']);
-      if (!/DisplayName\s+REG_SZ\s+Basalt Hub\b/i.test(dn)) continue;
-      const val = regQuery(['query', key, '/v', 'UninstallString']);
-      const m = val.match(/UninstallString\s+REG_[A-Z_]+\s+(.+)\r?\n?/);
-      if (!m) continue;
-      const rawAll = m[1].trim();
-      let exe = '';
-      let flags = '';
-      if (rawAll.startsWith('"')) {
-        const end = rawAll.indexOf('"', 1);
-        if (end > 1) {
-          exe = rawAll.slice(1, end);
-          flags = rawAll.slice(end + 1).trim();
-        }
-      } else {
-        const parts = rawAll.split(/\s+/);
-        exe = parts[0];
-        flags = parts.slice(1).join(' ');
-      }
-      if (exe && fs.existsSync(exe)) return { path: exe, flags };
-    }
-  }
-  return null;
 }

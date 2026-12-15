@@ -101,6 +101,7 @@ function UpdateBanner() {
   };
 
   const install = async () => {
+    if (!confirm(t('update.confirmInstall'))) return;
     const res = (await window.basalt.installUpdate()) as { ok: boolean; error?: string };
     if (!res.ok) {
       setState('error');

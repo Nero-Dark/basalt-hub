@@ -352,6 +352,10 @@ const D: Record<string, Entry> = {
   'update.button': ['⬇ Update', '⬇ Обновить'],
   'update.downloading': ['Downloading {0}%…', 'Скачиваю {0}%…'],
   'update.install': ['Install and restart', 'Установить и перезапустить'],
+  'update.confirmInstall': [
+    'The app will close in a moment. In a few seconds the installer window will open — just follow its steps. If Windows shows a security warning, click "More info" → "Run anyway". Your settings and conversations are kept.\n\nContinue?',
+    'Сейчас приложение закроется. Через несколько секунд откроется окно установщика — просто следуй его шагам. Если Windows покажет предупреждение безопасности, нажми «Подробнее» → «Выполнить в любом случае». Настройки и диалоги сохранятся.\n\nПродолжить?',
+  ],
   'update.later': ['Later', 'Позже'],
   'update.failed': ['Update error: {0}', 'Ошибка обновления: {0}'],
   'update.check': ['Check for updates', 'Проверить обновления'],
