@@ -86,6 +86,14 @@ const api = {
   // integrations
   applyOpencode: () => ipcRenderer.invoke('integrations:apply-opencode'),
   opencodePath: () => ipcRenderer.invoke('integrations:opencode-path'),
+
+  // app updates
+  checkUpdate: (force?: boolean) => ipcRenderer.invoke('updater:check', force),
+  downloadUpdate: () => ipcRenderer.invoke('updater:download'),
+  installUpdate: () => ipcRenderer.invoke('updater:install'),
+  onUpdateAvailable: (cb: (info: { current: string; latest: string; url: string; downloadable: boolean }) => void) =>
+    on('updater:available', cb),
+  onUpdateProgress: (cb: (p: { percent?: number }) => void) => on('updater:progress', cb),
 };
 
 contextBridge.exposeInMainWorld('basalt', api);

@@ -32,6 +32,100 @@ export interface ServerStatus {
   port: number;
 }
 
+interface UpdateInfo {
+  current: string;
+  latest: string;
+  available: boolean;
+  url: string;
+  downloadable: boolean;
+}
+
+function UpdateBanner() {
+  const { t } = useI18n();
+  const [info, setInfo] = useState<UpdateInfo | null>(null);
+  const [dismissed, setDismissed] = useState<string | null>(() => localStorage.getItem('update-dismissed'));
+  const [state, setState] = useState<'idle' | 'downloading' | 'ready' | 'error'>('idle');
+  const [percent, setPercent] = useState(0);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    // active check on mount (cached in main process) — the IPC event alone can race the renderer startup
+    window.basalt
+      .checkUpdate()
+      .then((r) => {
+        const res = r as { ok: boolean; info?: UpdateInfo };
+        if (res.ok && res.info?.available) setInfo(res.info);
+      })
+      .catch(() => {});
+    const off = window.basalt.onUpdateAvailable((i) => setInfo(i as UpdateInfo));
+    const offP = window.basalt.onUpdateProgress((p) => {
+      if (typeof p.percent === 'number') {
+        setPercent(p.percent);
+        if (p.percent >= 100) setState('ready');
+      }
+    });
+    return () => {
+      off();
+      offP();
+    };
+  }, []);
+
+  if (!info || !info.available || dismissed === info.latest) return null;
+
+  const startDownload = async () => {
+    if (!info.downloadable) {
+      window.basalt.openExternal(info.url);
+      return;
+    }
+    setState('downloading');
+    setError('');
+    const res = (await window.basalt.downloadUpdate()) as { ok: boolean; error?: string };
+    if (!res.ok) {
+      setState('error');
+      setError(res.error ?? '');
+    } else {
+      setState('ready');
+    }
+  };
+
+  const install = async () => {
+    const res = (await window.basalt.installUpdate()) as { ok: boolean; error?: string };
+    if (!res.ok) {
+      setState('error');
+      setError(res.error ?? '');
+    }
+  };
+
+  return (
+    <div className="update-banner">
+      <div style={{ flex: 1 }}>
+        <b>{t('update.title')}</b> — {t('update.desc', info.latest, `v${info.current}`)}
+        {state === 'downloading' && <div className="muted" style={{ fontSize: 13 }}>{t('update.downloading', percent)}</div>}
+        {state === 'error' && <div className="badge red" style={{ marginTop: 6 }}>{t('update.failed', error)}</div>}
+      </div>
+      {state === 'idle' && (
+        <button className="btn primary small" onClick={startDownload}>
+          {t('update.button')}
+        </button>
+      )}
+      {state === 'ready' && (
+        <button className="btn primary small" onClick={install}>
+          {t('update.install')}
+        </button>
+      )}
+      <button
+        className="btn small"
+        onClick={() => {
+          localStorage.setItem('update-dismissed', info.latest);
+          setDismissed(info.latest);
+        }}
+      >
+        {t('update.later')}
+      </button>
+    </div>
+  );
+}
+
 function AppInner() {
   const { t, lang, setLang, syncLang } = useI18n();
   const [page, setPage] = useState<PageId>('setup');
@@ -124,6 +218,7 @@ function AppInner() {
         </div>
       </aside>
       <main className="content">
+        <UpdateBanner />
         {page === 'setup' && (
           <SetupPage
             settings={settings}

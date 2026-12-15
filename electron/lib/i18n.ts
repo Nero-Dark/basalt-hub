@@ -82,6 +82,9 @@ const DICT: Record<string, [string, string]> = {
   'server.loadingModel': ['Loading model…', 'Модель загружается…'],
   'server.exited': ['Process exited with code {0}', 'Процесс завершился с кодом {0}'],
   'chat.busy': ['Wait for the current response to finish', 'Дождитесь окончания текущего ответа'],
+  'update.alreadyDownloading': ['The update download is already in progress', 'Обновление уже скачивается'],
+  'update.notDownloadable': ['No in-app installer for this platform — use the download page', 'Для этой платформы нет встроенного установщика — используйте страницу загрузки'],
+  'update.noDownload': ['The installer is not downloaded yet', 'Установщик ещё не скачан'],
 };
 
 export function tMain(key: string, ...args: (string | number)[]): string {

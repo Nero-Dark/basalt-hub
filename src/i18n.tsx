@@ -333,6 +333,20 @@ const D: Record<string, Entry> = {
     'All computation happens on your computer. Messages, files and chat history are never sent anywhere — the internet is only needed to download the engine and models.',
     'Все вычисления идут на вашем компьютере. Сообщения, файлы и история диалогов никуда не отправляются — интернет нужен только при скачивании движка и моделей.',
   ],
+
+  // app updates
+  'update.title': ['Update available', 'Доступно обновление'],
+  'update.desc': ['Version {0} is out — you have {1}.', 'Вышла версия {0} — у вас {1}.'],
+  'update.button': ['⬇ Update', '⬇ Обновить'],
+  'update.downloading': ['Downloading {0}%…', 'Скачиваю {0}%…'],
+  'update.install': ['Install and restart', 'Установить и перезапустить'],
+  'update.later': ['Later', 'Позже'],
+  'update.failed': ['Update error: {0}', 'Ошибка обновления: {0}'],
+  'update.check': ['Check for updates', 'Проверить обновления'],
+  'update.checking': ['Checking…', 'Проверяю…'],
+  'update.upToDate': ['You are up to date (v{0}).', 'Обновления не нужны — у вас последняя версия (v{0}).'],
+  'update.newer': ['Version {0} is available!', 'Доступна версия {0}!'],
+  'update.checkFailed': ['Could not check for updates: {0}', 'Не удалось проверить обновления: {0}'],
 };
 
 interface Ctx {

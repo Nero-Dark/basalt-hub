@@ -402,6 +402,18 @@ button {
   transition: width 0.3s;
 }
 
+.update-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(90deg, rgba(242, 102, 43, 0.14), rgba(242, 102, 43, 0.05));
+  border: 1px solid rgba(255, 122, 61, 0.35);
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-bottom: 18px;
+  font-size: 14px;
+}
+
 .input,
 .select {
   background: #06080a;

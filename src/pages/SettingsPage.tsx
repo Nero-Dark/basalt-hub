@@ -15,6 +15,35 @@ export default function SettingsPage({
   const [engineDir, setEngineDir] = useState(settings.engineDir);
   const [modelsDir, setModelsDir] = useState(settings.modelsDir);
   const [saved, setSaved] = useState(false);
+  const [updateState, setUpdateState] = useState<'idle' | 'checking' | 'done' | 'error'>('idle');
+  const [updateMsg, setUpdateMsg] = useState('');
+  const [updateOk, setUpdateOk] = useState(false);
+
+  const checkUpdates = async () => {
+    setUpdateState('checking');
+    setUpdateMsg('');
+    const res = (await window.basalt.checkUpdate(true)) as {
+      ok: boolean;
+      info?: { current: string; latest: string; available: boolean; url: string };
+      error?: string;
+    };
+    if (!res.ok || !res.info) {
+      setUpdateState('error');
+      setUpdateOk(false);
+      setUpdateMsg(t('update.checkFailed', res.error ?? '?'));
+      return;
+    }
+    if (res.info.available) {
+      setUpdateState('done');
+      setUpdateOk(false);
+      setUpdateMsg(t('update.newer', res.info.latest));
+      window.basalt.openExternal(res.info.url);
+    } else {
+      setUpdateState('done');
+      setUpdateOk(true);
+      setUpdateMsg(t('update.upToDate', res.info.current));
+    }
+  };
 
   const pick = async (target: 'engine' | 'models') => {
     const dir = await window.basalt.pickFolder();
@@ -111,9 +140,18 @@ export default function SettingsPage({
           <h3>{t('settings.about')}</h3>
           <p
             className="muted"
-            style={{ fontSize: 13.5, lineHeight: 1.6, margin: 0 }}
+            style={{ fontSize: 13.5, lineHeight: 1.6, margin: '0 0 12px' }}
             dangerouslySetInnerHTML={{ __html: t('settings.aboutText') }}
           />
+          <div className="row">
+            <button className="btn small" disabled={updateState === 'checking'} onClick={checkUpdates}>
+              {updateState === 'checking' ? t('update.checking') : t('update.check')}
+            </button>
+            {updateState === 'done' && (
+              <span className={`badge ${updateOk ? 'green' : 'yellow'}`}>{updateMsg}</span>
+            )}
+            {updateState === 'error' && <span className="badge red">{updateMsg}</span>}
+          </div>
         </div>
       </div>
     </div>

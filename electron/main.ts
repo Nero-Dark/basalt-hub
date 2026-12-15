@@ -9,6 +9,7 @@ import { registerConversationsIpc } from './lib/conversations';
 import { registerIntegrationsIpc } from './lib/integrations';
 import { registerFfmpegIpc } from './lib/ffmpeg';
 import { registerChecksIpc } from './lib/checks';
+import { registerUpdaterIpc, autoCheckAndNotify } from './lib/updater';
 
 let win: BrowserWindow | null = null;
 
@@ -58,6 +59,7 @@ app.whenReady().then(() => {
   registerIntegrationsIpc();
   registerFfmpegIpc(() => win);
   registerChecksIpc();
+  registerUpdaterIpc(() => win);
 
   ipcMain.handle('app:open-external', (_e, url: string) => shell.openExternal(url));
   ipcMain.handle('app:open-path', (_e, p: string) => shell.openPath(p));
@@ -68,6 +70,11 @@ app.whenReady().then(() => {
   });
 
   createWindow();
+
+  // check GitHub for a newer release shortly after startup (packaged app only)
+  if (app.isPackaged) {
+    setTimeout(() => autoCheckAndNotify(() => win), 4000);
+  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
