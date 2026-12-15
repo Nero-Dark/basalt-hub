@@ -304,26 +304,6 @@ export function registerEngineIpc(getWin: () => BrowserWindow | null) {
     }
   });
 
-  ipcMain.handle('engine:doctor', async () => {
-    const win = getWin();
-    const s = loadSettings();
-    const binPath = engineBinPath(s.engineDir);
-    if (!binPath) return { ok: false, output: tMain('engine.notInstalled'), code: -1 };
-
-    return new Promise((resolve) => {
-      let out = '';
-      const child = spawn(binPath, ['doctor'], { cwd: s.engineDir, windowsHide: true });
-      const onData = (d: Buffer) => {
-        const line = d.toString();
-        out += line;
-        emit(win, 'engine:log', line);
-      };
-      child.stdout?.on('data', onData);
-      child.stderr?.on('data', onData);
-      child.on('close', (code) => resolve({ ok: code === 0, output: out, code }));
-      child.on('error', (e) => resolve({ ok: false, output: String(e), code: -1 }));
-    });
-  });
 }
 
 function findFile(dir: string, name: string): string | null {

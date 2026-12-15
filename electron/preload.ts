@@ -18,10 +18,16 @@ const api = {
   checkGpu: () => ipcRenderer.invoke('engine:gpu'),
   installEngine: (opts?: { dir?: string }) => ipcRenderer.invoke('engine:install', opts),
   cancelEngineInstall: () => ipcRenderer.invoke('engine:cancel-install'),
-  runDoctor: () => ipcRenderer.invoke('engine:doctor'),
+  runChecks: () => ipcRenderer.invoke('engine:checks'),
   onEngineProgress: (cb: (p: { stage: string; detail?: string; percent?: number }) => void) =>
     on('engine:progress', cb),
   onEngineLog: (cb: (line: string) => void) => on('engine:log', cb),
+
+  // ffmpeg (video support)
+  ffmpegStatus: () => ipcRenderer.invoke('ffmpeg:status'),
+  installFfmpeg: () => ipcRenderer.invoke('ffmpeg:install'),
+  onFfmpegProgress: (cb: (p: { stage: string; detail?: string; percent?: number }) => void) =>
+    on('ffmpeg:progress', cb),
 
   // models
   listCatalog: () => ipcRenderer.invoke('models:catalog'),

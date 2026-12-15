@@ -63,7 +63,9 @@ export default function ModelsPage({
   const [aliasDraft, setAliasDraft] = useState('');
   const [kvDraft, setKvDraft] = useState<'int8' | 'fp16'>('int8');
   const [ctxDraft, setCtxDraft] = useState(8192);
+  const [visionDraft, setVisionDraft] = useState<'off' | 'dynamic' | 'gpu0' | 'cpu'>('off');
   const [formError, setFormError] = useState('');
+  const [ffmpegNote, setFfmpegNote] = useState('');
 
   const eta = (received: number, total: number, speed: number): string => {
     if (total <= 0 || speed <= 0) return '';
@@ -125,9 +127,11 @@ export default function ModelsPage({
   const openActivate = (m: CatalogModel) => {
     setActivateFor(m);
     setFormError('');
+    setFfmpegNote('');
     setAliasDraft(m.id.replace(/[^a-z0-9-]/gi, '').slice(0, 16) || 'model');
     setKvDraft('int8');
     setCtxDraft(8192);
+    setVisionDraft('off');
   };
 
   const doActivate = async () => {
@@ -138,10 +142,18 @@ export default function ModelsPage({
       return;
     }
     const next = settings.activatedModels.filter((m) => m.file !== file);
-    next.push({ alias: aliasDraft.trim(), file, repo: activateFor.repo, kv: kvDraft, maxContext: ctxDraft });
+    next.push({ alias: aliasDraft.trim(), file, repo: activateFor.repo, kv: kvDraft, maxContext: ctxDraft, vision: visionDraft });
     await window.basalt.saveSettings({ activatedModels: next });
     onSettingsChanged();
     setActivateFor(null);
+    // video needs FFmpeg — start its download right away when vision was just enabled
+    if (visionDraft !== 'off') {
+      const st = (await window.basalt.ffmpegStatus()) as { ok: boolean };
+      if (!st.ok) {
+        setFfmpegNote(t('models.ffmpegStarting'));
+        window.basalt.installFfmpeg();
+      }
+    }
   };
 
   const deactivate = async (file: string) => {
@@ -187,6 +199,12 @@ export default function ModelsPage({
     <div>
       <h1 className="page-title">{t('models.title')}</h1>
       <p className="page-sub">{t('models.sub')}</p>
+
+      {ffmpegNote && (
+        <div className="badge yellow" style={{ marginBottom: 14 }}>
+          {ffmpegNote}
+        </div>
+      )}
 
       <div className="model-grid">
         {catalog.map((m) => {
@@ -339,6 +357,23 @@ export default function ModelsPage({
                 <option value={131072}>{ctxOption(131072)}</option>
                 <option value={262144}>{ctxOption(262144, 'models.ctxMuch')}</option>
               </select>
+            </div>
+            <div className="field">
+              <label>{t('models.visionLabel')}</label>
+              <select
+                className="select"
+                value={visionDraft}
+                disabled={!activateFor.vision}
+                onChange={(e) => setVisionDraft(e.target.value as 'off' | 'dynamic' | 'gpu0' | 'cpu')}
+              >
+                <option value="off">{t('models.visionOff')}</option>
+                <option value="dynamic">{t('models.visionDynamic')}</option>
+                <option value="gpu0">{t('models.visionGpu')}</option>
+                <option value="cpu">{t('models.visionCpu')}</option>
+              </select>
+              <span className="muted" style={{ fontSize: 12, lineHeight: 1.45 }}>
+                {activateFor.vision ? t('models.visionHint') : t('models.visionNoSupport')}
+              </span>
             </div>
             {formError && <div className="badge red">{formError}</div>}
             <div className="row" style={{ marginTop: 12 }}>

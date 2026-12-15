@@ -39,6 +39,8 @@ export default function SetupPage({
   const [logs, setLogs] = useState<string[]>([]);
   const [showLogs, setShowLogs] = useState(false);
   const logEnd = useRef<HTMLDivElement>(null);
+  const [checks, setChecks] = useState<{ ok: boolean; lines: { icon: 'ok' | 'warn' | 'fail'; text: string }[] } | null>(null);
+  const [checking, setChecking] = useState(false);
 
   const refresh = async () => {
     const s = (await window.basalt.getEngineStatus()) as EngineStatus;
@@ -86,11 +88,12 @@ export default function SetupPage({
 
   const cancel = () => window.basalt.cancelEngineInstall();
 
-  const runDoctor = async () => {
-    setShowLogs(true);
-    setLogs([]);
-    const res = (await window.basalt.runDoctor()) as { ok: boolean; output: string };
-    setLogs((prev) => [...prev, res.output]);
+  const runChecks = async () => {
+    setChecking(true);
+    setChecks(null);
+    const res = (await window.basalt.runChecks()) as { ok: boolean; lines: { icon: 'ok' | 'warn' | 'fail'; text: string }[] };
+    setChecks(res);
+    setChecking(false);
   };
 
   return (
@@ -182,8 +185,8 @@ export default function SetupPage({
               {status.dir}
             </div>
             <div className="row">
-              <button className="btn primary" onClick={runDoctor}>
-                {t('setup.doctor')}
+              <button className="btn primary" onClick={runChecks} disabled={checking}>
+                {checking ? t('setup.checkRunning') : t('setup.doctor')}
               </button>
               <button className="btn" onClick={() => window.basalt.openPath(status.dir)}>
                 {t('setup.openFolder')}
@@ -203,6 +206,19 @@ export default function SetupPage({
                 {t('setup.next')}
               </button>
             </div>
+            {checks && (
+              <>
+                <div className={`badge ${checks.ok ? 'green' : 'red'}`} style={{ margin: '14px 0 6px' }}>
+                  {checks.ok ? t('setup.checkOk') : t('setup.checkProblems')}
+                </div>
+                {checks.lines.map((l, i) => (
+                  <div className="check-row" key={i}>
+                    <span className="check-icon">{l.icon === 'ok' ? '✅' : l.icon === 'warn' ? '⚠️' : '❌'}</span>
+                    <span>{l.text}</span>
+                  </div>
+                ))}
+              </>
+            )}
           </>
         ) : (
           <>

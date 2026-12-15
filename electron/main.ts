@@ -7,6 +7,8 @@ import { registerServerIpc } from './lib/server';
 import { registerChatIpc } from './lib/chat';
 import { registerConversationsIpc } from './lib/conversations';
 import { registerIntegrationsIpc } from './lib/integrations';
+import { registerFfmpegIpc } from './lib/ffmpeg';
+import { registerChecksIpc } from './lib/checks';
 
 let win: BrowserWindow | null = null;
 
@@ -54,6 +56,8 @@ app.whenReady().then(() => {
   registerChatIpc(() => win);
   registerConversationsIpc();
   registerIntegrationsIpc();
+  registerFfmpegIpc(() => win);
+  registerChecksIpc();
 
   ipcMain.handle('app:open-external', (_e, url: string) => shell.openExternal(url));
   ipcMain.handle('app:open-path', (_e, p: string) => shell.openPath(p));

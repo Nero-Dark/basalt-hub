@@ -30,6 +30,51 @@ const DICT: Record<string, [string, string]> = {
   'engine.cancelled': ['Installation cancelled', 'Установка отменена'],
   'engine.alreadyRunning': ['Installation is already in progress', 'Установка уже идёт'],
   'engine.notInstalled': ['Engine is not installed', 'Движок не установлен'],
+  'server.readyDetail': ['Server ready', 'Сервер готов'],
+  'server.starting': ['Starting basalt serve…', 'Запускаю basalt serve…'],
+
+  // readiness checks
+  'checks.engine': ['Engine: {0}', 'Движок: {0}'],
+  'checks.venvOk': ['Python environment: ready', 'Python-окружение: готово'],
+  'checks.venvFail': ['Python environment missing — run the install above (uv sync)', 'Python-окружение отсутствует — запустите установку выше (uv sync)'],
+  'checks.uvOk': ['uv: found', 'uv: найден'],
+  'checks.uvFail': ['uv not found — it will be downloaded during the install', 'uv не найден — скачается при установке'],
+  'checks.noGpu': ['No NVIDIA GPU found (nvidia-smi unavailable)', 'Видеокарта NVIDIA не найдена (nvidia-smi недоступен)'],
+  'checks.gpu': ['GPU: {0} · driver {1} — {2}', 'GPU: {0} · драйвер {1} — {2}'],
+  'checks.driverOk': ['R580+ — OK', 'R580+ — ок'],
+  'checks.driverOld': ['too old — R580+ required', 'старый — нужен R580+'],
+  'checks.cublasOk': ['cuBLAS 13: found', 'cuBLAS 13: найден'],
+  'checks.cublasFailWin': [
+    'cuBLAS 13 DLLs missing (cublas64_13.dll, cublasLt64_13.dll) — install the CUDA 13 toolkit or put the DLLs beside basalt.exe',
+    'Нет DLL cuBLAS 13 (cublas64_13.dll, cublasLt64_13.dll) — установите CUDA 13 toolkit или положите DLL рядом с basalt.exe',
+  ],
+  'checks.cublasFailLinux': [
+    'cuBLAS 13 libraries missing (libcublas.so.13, libcublasLt.so.13) — install the CUDA 13 toolkit',
+    'Нет библиотек cuBLAS 13 (libcublas.so.13, libcublasLt.so.13) — установите CUDA 13 toolkit',
+  ],
+  'checks.ffmpegOk': ['FFmpeg (video): found ({0})', 'FFmpeg (видео): найден ({0})'],
+  'checks.ffmpegFail': [
+    'FFmpeg missing — video will not work. Download it on the "Server" tab',
+    'FFmpeg не найден — видео работать не будет. Скачайте его на вкладке «Сервер»',
+  ],
+  'checks.ffmpegSkip': ['FFmpeg (video): not needed — vision is off for all models', 'FFmpeg (видео): не нужен — vision выключен у всех моделей'],
+
+  // ffmpeg download
+  'ffmpeg.unsupported': [
+    'Automatic FFmpeg download is Windows x64 only — install FFmpeg 6-9 with your package manager',
+    'Автоскачивание FFmpeg доступно только на Windows x64 — установите FFmpeg 6-9 через пакетный менеджер',
+  ],
+  'ffmpeg.noAsset': ['No FFmpeg archive found in the latest BtbN release', 'Не нашёл архив FFmpeg в последнем релизе BtbN'],
+  'ffmpeg.noDll': ['The FFmpeg archive contains no DLLs', 'В архиве FFmpeg нет DLL'],
+  'ffmpeg.downloadDetail': ['FFmpeg — {0}%', 'FFmpeg — {0}%'],
+  'ffmpeg.extract': ['Unpacking the archive…', 'Распаковываю архив…'],
+  'ffmpeg.copying': ['Copying the DLLs beside basalt.exe…', 'Копирую DLL рядом с basalt.exe…'],
+  'ffmpeg.done': ['FFmpeg installed to {0}', 'FFmpeg установлен в {0}'],
+  'ffmpeg.alreadyRunning': ['The FFmpeg download is already in progress', 'Скачивание FFmpeg уже идёт'],
+  'ffmpeg.linuxHint': [
+    'Install the distribution FFmpeg runtime libraries (libavformat and siblings, releases 6-9)',
+    'Установите рантайм-библиотеки FFmpeg дистрибутива (libavformat и соседние, релизы 6-9)',
+  ],
   'server.noModels': [
     'No model selected. Open "Models" and enable one for the server.',
     'Не выбрана ни одна модель. Откройте «Модели» и включите нужную для сервера.',

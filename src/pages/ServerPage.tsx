@@ -15,6 +15,9 @@ export default function ServerPage({
   const [logs, setLogs] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
+  const [ffStatus, setFfStatus] = useState<{ ok: boolean; where: string | null } | null>(null);
+  const [ffState, setFfState] = useState<'idle' | 'installing' | 'done' | 'error'>('idle');
+  const [ffDetail, setFfDetail] = useState<{ text?: string; percent?: number; error?: string }>({});
 
   const badgeFor: Record<ServerStatus['state'], { cls: string; key: string }> = {
     stopped: { cls: '', key: 'status.stopped' },
@@ -39,6 +42,26 @@ export default function ServerPage({
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
   }, [logs]);
+
+  useEffect(() => {
+    window.basalt.ffmpegStatus().then((s) => setFfStatus(s as { ok: boolean; where: string | null }));
+    const off = window.basalt.onFfmpegProgress((p) => {
+      if (p.stage === 'download' || p.stage === 'extract' || p.stage === 'copy') {
+        setFfState('installing');
+        setFfDetail({ text: p.detail, percent: p.percent });
+      }
+      if (p.stage === 'done') {
+        setFfState('done');
+        setFfDetail({ text: p.detail });
+        window.basalt.ffmpegStatus().then((s) => setFfStatus(s as { ok: boolean; where: string | null }));
+      }
+      if (p.stage === 'error') {
+        setFfState('error');
+        setFfDetail({ error: p.detail });
+      }
+    });
+    return () => off();
+  }, []);
 
   const start = async () => {
     setBusy(true);
@@ -110,10 +133,61 @@ export default function ServerPage({
             {t(
               'server.inConfig',
               settings.activatedModels
-                .map((m) => `${m.alias} (${m.file}, ${t('models.context', m.maxContext)})`)
+                .map(
+                  (m) =>
+                    `${m.alias} (${m.file}, ${t('models.context', m.maxContext)}${
+                      m.vision && m.vision !== 'off' ? ', vision' : ''
+                    })`,
+                )
                 .join(' · '),
             )}
           </div>
+        )}
+      </div>
+
+      <div className="card">
+        <div className="row">
+          <h3 style={{ margin: 0 }}>{t('server.ffmpegTitle')}</h3>
+          {ffStatus && (
+            <span className={`badge ${ffStatus.ok ? 'green' : 'yellow'}`}>
+              {ffStatus.ok ? t('server.ffmpegFound', ffStatus.where ?? '') : t('server.ffmpegMissing')}
+            </span>
+          )}
+        </div>
+        <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.5, margin: '8px 0 10px' }}>
+          {t('server.ffmpegDesc')}
+        </p>
+        {ffState === 'installing' && (
+          <>
+            <div className="muted" style={{ fontSize: 13 }}>
+              {ffDetail.text || t('server.ffmpegInstalling')}
+              {typeof ffDetail.percent === 'number' && ` — ${ffDetail.percent}%`}
+            </div>
+            {typeof ffDetail.percent === 'number' && (
+              <div className="progress">
+                <div className="progress-fill" style={{ width: `${ffDetail.percent}%` }} />
+              </div>
+            )}
+          </>
+        )}
+        {ffState === 'done' && (
+          <div className="badge green">{t('server.ffmpegDone')}</div>
+        )}
+        {ffState === 'error' && (
+          <div className="badge red">{t('server.ffmpegFailed', ffDetail.error ?? '')}</div>
+        )}
+        {ffState === 'idle' && ffStatus && !ffStatus.ok && (
+          <button className="btn primary small" onClick={async () => {
+            setFfState('installing');
+            setFfDetail({});
+            const res = (await window.basalt.installFfmpeg()) as { ok: boolean; error?: string };
+            if (!res.ok) {
+              setFfState('error');
+              setFfDetail({ error: res.error });
+            }
+          }}>
+            {t('server.ffmpegInstall')}
+          </button>
         )}
       </div>
 

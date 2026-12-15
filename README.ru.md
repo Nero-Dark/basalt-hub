@@ -30,14 +30,15 @@
 | macOS (Intel / Apple Silicon) | `Basalt Hub-<версия>-mac-{x64,arm64}.dmg` | без подписи: первый запуск через ПКМ → «Открыть» |
 | Linux x64 (Debian/Ubuntu) | `Basalt Hub-<версия>-linux-amd64.deb` | `sudo dpkg -i …`; также есть `.AppImage` |
 
-> Важно: сам движок Basalt работает только на GPU NVIDIA Blackwell (RTX 50-й серии). На других машинах приложение установится и запустится, но `basalt doctor` укажет на неподходящее железо.
+> Важно: сам движок Basalt работает только на GPU NVIDIA Blackwell (RTX 50-й серии). На других машинах приложение установится и запустится, но встроенная проверка готовности укажет на неподходящее железо.
 
 ## Возможности
 
-- **Установка движка в один клик** — само скачивает последний релиз Basalt с GitHub, распаковывает, при необходимости ставит [uv](https://docs.astral.sh/uv/) и создаёт Python-окружение (`uv sync`). Есть проверка видеокарты (nvidia-smi) и запуск `basalt doctor`.
+- **Установка движка в один клик** — само скачивает последний релиз Basalt с GitHub, распаковывает, при необходимости ставит [uv](https://docs.astral.sh/uv/) и создаёт Python-окружение (`uv sync`). Есть проверка видеокарты (nvidia-smi) и встроенная проверка готовности (движок, Python-окружение, uv, GPU + драйвер R580+, cuBLAS 13, FFmpeg).
 - **Каталог моделей** — 10 моделей Basalt (Qwen4-35B-A3B, Qwen3.8-Flash-Next, DeepSeek-V4.1-Flash, Gemma 4 и др.) с живыми списками упаковок `.basalt` с Hugging Face (размеры, рекомендуемая упаковка).
 - **Скачивание с прогрессом** — скорость, остаток времени, отмена и **продолжение после обрыва** (Range-запросы, `.part`-файлы).
-- **Включение модели в сервер** — алиас, KV-кэш (int8/fp16), максимальный контекст; конфиг `basalt_config.json` генерируется автоматически.
+- **Включение модели в сервер** — алиас, KV-кэш (int8/fp16), максимальный контекст, режим vision (off/dynamic/GPU 0/cpu); конфиг `basalt_config.json` генерируется автоматически.
+- **Авто-установка FFmpeg для видео** — при включении vision приложение проверяет общие библиотеки FFmpeg рядом с `basalt.exe` и при отсутствии скачивает их из релиза [BtbN FFmpeg Builds](https://github.com/BtbN/FFmpeg-Builds).
 - **Управление сервером** — запуск/остановка `basalt serve`, индикатор состояния (запуск → загрузка модели → готов), журнал сервера, опция автозапуска, кнопка «Открыть веб-консоль Basalt».
 - **Чат** — стриминг ответов через OpenAI-совместимый API, сворачиваемые блоки «размышления» (reasoning), список диалогов с сохранением, параметры (temperature, max tokens, reasoning effort), статистика токенов/сек.
 - **Интеграции** — подключение локальных моделей к другим приложениям: кнопка «Применить к конфигу opencode» ( сама вписывает провайдера `basalt` в `~/.config/opencode/opencode.json`), плюс готовые сниппеты для Continue, Cline/Roo, SillyTavern, Open WebUI и любого OpenAI-совместимого клиента.
@@ -47,7 +48,7 @@
 
 - Windows 10 1903+ x64 / Linux x86-64 (или Arm64-платформы DGX Spark / RTX Spark)
 - Видеокарта NVIDIA Blackwell (RTX 50-й серии, compute capability 12.x), драйвер R580+
-- Для Windows: cuBLAS DLL из CUDA 13 (`cublas64_13.dll`, `cublasLt64_13.dll`) — их отсутствие покажет `basalt doctor`
+- Для Windows: cuBLAS DLL из CUDA 13 (`cublas64_13.dll`, `cublasLt64_13.dll`) — их отсутствие покажет встроенная проверка готовности
 - Дисковое место под модели: от ~14 GB (Gemma 12B) до сотен GB (DeepSeek)
 
 ## Запуск из исходников
@@ -78,7 +79,9 @@ electron/           # main-процесс Electron
   lib/
     store.ts        # настройки приложения (userData/settings.json)
     catalog.ts      # каталог моделей Basalt (репо HF, упаковки)
-    engine.ts       # установка движка, uv, doctor, проверка GPU
+    engine.ts       # установка движка, uv, проверка GPU
+    checks.ts       # встроенные проверки готовности (драйвер, cuBLAS, FFmpeg)
+    ffmpeg.ts       # поиск и авто-скачивание FFmpeg (сборки BtbN)
     models.ts       # скачивание .basalt-паков (прогресс, resume)
     server.ts       # basalt_config.json, lifecycle сервера, health
     chat.ts         # стриминг /v1/chat/completions (SSE)

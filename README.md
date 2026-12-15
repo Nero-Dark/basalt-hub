@@ -30,14 +30,15 @@ Grab the installer for your platform from the [releases page](https://github.com
 | macOS (Intel / Apple Silicon) | `Basalt Hub-<version>-mac-{x64,arm64}.dmg` | Unsigned: first launch via right-click → "Open" |
 | Linux x64 (Debian/Ubuntu) | `Basalt Hub-<version>-linux-amd64.deb` | `sudo dpkg -i …`; an `.AppImage` is also available |
 
-> Note: the Basalt engine itself only runs on NVIDIA Blackwell GPUs (RTX 50 series). On other machines the app will install and run, but `basalt doctor` will report unsupported hardware.
+> Note: the Basalt engine itself only runs on NVIDIA Blackwell GPUs (RTX 50 series). On other machines the app will install and run, but the built-in readiness check will report unsupported hardware.
 
 ## Features
 
-- **One-click engine install** — downloads the latest Basalt release from GitHub, unpacks it, installs [uv](https://docs.astral.sh/uv/) if missing, and creates the Python environment (`uv sync`). Includes an NVIDIA GPU check (nvidia-smi) and `basalt doctor` diagnostics.
+- **One-click engine install** — downloads the latest Basalt release from GitHub, unpacks it, installs [uv](https://docs.astral.sh/uv/) if missing, and creates the Python environment (`uv sync`). Includes an NVIDIA GPU check (nvidia-smi) and a built-in readiness check (engine, Python env, uv, GPU + driver R580+, cuBLAS 13, FFmpeg).
 - **Model catalog** — 10 Basalt models (Qwen4-35B-A3B, Qwen3.8-Flash-Next, DeepSeek-V4.1-Flash, Gemma 4, and more) with live `.basalt` pack listings from Hugging Face (sizes, recommended pack).
 - **Downloads with progress** — speed, ETA, cancellation, and **resume after interruption** (Range requests, `.part` files).
-- **Add a model to the server** — alias, KV cache (int8/fp16), max context; `basalt_config.json` is generated automatically.
+- **Add a model to the server** — alias, KV cache (int8/fp16), max context, vision mode (off/dynamic/GPU 0/cpu); `basalt_config.json` is generated automatically.
+- **FFmpeg auto-install for video** — when vision is enabled, the app checks for the FFmpeg shared libraries beside `basalt.exe` and downloads them from the [BtbN FFmpeg Builds](https://github.com/BtbN/FFmpeg-Builds) release if missing.
 - **Server control** — start/stop `basalt serve`, state indicator (starting → loading model → ready), live server log, autostart option, one-click "Open Basalt web console".
 - **Chat** — streamed responses via the OpenAI-compatible API, collapsible reasoning blocks, persistent conversation list, parameters (temperature, max tokens, reasoning effort), tokens/sec statistics.
 - **Integrations** — connect your local models to other apps: one-click "Apply to opencode config" (merges a `basalt` provider into `~/.config/opencode/opencode.json`), plus ready-to-copy snippets for Continue, Cline/Roo, SillyTavern, Open WebUI and any OpenAI-compatible client.
@@ -47,7 +48,7 @@ Grab the installer for your platform from the [releases page](https://github.com
 
 - Windows 10 1903+ x64 / Linux x86-64 (or Arm64 machines such as DGX Spark / RTX Spark)
 - NVIDIA Blackwell GPU (RTX 50 series, compute capability 12.x), driver R580 or newer
-- On Windows: cuBLAS DLLs from CUDA 13 (`cublas64_13.dll`, `cublasLt64_13.dll`) — `basalt doctor` will tell you if they are missing
+- On Windows: cuBLAS DLLs from CUDA 13 (`cublas64_13.dll`, `cublasLt64_13.dll`) — the built-in readiness check will tell you if they are missing
 - Disk space for models: from ~14 GB (Gemma 12B) to several hundred GB (DeepSeek)
 
 ## Run from source
@@ -78,7 +79,9 @@ electron/           # Electron main process
   lib/
     store.ts        # app settings (userData/settings.json)
     catalog.ts      # Basalt model catalog (HF repos, packs)
-    engine.ts       # engine install, uv, doctor, GPU check
+    engine.ts       # engine install, uv, GPU check
+    checks.ts       # built-in readiness checks (driver, cuBLAS, FFmpeg)
+    ffmpeg.ts       # FFmpeg detection and auto-download (BtbN builds)
     models.ts       # .basalt pack downloads (progress, resume)
     server.ts       # basalt_config.json, server lifecycle, health polling
     chat.ts         # /v1/chat/completions streaming (SSE)

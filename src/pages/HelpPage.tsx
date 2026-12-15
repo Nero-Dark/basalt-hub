@@ -45,6 +45,7 @@ export default function HelpPage() {
         {faq('help.faq2', 'help.faq2Text')}
         {faq('help.faq3', 'help.faq3Text')}
         {faq('help.faq4', 'help.faq4Text')}
+        {faq('help.faqVision', 'help.faqVisionText')}
         <p style={{ fontSize: 14, marginBottom: 4 }}>
           <b>{t('help.faq5')}</b>
         </p>

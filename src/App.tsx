@@ -22,6 +22,7 @@ export interface Settings {
     repo: string;
     kv: 'int8' | 'fp16';
     maxContext: number;
+    vision?: 'off' | 'dynamic' | 'gpu0' | 'cpu';
   }[];
 }
 

@@ -44,13 +44,17 @@ export function writeConfigFile(): string {
     const modelPath = abs.startsWith(path.resolve(s.engineDir))
       ? path.relative(s.engineDir, abs).split(path.sep).join('/')
       : abs.split(path.sep).join('/');
-    return {
+    const entry: Record<string, unknown> = {
       model: modelPath,
       alias: m.alias,
       gpu: 0,
       kv: m.kv,
       'max-context': m.maxContext,
     };
+    const vision = m.vision ?? 'off';
+    if (vision === 'gpu0') entry.vision = 0;
+    else if (vision === 'dynamic' || vision === 'cpu') entry.vision = vision;
+    return entry;
   });
   const config = { version: 2, models, server: { port: s.port } };
   const cfgPath = path.join(s.engineDir, 'basalt_config.json');
@@ -94,7 +98,7 @@ function startHealthPolling(getWin: () => BrowserWindow | null) {
         return;
       }
       if (res.ok && state !== 'ready') {
-        setState(getWin, 'ready', 'Сервер готов');
+        setState(getWin, 'ready', tMain('server.readyDetail'));
       }
     } catch {
       // not up yet
@@ -112,7 +116,7 @@ async function doStart(getWin: () => BrowserWindow | null) {
 
   writeConfigFile();
 
-  setState(getWin, 'starting', 'Запускаю basalt serve…');
+  setState(getWin, 'starting', tMain('server.starting'));
   try {
     child = spawn(bin, ['serve', '--config', 'basalt_config.json'], {
       cwd: s.engineDir,

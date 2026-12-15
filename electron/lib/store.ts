@@ -17,6 +17,8 @@ export interface ActivatedModel {
   repo: string;
   kv: 'int8' | 'fp16';
   maxContext: number;
+  /** Basalt "vision" model setting: 'gpu0' maps to the GPU number 0 in the config. */
+  vision?: 'off' | 'dynamic' | 'gpu0' | 'cpu';
 }
 
 const defaults: AppSettings = {

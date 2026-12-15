@@ -56,7 +56,10 @@ const D: Record<string, Entry> = {
   ],
   'setup.installBtn': ['⬇ Install Basalt', '⬇ Установить Basalt'],
   'setup.reinstall': ['Reinstall / update', 'Переустановить / обновить'],
-  'setup.doctor': ['🔍 Check readiness (doctor)', '🔍 Проверить готовность (doctor)'],
+  'setup.doctor': ['🔍 Check readiness', '🔍 Проверить готовность'],
+  'setup.checkRunning': ['Checking…', 'Проверяю…'],
+  'setup.checkOk': ['Everything is ready', 'Всё готово'],
+  'setup.checkProblems': ['Some checks failed — see the list below', 'Некоторые проверки не прошли — смотрите список'],
   'setup.openFolder': ['Open folder', 'Открыть папку'],
   'setup.next': ['Next: pick a model →', 'Далее: выбрать модель →'],
   'setup.running': ['Installing…', 'Идёт установка…'],
@@ -117,6 +120,23 @@ const D: Record<string, Entry> = {
   'models.ctxMuch': ['{0} — lots of memory', '{0} — много памяти'],
   'models.aliasError': ['Enter a model alias', 'Введите имя (алиас) модели'],
   'models.enableBtn': ['Enable', 'Включить'],
+  'models.visionLabel': ['Vision — images and video', 'Vision — картинки и видео'],
+  'models.visionOff': ['off — no image input', 'off — без картинок'],
+  'models.visionDynamic': ['dynamic — on the GPU inside the engine (recommended)', 'dynamic — на GPU внутри движка (рекомендуется)'],
+  'models.visionGpu': ['GPU 0 — separate encoder process on the card', 'GPU 0 — отдельный энкодер на карте'],
+  'models.visionCpu': ['cpu — slow, no VRAM cost', 'cpu — медленно, без затрат VRAM'],
+  'models.visionHint': [
+    'Only vision-capable models accept images. Video additionally needs FFmpeg — the app downloads it automatically when missing (progress on the "Server" tab).',
+    'Картинки принимают только модели с поддержкой vision. Для видео дополнительно нужен FFmpeg — приложение скачает его автоматически, если его нет (прогресс на вкладке «Сервер»).',
+  ],
+  'models.visionNoSupport': [
+    'This model does not accept image input — its vision setting stays off.',
+    'Эта модель не принимает картинки — настройка vision останется выключенной.',
+  ],
+  'models.ffmpegStarting': [
+    'FFmpeg was missing — it is downloading in the background now (watch the "Server" tab).',
+    'FFmpeg не был найден — скачиваю его в фоне сейчас (следите за вкладкой «Сервер»).',
+  ],
 
   // chat
   'chat.newChat': ['+ New chat', '+ Новый чат'],
@@ -172,6 +192,17 @@ const D: Record<string, Entry> = {
     'The log is empty. Start the server — model loading logs will appear here.',
     'Журнал пуст. Запустите сервер — здесь появятся логи загрузки модели.',
   ],
+  'server.ffmpegTitle': ['FFmpeg (video)', 'FFmpeg (видео)'],
+  'server.ffmpegDesc': [
+    'Video input needs the FFmpeg 6-9 shared libraries beside basalt.exe; image input does not. Enable vision on a model to need them.',
+    'Для видео нужны общие библиотеки FFmpeg 6-9 рядом с basalt.exe; для картинок — нет. Они понадобятся, когда включите vision у модели.',
+  ],
+  'server.ffmpegFound': ['Found: {0}', 'Найден: {0}'],
+  'server.ffmpegMissing': ['Not found — video will not work.', 'Не найден — видео работать не будет.'],
+  'server.ffmpegInstall': ['⬇ Download FFmpeg (~90 MB)', '⬇ Скачать FFmpeg (~90 MB)'],
+  'server.ffmpegInstalling': ['Downloading…', 'Скачиваю…'],
+  'server.ffmpegDone': ['Installed successfully', 'Установлен успешно'],
+  'server.ffmpegFailed': ['Error: {0}', 'Ошибка: {0}'],
 
   // settings
   'settings.title': ['Settings', 'Настройки'],
@@ -248,8 +279,8 @@ const D: Record<string, Entry> = {
   ],
   'help.step1': ['Step 1. Install the engine', 'Шаг 1. Установите движок'],
   'help.step1Text': [
-    'Open the <b>"Setup"</b> tab and click <b>"⬇ Install Basalt"</b>. The app downloads the latest engine release from GitHub, unpacks it and creates the Python environment. This takes a few minutes and only needs to be done once. After installing, click <b>"🔍 Check readiness (doctor)"</b> — it shows whether the GPU, driver and libraries are all fine.',
-    'Откройте вкладку <b>«Установка»</b> и нажмите <b>«⬇ Установить Basalt»</b>. Приложение само скачает последний релиз движка с GitHub, распакует его и создаст Python-окружение. Это занимает несколько минут и нужно сделать только один раз. После установки нажмите <b>«🔍 Проверить готовность (doctor)»</b> — она покажет, всё ли в порядке с видеокартой, драйвером и библиотеками.',
+    'Open the <b>"Setup"</b> tab and click <b>"⬇ Install Basalt"</b>. The app downloads the latest engine release from GitHub, unpacks it and creates the Python environment. This takes a few minutes and only needs to be done once. After installing, click <b>"🔍 Check readiness"</b> — it verifies the GPU, driver (R580+), cuBLAS 13, the Python environment and FFmpeg, one line per item.',
+    'Откройте вкладку <b>«Установка»</b> и нажмите <b>«⬇ Установить Basalt»</b>. Приложение само скачает последний релиз движка с GitHub, распакует его и создаст Python-окружение. Это занимает несколько минут и нужно сделать только один раз. После установки нажмите <b>«🔍 Проверить готовность»</b> — она проверит видеокарту, драйвер (R580+), cuBLAS 13, Python-окружение и FFmpeg, по одной строке на каждый пункт.',
   ],
   'help.step2': ['Step 2. Download a model', 'Шаг 2. Скачайте модель'],
   'help.step2Text': [
@@ -269,8 +300,8 @@ const D: Record<string, Entry> = {
   'help.faq': ['Frequently asked questions', 'Частые вопросы и решения'],
   'help.faq1': ['The server does not start / stays on "Loading model…" for a long time', 'Сервер не запускается / долго «Загрузка модели…»'],
   'help.faq1Text': [
-    'Open the "Server" tab and look at the log — it shows what is happening. Often it helps to just wait for the loading to finish (a big model on a slow disk takes minutes), and to check free disk space and memory. Run "doctor" on the "Setup" tab — it names the missing pieces.',
-    'Откройте вкладку «Сервер» и посмотрите журнал — там видно, что происходит. Часто помогает: дождаться окончания загрузки (большая модель на медленном диске грузится минутами), проверить свободное место на диске и память. Запустите «doctor» на вкладке «Установка» — он назовёт недостающие компоненты.',
+    'Open the "Server" tab and look at the log — it shows what is happening. Often it helps to just wait for the loading to finish (a big model on a slow disk takes minutes), and to check free disk space and memory. Run "🔍 Check readiness" on the "Setup" tab — it names the missing pieces.',
+    'Откройте вкладку «Сервер» и посмотрите журнал — там видно, что происходит. Часто помогает: дождаться окончания загрузки (большая модель на медленном диске грузится минутами), проверить свободное место на диске и память. Запустите «🔍 Проверить готовность» на вкладке «Установка» — она назовёт недостающие компоненты.',
   ],
   'help.faq2': ['Not enough video memory', 'Мало видеопамяти'],
   'help.faq2Text': [
@@ -286,6 +317,11 @@ const D: Record<string, Entry> = {
   'help.faq4Text': [
     'The engine and models live in folders you can change on the "Settings" tab (by default inside the app folder). Models take from 14 GB to hundreds of GB — pick a disk with free space. A model can be removed with the "🗑 Delete file" button on the "Models" tab.',
     'Движок и модели — в папках, которые можно изменить на вкладке «Настройки» (по умолчанию внутри папки приложения). Модели занимают от 14 GB до сотен GB — выбирайте диск с запасом. Удалить модель можно кнопкой «🗑 Удалить файл» на вкладке «Модели».',
+  ],
+  'help.faqVision': ['Sending images and video to the model', 'Как отправлять модели картинки и видео'],
+  'help.faqVisionText': [
+    'When enabling a model on the "Models" tab, choose a <b>Vision</b> mode (dynamic, GPU 0 or cpu). Only vision-capable models accept image input. Video additionally needs the FFmpeg libraries — when vision is enabled, the app checks for them and downloads them automatically if missing (progress is shown on the "Server" tab, "FFmpeg (video)" card).',
+    'При включении модели на вкладке «Модели» выберите режим <b>Vision</b> (dynamic, GPU 0 или cpu). Картинки принимают только модели с поддержкой vision. Для видео дополнительно нужны библиотеки FFmpeg — при включении vision приложение проверит их и скачает автоматически, если их нет (прогресс виден на вкладке «Сервер», карточка «FFmpeg (видео)»).',
   ],
   'help.faq5': ['Can other programs use this server?', 'Можно ли использовать другие программы с этим сервером?'],
   'help.faq5Text': [
