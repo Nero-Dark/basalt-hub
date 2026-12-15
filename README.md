@@ -33,6 +33,8 @@ Grab the installer for your platform from the [releases page](https://github.com
 
 > Note: there are no macOS builds — the Basalt engine itself only runs on NVIDIA Blackwell GPUs (RTX 50 series), which no Mac has. On unsupported machines the app will install and run, but the built-in readiness check will report unsupported hardware.
 
+> **Windows SmartScreen:** the installer is not code-signed yet (free code signing via the [SignPath Foundation](https://signpath.org) program is in progress), so on the first run Windows may say "Windows protected your PC". Click **More info → Run anyway** — this is normal for unsigned installers from small open-source projects, and the file only comes from this repository's releases.
+
 ## Features
 
 - **Step-by-step setup wizard** — System → Engine → Readiness → Model: the setup page walks a first-time user through GPU check, folder choice, engine install and the readiness test, then points at the models. The installed engine version is compared against the latest Basalt release, and a one-click "Update engine" button appears when a new one exists.
@@ -46,7 +48,7 @@ Grab the installer for your platform from the [releases page](https://github.com
 - **Integrations** — connect your local models to other apps: one-click "Apply to opencode config" (merges a `basalt` provider into `~/.config/opencode/opencode.json`), plus ready-to-copy snippets for Continue, Cline/Roo, SillyTavern, Open WebUI and any OpenAI-compatible client.
 - **English / Russian UI** — language switcher in the sidebar, English by default.
 - **App behaviour settings** — everything lives in Settings: start the server when the app opens, minimize to the system tray on window close (optional; the server keeps running in the background), and start the app at system startup.
-- **Built-in update check** — on startup the app checks this repository's GitHub releases; when a newer version exists it offers a one-click update: downloads the installer in-app, then on install quietly stops the engine, removes the old version and installs the new one (Windows), relaunching the app when done. A manual "Check for updates" button lives in Settings.
+- **Built-in update check** — on startup the app checks this repository's GitHub releases; when a newer version exists it offers an update: the installer is downloaded in-app, and "Install and restart" quits the app and opens the installer, so you finish the upgrade by clicking through its wizard. A manual "Check for updates" button lives in Settings.
 
 ## Requirements
 
