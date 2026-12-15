@@ -134,6 +134,8 @@ function AppInner() {
   const [page, setPage] = useState<PageId>('setup');
   const [settings, setSettings] = useState<Settings | null>(null);
   const [serverStatus, setServerStatus] = useState<ServerStatus>({ state: 'stopped', detail: '', port: 8080 });
+  // engine installed + Python env ready + a suitable GPU → the Setup wizard is no longer needed
+  const [setupDone, setSetupDone] = useState(false);
 
   const refreshSettings = useCallback(async () => {
     const s = (await window.basalt.getSettings()) as Settings;
@@ -141,8 +143,33 @@ function AppInner() {
     return s;
   }, []);
 
+  const evalSetup = useCallback(async (): Promise<boolean> => {
+    try {
+      const [st, gpu] = (await Promise.all([window.basalt.getEngineStatus(), window.basalt.checkGpu()])) as [
+        { installed: boolean; hasVenv: boolean },
+        { ok: boolean },
+      ];
+      const done = st.installed && st.hasVenv && gpu.ok;
+      setSetupDone(done);
+      return done;
+    } catch {
+      setSetupDone(false);
+      return false;
+    }
+  }, []);
+
+  // settings changed somewhere → engine state may have changed too (install finished etc.)
+  const onSettingsChanged = useCallback(() => {
+    refreshSettings();
+    evalSetup();
+  }, [refreshSettings, evalSetup]);
+
   useEffect(() => {
     refreshSettings().then((s) => syncLang(s.language));
+    // first launch with everything ready → land on the models page instead of the wizard
+    evalSetup().then((done) => {
+      if (done) setPage((p) => (p === 'setup' ? 'models' : p));
+    });
     window.basalt.getServerStatus().then((s) => setServerStatus(s as ServerStatus));
     const off1 = window.basalt.onServerStatus((s: { state?: string; detail?: string }) =>
       setServerStatus((prev) => ({
@@ -155,14 +182,17 @@ function AppInner() {
     return () => {
       off1();
     };
-  }, [refreshSettings, syncLang]);
+  }, [refreshSettings, syncLang, evalSetup]);
 
   if (!settings) {
     return <div className="boot">{t('app.loading')}</div>;
   }
 
   const nav: { id: PageId; label: string; icon: string }[] = [
-    { id: 'setup', label: t('nav.setup'), icon: '🧩' },
+    // the setup wizard disappears once the engine is installed and the system is suitable
+    ...(setupDone
+      ? []
+      : [{ id: 'setup' as PageId, label: t('nav.setup'), icon: '🧩' }]),
     { id: 'models', label: t('nav.models'), icon: '📦' },
     { id: 'chat', label: t('nav.chat'), icon: '💬' },
     { id: 'server', label: t('nav.server'), icon: '🖥️' },
@@ -229,13 +259,13 @@ function AppInner() {
         {page === 'setup' && (
           <SetupPage
             settings={settings}
-            onSettingsChanged={refreshSettings}
+            onSettingsChanged={onSettingsChanged}
             goModels={() => setPage('models')}
             goHelp={() => setPage('help')}
           />
         )}
         {page === 'models' && (
-          <ModelsPage settings={settings} onSettingsChanged={refreshSettings} goSetup={() => setPage('setup')} />
+          <ModelsPage settings={settings} onSettingsChanged={onSettingsChanged} goSetup={() => setPage('setup')} />
         )}
         {page === 'chat' && (
           <ChatPage settings={settings} serverStatus={serverStatus} goSetup={() => setPage('setup')} />
@@ -251,7 +281,7 @@ function AppInner() {
         )}
         {page === 'console' && <ConsolePage serverStatus={serverStatus} goServer={() => setPage('server')} />}
         {page === 'integrations' && <IntegrationsPage settings={settings} serverStatus={serverStatus} />}
-        {page === 'settings' && <SettingsPage settings={settings} onSettingsChanged={refreshSettings} />}
+        {page === 'settings' && <SettingsPage settings={settings} onSettingsChanged={onSettingsChanged} />}
         {page === 'help' && <HelpPage />}
       </main>
     </div>
