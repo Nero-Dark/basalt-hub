@@ -23,7 +23,8 @@ export function registerChatIpc(getWin: () => BrowserWindow | null) {
       _e,
       req: {
         model: string;
-        messages: { role: string; content: string }[];
+        /** string for plain text, parts array for vision messages */
+        messages: { role: string; content: unknown }[];
         maxTokens?: number;
         temperature?: number;
         reasoningEffort?: string;

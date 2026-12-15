@@ -7,6 +7,8 @@ interface ChatMessage {
   content: string;
   reasoning?: string;
   stats?: string;
+  /** data URLs of attached images (user messages only) */
+  images?: string[];
 }
 
 interface Conversation {
@@ -40,6 +42,8 @@ export default function ChatPage({
   const [temperature, setTemperature] = useState(0.7);
   const [maxTokens, setMaxTokens] = useState(2048);
   const [effort, setEffort] = useState('none');
+  const [images, setImages] = useState<string[]>([]);
+  const fileRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef<ChatMessage[]>([]);
   const streamingRef = useRef(false);
@@ -139,6 +143,7 @@ export default function ChatPage({
     setCurrentId(id);
     setMessages([]);
     setInput('');
+    setImages([]);
     setError('');
   };
 
@@ -153,7 +158,7 @@ export default function ChatPage({
 
   const send = async () => {
     const text = input.trim();
-    if (!text || streaming) return;
+    if ((!text && images.length === 0) || streaming) return;
     if (!model) {
       setError(t('chat.noModelError'));
       return;
@@ -164,14 +169,25 @@ export default function ChatPage({
       id = uid();
       setCurrentId(id);
     }
-    const history: ChatMessage[] = [...messagesRef.current, { role: 'user', content: text }];
+    const userMsg: ChatMessage = images.length > 0 ? { role: 'user', content: text, images } : { role: 'user', content: text };
+    const history: ChatMessage[] = [...messagesRef.current, userMsg];
     setMessages([...history, { role: 'assistant', content: '' }]);
     setInput('');
+    setImages([]);
     setStreaming(true);
 
     const apiMessages = history
-      .filter((m) => m.content.trim().length > 0)
-      .map((m) => ({ role: m.role, content: m.content }));
+      .filter((m) => m.content.trim().length > 0 || (m.images && m.images.length > 0))
+      .map((m) => {
+        if (m.role === 'user' && m.images && m.images.length > 0) {
+          // OpenAI vision format: text + image_url parts (data URLs)
+          const parts: unknown[] = [];
+          if (m.content.trim()) parts.push({ type: 'text', text: m.content });
+          for (const url of m.images) parts.push({ type: 'image_url', image_url: { url } });
+          return { role: m.role, content: parts };
+        }
+        return { role: m.role, content: m.content };
+      });
 
     const res = (await window.basalt.chatSend({
       model,
@@ -297,6 +313,13 @@ export default function ChatPage({
                   <div style={{ marginTop: 6 }}>{m.reasoning}</div>
                 </details>
               )}
+              {m.role === 'user' && m.images && m.images.length > 0 && (
+                <div className={`msg user chat-images`}>
+                  {m.images.map((url, j) => (
+                    <img key={j} src={url} alt="" className="chat-image-thumb" />
+                  ))}
+                </div>
+              )}
               {m.content && (
                 <div className={`msg ${m.role === 'user' ? 'user' : 'assistant'}`}>
                   {m.content}
@@ -312,23 +335,66 @@ export default function ChatPage({
         </div>
 
         <div className="chat-composer">
-          <textarea
-            className="input"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={onKeyDown}
-            placeholder={serverReady ? t('chat.placeholder') : t('chat.placeholderNoServer')}
-            disabled={streaming}
-          />
-          {streaming ? (
-            <button className="btn danger" onClick={stop}>
-              {t('chat.stop')}
-            </button>
-          ) : (
-            <button className="btn primary" onClick={send} disabled={!input.trim()}>
-              ➤
-            </button>
+          {images.length > 0 && (
+            <div className="chat-attach-row">
+              {images.map((url, i) => (
+                <span className="chat-attach-item" key={i}>
+                  <img src={url} alt="" />
+                  <button
+                    className="chat-attach-remove"
+                    title={t('chat.attachRemove')}
+                    onClick={() => setImages((prev) => prev.filter((_, j) => j !== i))}
+                  >
+                    ✕
+                  </button>
+                </span>
+              ))}
+            </div>
           )}
+          <div className="row" style={{ gap: 8, width: '100%' }}>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              multiple
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                const files = Array.from(e.target.files ?? []);
+                e.target.value = '';
+                for (const f of files) {
+                  const reader = new FileReader();
+                  reader.onload = () => setImages((prev) => [...prev, String(reader.result)]);
+                  reader.readAsDataURL(f);
+                }
+              }}
+            />
+            <button
+              className="btn small"
+              title={t('chat.attachTitle')}
+              disabled={streaming}
+              onClick={() => fileRef.current?.click()}
+            >
+              📎
+            </button>
+            <textarea
+              className="input"
+              style={{ flex: 1 }}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={onKeyDown}
+              placeholder={serverReady ? t('chat.placeholder') : t('chat.placeholderNoServer')}
+              disabled={streaming}
+            />
+            {streaming ? (
+              <button className="btn danger" onClick={stop}>
+                {t('chat.stop')}
+              </button>
+            ) : (
+              <button className="btn primary" onClick={send} disabled={!input.trim() && images.length === 0}>
+                ➤
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

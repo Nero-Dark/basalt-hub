@@ -40,7 +40,7 @@ Grab the installer for your platform from the [releases page](https://github.com
 - **Add a model to the server** — alias, KV cache (int8/fp16), max context, vision mode (off/dynamic/GPU 0/cpu); `basalt_config.json` is generated automatically.
 - **FFmpeg auto-install for video** — when vision is enabled, the app checks for the FFmpeg shared libraries beside `basalt.exe` and downloads them from the [BtbN FFmpeg Builds](https://github.com/BtbN/FFmpeg-Builds) release if missing.
 - **Server control** — start/stop `basalt serve`, state indicator (starting → loading model → ready), live server log, autostart option, one-click "Open Basalt web console".
-- **Chat** — streamed responses via the OpenAI-compatible API, collapsible reasoning blocks, persistent conversation list, parameters (temperature, max tokens, reasoning effort), tokens/sec statistics.
+- **Chat** — streamed responses via the OpenAI-compatible API, collapsible reasoning blocks, persistent conversation list, parameters (temperature, max tokens, reasoning effort), tokens/sec statistics, **image attachments** for vision-capable models (📎 button).
 - **Integrations** — connect your local models to other apps: one-click "Apply to opencode config" (merges a `basalt` provider into `~/.config/opencode/opencode.json`), plus ready-to-copy snippets for Continue, Cline/Roo, SillyTavern, Open WebUI and any OpenAI-compatible client.
 - **English / Russian UI** — language switcher in the sidebar, English by default.
 - **Built-in update check** — on startup the app checks this repository's GitHub releases; when a newer version exists it offers an in-app update (downloads the installer on Windows/Linux, opens the release page elsewhere) plus a manual "Check for updates" button in Settings.

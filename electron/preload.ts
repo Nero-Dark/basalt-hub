@@ -59,7 +59,7 @@ const api = {
   // chat
   chatSend: (req: {
     model: string;
-    messages: { role: string; content: string }[];
+    messages: { role: string; content: unknown }[];
     maxTokens?: number;
     temperature?: number;
     reasoningEffort?: string;

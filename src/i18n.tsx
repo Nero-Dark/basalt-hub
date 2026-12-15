@@ -169,6 +169,11 @@ const D: Record<string, Entry> = {
     'The server is not running or the model is missing. Open the "Server" tab and start the server.',
     'Сервер не запущен или модели нет в списке. Откройте вкладку «Сервер» и запустите сервер.',
   ],
+  'chat.attachTitle': [
+    'Attach image(s) — only vision-capable models accept them (enable vision when adding the model)',
+    'Прикрепить изображение(я) — их принимают только vision-модели (включите vision при добавлении модели)',
+  ],
+  'chat.attachRemove': ['Remove image', 'Убрать изображение'],
 
   // server
   'server.title': ['Server', 'Сервер'],

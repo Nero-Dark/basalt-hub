@@ -125,6 +125,8 @@ export function registerUpdaterIpc(getWin: () => BrowserWindow | null) {
       await downloadFile(info.assetUrl, dest, (p) => {
         progress(p.total > 0 ? Math.round((p.received / p.total) * 100) : undefined, `${p.received}`);
       });
+      // downloaded files lose the exec bit — the AppImage needs it to run
+      if (process.platform === 'linux') fs.chmodSync(dest, 0o755);
       downloadedPath = dest;
       progress(100);
       return { ok: true, path: dest };
