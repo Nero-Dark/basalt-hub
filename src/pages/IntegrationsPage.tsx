@@ -16,6 +16,8 @@ export default function IntegrationsPage({
   const baseUrl = `http://127.0.0.1:${settings.port}/v1`;
   const aliases = settings.activatedModels.map((m) => m.alias);
   const modelList = aliases.length > 0 ? aliases : ['qwen4'];
+  // with LAN sharing the engine requires a real API key on /v1/* (localhost included)
+  const apiKey = settings.lanExpose && settings.lanApiKey ? settings.lanApiKey : 'basalt';
 
   const copy = async (key: string, text: string) => {
     await window.basalt.copyText(text);
@@ -30,7 +32,7 @@ export default function IntegrationsPage({
         basalt: {
           npm: '@ai-sdk/openai-compatible',
           name: 'Basalt (local)',
-          options: { baseURL: baseUrl, apiKey: 'basalt' },
+          options: { baseURL: baseUrl, apiKey },
           models: Object.fromEntries(modelList.map((a) => [a, { name: `${a} (Basalt local)` }])),
         },
       },
@@ -46,7 +48,7 @@ export default function IntegrationsPage({
         provider: 'openai',
         model: a,
         apiBase: baseUrl,
-        apiKey: 'basalt',
+        apiKey,
       })),
     },
     null,

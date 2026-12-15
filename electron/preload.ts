@@ -51,6 +51,7 @@ const api = {
   startServer: () => ipcRenderer.invoke('server:start'),
   maybeAutostart: () => ipcRenderer.invoke('server:maybe-autostart'),
   stopServer: () => ipcRenderer.invoke('server:stop'),
+  lanKey: () => ipcRenderer.invoke('server:lan-key'),
   getServerStatus: () => ipcRenderer.invoke('server:status'),
   getServerLogs: () => ipcRenderer.invoke('server:logs'),
   getServerMetrics: () => ipcRenderer.invoke('server:metrics'),

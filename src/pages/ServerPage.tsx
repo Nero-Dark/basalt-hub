@@ -35,6 +35,7 @@ export default function ServerPage({
   const [logSaved, setLogSaved] = useState('');
   const [lanRestarting, setLanRestarting] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
+  const [showKey, setShowKey] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
   const [ffStatus, setFfStatus] = useState<{ ok: boolean; where: string | null } | null>(null);
   const [ffState, setFfState] = useState<'idle' | 'installing' | 'done' | 'error'>('idle');
@@ -98,19 +99,31 @@ export default function ServerPage({
     setBusy(false);
   };
 
-  // the bind address is decided at spawn time, so a running engine must
-  // restart for a LAN-exposure change to take effect
+  // the bind address (and the API key) are decided at spawn time, so a running
+  // engine must restart for a LAN-exposure change to take effect
+  const restartEngine = async () => {
+    if (serverStatus.state === 'stopped' || serverStatus.state === 'error') return;
+    setLanRestarting(true);
+    await window.basalt.stopServer();
+    await new Promise((r) => setTimeout(r, 700));
+    await window.basalt.startServer();
+    setLanRestarting(false);
+  };
+
   const toggleLan = async () => {
     const next = !settings.lanExpose;
     await window.basalt.saveSettings({ lanExpose: next });
+    // generate the key right away so the card shows it without waiting for a start
+    if (next) await window.basalt.lanKey();
     onSettingsChanged();
-    if (serverStatus.state !== 'stopped' && serverStatus.state !== 'error') {
-      setLanRestarting(true);
-      await window.basalt.stopServer();
-      await new Promise((r) => setTimeout(r, 700));
-      await window.basalt.startServer();
-      setLanRestarting(false);
-    }
+    await restartEngine();
+  };
+
+  const regenerateKey = async () => {
+    await window.basalt.saveSettings({ lanApiKey: '' });
+    await window.basalt.lanKey();
+    onSettingsChanged();
+    await restartEngine();
   };
 
   const copyUrl = async (url: string) => {
@@ -259,6 +272,28 @@ export default function ServerPage({
         <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.5, margin: '8px 0 0' }}>
           {t('server.lanDesc')}
         </p>
+        {settings.lanExpose && settings.lanApiKey && (
+          <div style={{ marginTop: 12 }}>
+            <div className="muted" style={{ fontSize: 13, marginBottom: 6 }}>
+              {t('server.lanKeyHint')}
+            </div>
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <code className="url-code">{showKey ? settings.lanApiKey : '•'.repeat(24)}</code>
+              <button className="btn small" onClick={() => setShowKey((v) => !v)}>
+                {showKey ? t('server.lanKeyHide') : t('server.lanKeyShow')}
+              </button>
+              <button className="btn small" onClick={() => copyUrl(settings.lanApiKey)}>
+                {copiedUrl === settings.lanApiKey ? '✓' : t('integrations.copy')}
+              </button>
+              <button className="btn small" onClick={regenerateKey}>
+                {t('server.lanKeyNew')}
+              </button>
+            </div>
+            <p className="muted" style={{ fontSize: 13, lineHeight: 1.5, margin: '8px 0 0' }}>
+              {t('server.lanKeyNote')}
+            </p>
+          </div>
+        )}
         {settings.lanExpose && lanRestarting && (
           <div className="badge yellow" style={{ marginTop: 10 }}>
             {t('server.lanRestarting')}

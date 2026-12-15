@@ -259,6 +259,14 @@ const D: Record<string, Entry> = {
     'The addresses will appear here once the server is ready.',
     'Адреса появятся здесь, когда сервер будет готов.',
   ],
+  'server.lanKeyHint': ['API key for the server:', 'API-ключ сервера:'],
+  'server.lanKeyShow': ['Show', 'Показать'],
+  'server.lanKeyHide': ['Hide', 'Скрыть'],
+  'server.lanKeyNew': ['New key', 'Новый ключ'],
+  'server.lanKeyNote': [
+    'Everything that calls the API (/v1/*) must send this key — phones, other PCs, and integrations on this computer (the snippets on the "Integrations" tab already include it). The web console asks for the key once and remembers it. After "New key" the old key stops working.',
+    'Всё, что ходит в API (/v1/*), должно передавать этот ключ — телефоны, другие ПК и интеграции на этом компьютере (сниппеты на вкладке «Интеграции» уже содержат его). Веб-консоль спросит ключ один раз и запомнит. После «Новый ключ» старый перестаёт действовать.',
+  ],
 
   // settings
   'settings.title': ['Settings', 'Настройки'],

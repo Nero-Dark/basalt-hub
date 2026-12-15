@@ -1,10 +1,11 @@
 import { ipcMain, type BrowserWindow } from 'electron';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import crypto from 'node:crypto';
 import net from 'node:net';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
-import { loadSettings } from './store';
+import { loadSettings, saveSettings, getDataDir, engineAuthHeaders } from './store';
 import { engineBinPath } from './engine';
 import { tMain } from './i18n';
 
@@ -170,6 +171,23 @@ function startHealthPolling(getWin: () => BrowserWindow | null) {
   }, 2500);
 }
 
+/**
+ * LAN exposure requires an API key: the engine warns "no api key, open to the
+ * network", and an open port on the LAN with no auth is exactly what that
+ * warning is about. The key is generated once (24 random bytes, base64url),
+ * kept in settings (the UI shows it) and handed to the engine through a file:
+ * the engine reads the first line, and a file keeps the secret out of the
+ * process list where `--api-key KEY` would expose it.
+ */
+function ensureLanKey(): string {
+  if (!loadSettings().lanApiKey) saveSettings({ lanApiKey: crypto.randomBytes(24).toString('base64url') });
+  return loadSettings().lanApiKey;
+}
+
+function lanKeyFilePath(): string {
+  return path.join(getDataDir(), 'lan-api-key.txt');
+}
+
 /** Spawn the engine and wire its lifecycle. Returns false when the binary is missing. */
 function spawnEngine(getWin: () => BrowserWindow | null): boolean {
   const s = loadSettings();
@@ -178,6 +196,23 @@ function spawnEngine(getWin: () => BrowserWindow | null): boolean {
     setState(getWin, 'error', tMain('engine.notInstalled'));
     return false;
   }
+  let lanKeyFile: string | null = null;
+  if (s.lanExpose) {
+    lanKeyFile = lanKeyFilePath();
+    try {
+      fs.writeFileSync(lanKeyFile, ensureLanKey() + '\n', 'utf8');
+    } catch {
+      lanKeyFile = null; // engine will start keyless; better than failing to start
+    }
+  } else {
+    // LAN off: drop the key file from an earlier run so the secret does not linger
+    try {
+      fs.unlinkSync(lanKeyFilePath());
+    } catch {
+      /* not there */
+    }
+  }
+
   setState(getWin, 'starting', tMain('server.starting'));
   try {
     const args = ['serve', '--config', 'basalt_config.json'];
@@ -185,7 +220,10 @@ function spawnEngine(getWin: () => BrowserWindow | null): boolean {
     const maxRunning = Math.min(64, Math.max(1, Math.round(s.maxRunning) || 1));
     args.push('--max-running', String(maxRunning));
     // opt-in LAN exposure: bind on all interfaces so other devices can reach the server
-    if (s.lanExpose) args.push('--host', '0.0.0.0');
+    if (s.lanExpose) {
+      args.push('--host', '0.0.0.0');
+      if (lanKeyFile) args.push('--api-key-file', lanKeyFile);
+    }
     child = spawn(bin, args, {
       cwd: s.engineDir,
       windowsHide: true,
@@ -230,6 +268,7 @@ function spawnEngine(getWin: () => BrowserWindow | null): boolean {
     setState(getWin, 'error', String(err));
   });
 
+  if (lanKeyFile) pushLog(getWin, tMain('server.lanKeyOn'));
   startHealthPolling(getWin);
   return true;
 }
@@ -308,10 +347,21 @@ export function registerServerIpc(getWin: () => BrowserWindow | null) {
     return { ok: true };
   });
 
+  // make sure the LAN API key exists (the UI shows it as soon as LAN is on,
+  // without waiting for the next engine start); spawnEngine reuses the same key
+  ipcMain.handle('server:lan-key', () => {
+    const s = loadSettings();
+    if (!s.lanExpose) return { ok: false, key: '' };
+    return { ok: true, key: ensureLanKey() };
+  });
+
   ipcMain.handle('server:models', async () => {
     const s = loadSettings();
     try {
-      const res = await fetch(`http://127.0.0.1:${s.port}/v1/models`, { signal: AbortSignal.timeout(4000) });
+      const res = await fetch(`http://127.0.0.1:${s.port}/v1/models`, {
+        headers: engineAuthHeaders(),
+        signal: AbortSignal.timeout(4000),
+      });
       if (!res.ok) return { ok: false, models: [] };
       const data = (await res.json()) as any;
       const models = (data.data || []).map((m: any) => ({

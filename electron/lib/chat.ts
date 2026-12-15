@@ -1,5 +1,5 @@
 import { ipcMain, Notification, type BrowserWindow } from 'electron';
-import { loadSettings } from './store';
+import { loadSettings, engineAuthHeaders } from './store';
 import { tMain } from './i18n';
 
 let activeAbort: AbortController | null = null;
@@ -53,7 +53,7 @@ export function registerChatIpc(getWin: () => BrowserWindow | null) {
         try {
           const res = await fetch(`http://127.0.0.1:${s.port}/v1/chat/completions`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', ...engineAuthHeaders() },
             body: JSON.stringify(body),
             signal: abort.signal,
           });
@@ -145,7 +145,7 @@ export function registerChatIpc(getWin: () => BrowserWindow | null) {
         const s = loadSettings();
         const res = await fetch(`http://127.0.0.1:${s.port}/v1/chat/completions`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...engineAuthHeaders() },
           body: JSON.stringify({
             model: req.model,
             stream: true,

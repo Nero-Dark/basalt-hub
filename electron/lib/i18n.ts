@@ -32,6 +32,10 @@ const DICT: Record<string, [string, string]> = {
   'engine.notInstalled': ['Engine is not installed', 'Движок не установлен'],
   'server.readyDetail': ['Server ready', 'Сервер готов'],
   'server.starting': ['Starting basalt serve…', 'Запускаю basalt serve…'],
+  'server.lanKeyOn': [
+    'LAN sharing on: the API (/v1/*) now requires a key — the app sends it automatically, the key is shown in the LAN card on this tab',
+    'Открытие в локальную сеть включено: API (/v1/*) теперь требует ключ — приложение отправляет его само, ключ показан в карточке «Локальная сеть» на этой вкладке',
+  ],
 
   // readiness checks
   'checks.engine': ['Engine: {0}', 'Движок: {0}'],

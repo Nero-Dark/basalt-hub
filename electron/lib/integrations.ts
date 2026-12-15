@@ -30,7 +30,9 @@ export function registerIntegrationsIpc() {
     const provider = {
       npm: '@ai-sdk/openai-compatible',
       name: 'Basalt (local)',
-      options: { baseURL: `http://127.0.0.1:${s.port}/v1`, apiKey: 'basalt' },
+      // when LAN sharing is on the engine requires a real API key on /v1/* —
+      // localhost clients need it too, so embed the real key instead of the dummy
+      options: { baseURL: `http://127.0.0.1:${s.port}/v1`, apiKey: s.lanExpose && s.lanApiKey ? s.lanApiKey : 'basalt' },
       models,
     };
 

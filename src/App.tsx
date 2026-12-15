@@ -31,6 +31,8 @@ export interface Settings {
   minimizeToTray: boolean;
   /** listen on 0.0.0.0 so other devices on the local network can reach the server */
   lanExpose: boolean;
+  /** API key required by /v1/* while LAN exposure is on ('' = not generated yet) */
+  lanApiKey: string;
 }
 
 export interface ServerStatus {

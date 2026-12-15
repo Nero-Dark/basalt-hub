@@ -15,6 +15,8 @@ export interface AppSettings {
   minimizeToTray: boolean;
   /** listen on 0.0.0.0 so other devices on the local network can reach the server */
   lanExpose: boolean;
+  /** API key required by /v1/* while LAN exposure is on ('' = not generated yet) */
+  lanApiKey: string;
 }
 
 export interface ActivatedModel {
@@ -37,6 +39,7 @@ const defaults: AppSettings = {
   defaultServerAutostart: false,
   minimizeToTray: true,
   lanExpose: false,
+  lanApiKey: '',
 };
 
 function settingsPath(): string {
@@ -66,6 +69,18 @@ export function loadSettings(): AppSettings {
   }
   cached = loaded;
   return loaded;
+}
+
+/**
+ * Authorization headers for requests to the engine's /v1/* endpoints.
+ * The engine requires the API key on every /v1 request — localhost included —
+ * whenever it was started with --api-key(-file), which the app does while LAN
+ * exposure is on. Without LAN sharing there is no key and no header.
+ */
+export function engineAuthHeaders(): Record<string, string> {
+  const s = loadSettings();
+  if (s.lanExpose && s.lanApiKey) return { Authorization: `Bearer ${s.lanApiKey}` };
+  return {};
 }
 
 export function saveSettings(s: Partial<AppSettings>): AppSettings {
