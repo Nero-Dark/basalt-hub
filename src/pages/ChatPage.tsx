@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
+import { marked } from 'marked';
+import DOMPurify from 'dompurify';
 import { useT } from '../i18n';
 import type { Settings, ServerStatus } from '../App';
+
+marked.setOptions({ gfm: true, breaks: true });
+
+/** Model output is untrusted HTML source: parse markdown, then sanitize before inject. */
+function renderMarkdown(text: string): string {
+  return DOMPurify.sanitize(marked.parse(text, { async: false }) as string);
+}
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -204,6 +213,14 @@ export default function ChatPage({
 
   const stop = () => window.basalt.chatStop();
 
+  const addImageFiles = (files: File[]) => {
+    for (const f of files) {
+      const reader = new FileReader();
+      reader.onload = () => setImages((prev) => [...prev, String(reader.result)]);
+      reader.readAsDataURL(f);
+    }
+  };
+
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -322,7 +339,11 @@ export default function ChatPage({
               )}
               {m.content && (
                 <div className={`msg ${m.role === 'user' ? 'user' : 'assistant'}`}>
-                  {m.content}
+                  {m.role === 'assistant' ? (
+                    <div className="markdown-body" dangerouslySetInnerHTML={{ __html: renderMarkdown(m.content) }} />
+                  ) : (
+                    m.content
+                  )}
                   {m.stats && <div className="msg-meta">{m.stats}</div>}
                 </div>
               )}
@@ -334,7 +355,17 @@ export default function ChatPage({
           {error && <div className="badge red" style={{ alignSelf: 'center' }}>⚠ {error}</div>}
         </div>
 
-        <div className="chat-composer">
+        <div
+          className="chat-composer"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            const files = Array.from(e.dataTransfer?.files ?? []).filter((f) => f.type.startsWith('image/'));
+            if (files.length > 0) {
+              e.preventDefault();
+              addImageFiles(files);
+            }
+          }}
+        >
           {images.length > 0 && (
             <div className="chat-attach-row">
               {images.map((url, i) => (
@@ -382,6 +413,13 @@ export default function ChatPage({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={onKeyDown}
+              onPaste={(e) => {
+                const items = Array.from(e.clipboardData?.items ?? []);
+                const files = items.filter((it) => it.type.startsWith('image/')).map((it) => it.getAsFile()).filter(Boolean) as File[];
+                if (files.length === 0) return;
+                e.preventDefault();
+                addImageFiles(files);
+              }}
               placeholder={serverReady ? t('chat.placeholder') : t('chat.placeholderNoServer')}
               disabled={streaming}
             />

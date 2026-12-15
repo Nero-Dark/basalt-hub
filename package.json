@@ -29,7 +29,9 @@
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
-    "extract-zip": "^2.0.1"
+    "dompurify": "^3.5.1",
+    "extract-zip": "^2.0.1",
+    "marked": "^18.4.2"
   },
   "build": {
     "appId": "com.nerodark.basalt-hub",
@@ -83,5 +85,8 @@
       "maintainer": "Nero-Dark <darknero1337@gmail.com>",
       "artifactName": "${productName}-${version}-linux-${arch}.${ext}"
     }
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
   }
 }
