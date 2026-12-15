@@ -25,6 +25,7 @@ let latestCache: UpdateInfo | null = null;
 let cacheAt = 0;
 let downloading = false;
 let downloadedPath: string | null = null;
+let installing = false;
 
 const CACHE_MS = 60 * 60 * 1000; // 1 hour
 const UPDATE_TMP_DIR = path.join(os.tmpdir(), 'basalt-hub-update');
@@ -151,7 +152,9 @@ export function registerUpdaterIpc(getWin: () => BrowserWindow | null) {
   });
 
   ipcMain.handle('updater:install', async () => {
+    if (installing) return { ok: false, error: tMain('update.installInProgress') };
     if (!downloadedPath || !fs.existsSync(downloadedPath)) return { ok: false, error: tMain('update.noDownload') };
+    installing = true;
 
     if (process.platform === 'win32') {
       // release engine files first, otherwise the uninstaller cannot remove them
@@ -161,18 +164,50 @@ export function registerUpdaterIpc(getWin: () => BrowserWindow | null) {
 
       const uninstaller = findOldUninstaller();
       const installer = downloadedPath;
-      // One hidden cmd survives our exit and runs the whole upgrade:
-      // wait for this process to die -> silently uninstall the old version -> launch the new installer.
+      // The upgrade runs from a .bat file that survives our exit:
+      // wait until this process is really gone -> silently uninstall the old copy -> run the installer.
+      // NOTE: spawn WITHOUT detached:true — on Windows DETACHED_PROCESS makes cmd.exe get a
+      // fresh console and the "hide window" flag is ignored, which flashed terminal windows.
       // The uninstall keeps user data (no deleteAppDataOnUninstall), so settings/conversations survive.
-      const chain = [
-        'ping -n 6 127.0.0.1 >nul',
-        uninstaller ? `"${uninstaller}" /S` : '',
+      const uninstallCmd = uninstaller ? `call "${uninstaller.path}" /S ${uninstaller.flags}`.trimEnd() : '';
+      const batPath = path.join(UPDATE_TMP_DIR, 'apply-update.bat');
+      const bat = [
+        '@echo off',
+        'setlocal',
+        `set "LOG=%~dp0update.log"`,
+        `echo [%DATE% %TIME%] upgrade started, waiting for pid %1 >> "%LOG%"`,
+        'set /a N=0',
+        ':waitloop',
+        'set /a N+=1',
+        `if %N% gtr 90 ( echo [%DATE% %TIME%] wait timeout, proceeding >> "%LOG%" & goto proceed )`,
+        `tasklist /FI "PID eq %1" 2>nul | findstr /C:"%1" >nul`,
+        'if %errorlevel%==0 (',
+        '  ping -n 2 127.0.0.1 >nul',
+        '  goto waitloop',
+        ')',
+        ':proceed',
+        `echo [%DATE% %TIME%] app exited >> "%LOG%"`,
+        uninstaller
+          ? [
+              `if exist "${uninstaller.path}" (`,
+              `  echo [%DATE% %TIME%] uninstalling >> "%LOG%"`,
+              `  ${uninstallCmd} >> "%LOG%" 2>&1`,
+              `  echo [%DATE% %TIME%] uninstall exit code %errorlevel% >> "%LOG%"`,
+              ')',
+            ].join('\r\n')
+          : `echo [%DATE% %TIME%] no old uninstaller found >> "%LOG%"`,
         'ping -n 4 127.0.0.1 >nul',
+        `echo [%DATE% %TIME%] starting installer >> "%LOG%"`,
         `start "" "${installer}"`,
-      ]
-        .filter(Boolean)
-        .join(' & ');
-      const helper = spawn('cmd.exe', ['/c', chain], { detached: true, stdio: 'ignore', windowsHide: true });
+        `echo [%DATE% %TIME%] done >> "%LOG%"`,
+        'del "%~f0"',
+      ].join('\r\n');
+      fs.writeFileSync(batPath, bat, 'utf8');
+      const helper = spawn(process.env.COMSPEC || 'cmd.exe', ['/c', batPath, String(process.pid)], {
+        windowsHide: true,
+        stdio: 'ignore',
+        cwd: UPDATE_TMP_DIR,
+      });
       helper.unref();
       app.quit();
       return { ok: true };
@@ -187,8 +222,10 @@ export function registerUpdaterIpc(getWin: () => BrowserWindow | null) {
 /**
  * Locate the uninstaller of a previously installed copy (by DisplayName), so the
  * upgrade can remove it silently first — no second version left next to the new one.
+ * Also returns the extra flags from the registry UninstallString (e.g. /currentuser —
+ * dropping it makes the per-user uninstaller take the machine-wide path and fail).
  */
-function findOldUninstaller(): string | null {
+function findOldUninstaller(): { path: string; flags: string } | null {
   if (process.platform !== 'win32') return null;
   const roots = [
     'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
@@ -217,14 +254,21 @@ function findOldUninstaller(): string | null {
       const val = regQuery(['query', key, '/v', 'UninstallString']);
       const m = val.match(/UninstallString\s+REG_[A-Z_]+\s+(.+)\r?\n?/);
       if (!m) continue;
-      let raw = m[1].trim();
-      if (raw.startsWith('"')) {
-        const end = raw.indexOf('"', 1);
-        if (end > 1) raw = raw.slice(1, end);
+      const rawAll = m[1].trim();
+      let exe = '';
+      let flags = '';
+      if (rawAll.startsWith('"')) {
+        const end = rawAll.indexOf('"', 1);
+        if (end > 1) {
+          exe = rawAll.slice(1, end);
+          flags = rawAll.slice(end + 1).trim();
+        }
       } else {
-        raw = raw.split(/\s+/)[0];
+        const parts = rawAll.split(/\s+/);
+        exe = parts[0];
+        flags = parts.slice(1).join(' ');
       }
-      if (raw && fs.existsSync(raw)) return raw;
+      if (exe && fs.existsSync(exe)) return { path: exe, flags };
     }
   }
   return null;
