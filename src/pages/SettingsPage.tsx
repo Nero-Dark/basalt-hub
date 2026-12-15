@@ -12,6 +12,7 @@ export default function SettingsPage({
   const t = useT();
   const { lang, setLang } = useI18n();
   const [port, setPort] = useState(String(settings.port));
+  const [maxRunning, setMaxRunning] = useState(String(settings.maxRunning ?? 1));
   const [engineDir, setEngineDir] = useState(settings.engineDir);
   const [modelsDir, setModelsDir] = useState(settings.modelsDir);
   const [saved, setSaved] = useState(false);
@@ -122,7 +123,12 @@ export default function SettingsPage({
       alert(t('settings.portError'));
       return;
     }
-    await window.basalt.saveSettings({ port: portNum, engineDir, modelsDir });
+    const maxRunningNum = parseInt(maxRunning, 10);
+    if (!maxRunningNum || maxRunningNum < 1 || maxRunningNum > 64) {
+      alert(t('settings.maxRunningError'));
+      return;
+    }
+    await window.basalt.saveSettings({ port: portNum, maxRunning: maxRunningNum, engineDir, modelsDir });
     onSettingsChanged();
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
@@ -188,6 +194,18 @@ export default function SettingsPage({
           </div>
           <p className="muted" style={{ fontSize: 13 }}>
             {t('settings.portNote')}
+          </p>
+          <div className="field" style={{ marginTop: 12 }}>
+            <label>{t('settings.maxRunning')}</label>
+            <input
+              className="input"
+              style={{ width: 120 }}
+              value={maxRunning}
+              onChange={(e) => setMaxRunning(e.target.value)}
+            />
+          </div>
+          <p className="muted" style={{ fontSize: 13 }}>
+            {t('settings.maxRunningNote')}
           </p>
         </div>
 

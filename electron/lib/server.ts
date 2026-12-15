@@ -181,6 +181,9 @@ function spawnEngine(getWin: () => BrowserWindow | null): boolean {
   setState(getWin, 'starting', tMain('server.starting'));
   try {
     const args = ['serve', '--config', 'basalt_config.json'];
+    // parallelism: how many requests the engine runs at once (engine accepts 1..64)
+    const maxRunning = Math.min(64, Math.max(1, Math.round(s.maxRunning) || 1));
+    args.push('--max-running', String(maxRunning));
     // opt-in LAN exposure: bind on all interfaces so other devices can reach the server
     if (s.lanExpose) args.push('--host', '0.0.0.0');
     child = spawn(bin, args, {

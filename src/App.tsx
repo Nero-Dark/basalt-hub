@@ -15,6 +15,8 @@ export interface Settings {
   engineDir: string;
   modelsDir: string;
   port: number;
+  /** engine --max-running: how many requests run at once (1..64) */
+  maxRunning: number;
   language: Lang;
   defaultServerAutostart: boolean;
   activatedModels: {

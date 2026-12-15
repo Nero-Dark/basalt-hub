@@ -281,6 +281,15 @@ const D: Record<string, Entry> = {
   'settings.save': ['Save', 'Сохранить'],
   'settings.saved': ['Saved', 'Сохранено'],
   'settings.portError': ['Invalid port', 'Некорректный порт'],
+  'settings.maxRunning': ['Max parallel requests (1–64)', 'Параллельных запросов (1–64)'],
+  'settings.maxRunningNote': [
+    'How many requests the engine runs at once; the rest queue up. More parallel requests cost more GPU memory — batch sizes are fixed when the server starts. Applies after the next server restart.',
+    'Сколько запросов движок выполняет одновременно, остальные ждут в очереди. Больше параллельных запросов — больше памяти на GPU: размеры батчей фиксируются при запуске сервера. Вступит в силу после следующего перезапуска сервера.',
+  ],
+  'settings.maxRunningError': [
+    'Max parallel requests must be a whole number from 1 to 64',
+    'Число параллельных запросов должно быть целым от 1 до 64',
+  ],
   'settings.about': ['About the app', 'О приложении'],
   'settings.aboutText': [
     '<b>Basalt Hub</b> is an independent shell for the <a href="https://github.com/jesdga95/basalt">Basalt</a> local inference engine (MIT). The app is not affiliated with the engine authors; the name is used to describe compatibility. The engine and models are downloaded from official sources (GitHub, Hugging Face) and are subject to their licenses.<br/>The engine requires an NVIDIA Blackwell GPU (RTX 50 series) and driver R580+. All processing happens directly on your computer.',

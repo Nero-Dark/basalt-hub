@@ -6,6 +6,8 @@ export interface AppSettings {
   engineDir: string;
   modelsDir: string;
   port: number;
+  /** engine --max-running: how many requests run at once (1..64, engine default 1) */
+  maxRunning: number;
   language: 'ru' | 'en';
   activatedModels: ActivatedModel[];
   defaultServerAutostart: boolean;
@@ -29,6 +31,7 @@ const defaults: AppSettings = {
   engineDir: '',
   modelsDir: '',
   port: 8080,
+  maxRunning: 1,
   language: 'en',
   activatedModels: [],
   defaultServerAutostart: false,
