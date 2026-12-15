@@ -82,7 +82,6 @@
         }
       ],
       "category": "Utility",
-      "desktopName": "Basalt Hub",
       "maintainer": "Nero-Dark <darknero1337@gmail.com>",
       "artifactName": "${productName}-${version}-linux-${arch}.${ext}"
     }
