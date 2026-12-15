@@ -36,12 +36,23 @@ jobs:
       - name: Build app
         run: npm run build
 
+      # Signing: electron-builder signs automatically when CSC_LINK / CSC_KEY_PASSWORD are set.
+      # Without these secrets the builds stay unsigned — nothing breaks, just no signing.
       - name: Package (Windows NSIS)
         if: matrix.label == 'win'
+        env:
+          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_PASSWORD }}
         run: npx electron-builder --win --x64 --publish never
 
       - name: Package (macOS DMG)
         if: matrix.label == 'mac'
+        env:
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: npx electron-builder --mac --x64 --arm64 --publish never
 
       - name: Package (Linux deb + AppImage)
