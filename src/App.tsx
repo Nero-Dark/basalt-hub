@@ -27,6 +27,8 @@ export interface Settings {
   }[];
   /** closing the window hides the app into the system tray instead of quitting */
   minimizeToTray: boolean;
+  /** listen on 0.0.0.0 so other devices on the local network can reach the server */
+  lanExpose: boolean;
 }
 
 export interface ServerStatus {
@@ -36,6 +38,8 @@ export interface ServerStatus {
   /** the watchdog ran out of restart attempts — show the crash UI, not a generic error */
   gaveUp?: boolean;
   crashCount?: number;
+  /** http://<lan-ip>:<port> addresses while LAN exposure is on */
+  lanUrls?: string[];
 }
 
 /** Live engine metrics sampled from the Basalt /metrics endpoint. */
@@ -231,13 +235,15 @@ function AppInner() {
       if (done) setPage((p) => (p === 'setup' ? 'models' : p));
     });
     window.basalt.getServerStatus().then((s) => setServerStatus(s as ServerStatus));
-    const off1 = window.basalt.onServerStatus((s: { state?: string; detail?: string; gaveUp?: boolean; crashCount?: number }) =>
+    const off1 = window.basalt.onServerStatus((s: { state?: string; detail?: string; gaveUp?: boolean; crashCount?: number; port?: number; lanUrls?: string[] }) =>
       setServerStatus((prev) => ({
         ...prev,
         state: (s.state as ServerStatus['state']) ?? prev.state,
         detail: s.detail ?? prev.detail,
         gaveUp: s.gaveUp ?? prev.gaveUp,
         crashCount: s.crashCount ?? prev.crashCount,
+        port: s.port ?? prev.port,
+        lanUrls: s.lanUrls ?? prev.lanUrls,
       })),
     );
     window.basalt.maybeAutostart();
@@ -348,6 +354,7 @@ function AppInner() {
           <ServerPage
             settings={settings}
             serverStatus={serverStatus}
+            onSettingsChanged={onSettingsChanged}
             goSettings={() => setPage('settings')}
             goModels={() => setPage('models')}
             goSetup={() => setPage('setup')}

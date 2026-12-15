@@ -86,6 +86,19 @@ export default function IntegrationsPage({
         <div className="muted" style={{ marginTop: 8, fontSize: 13 }}>
           {t('integrations.modelsList', modelList.join(', '))}
         </div>
+        {settings.lanExpose && serverReady && (serverStatus.lanUrls?.length ?? 0) > 0 && (
+          <div style={{ marginTop: 10 }}>
+            <div className="muted" style={{ fontSize: 13 }}>{t('integrations.lanNote')}</div>
+            {(serverStatus.lanUrls ?? []).map((u) => (
+              <div className="row" key={u} style={{ gap: 8, marginTop: 6 }}>
+                <code className="url-code">{u}/v1</code>
+                <button className="btn small" onClick={() => copy(`lan-${u}`, `${u}/v1`)}>
+                  {copied === `lan-${u}` ? '✓' : t('integrations.copy')}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
         {!serverReady && (
           <div className="badge yellow" style={{ marginTop: 10 }}>
             {t('integrations.needServer')}

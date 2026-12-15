@@ -1,6 +1,7 @@
 import { ipcMain, type BrowserWindow } from 'electron';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import net from 'node:net';
+import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadSettings } from './store';
@@ -28,7 +29,31 @@ function emit(getWin: () => BrowserWindow | null, channel: string, payload: unkn
 }
 
 function statusPayload() {
-  return { state, detail: stateDetail, gaveUp, crashCount: restartAttempts, port: loadSettings().port };
+  const s = loadSettings();
+  return {
+    state,
+    detail: stateDetail,
+    gaveUp,
+    crashCount: restartAttempts,
+    port: s.port,
+    lanExpose: s.lanExpose,
+    lanUrls: s.lanExpose ? lanUrls(s.port) : [],
+  };
+}
+
+/** Non-internal IPv4 addresses of this machine — what other devices would use to reach us. */
+function lanIPv4s(): string[] {
+  const out: string[] = [];
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const info of list ?? []) {
+      if (info.family === 'IPv4' && !info.internal) out.push(info.address);
+    }
+  }
+  return out;
+}
+
+function lanUrls(port: number): string[] {
+  return lanIPv4s().map((ip) => `http://${ip}:${port}`);
 }
 
 function setState(getWin: () => BrowserWindow | null, next: ServerState, detail = '') {
@@ -155,7 +180,10 @@ function spawnEngine(getWin: () => BrowserWindow | null): boolean {
   }
   setState(getWin, 'starting', tMain('server.starting'));
   try {
-    child = spawn(bin, ['serve', '--config', 'basalt_config.json'], {
+    const args = ['serve', '--config', 'basalt_config.json'];
+    // opt-in LAN exposure: bind on all interfaces so other devices can reach the server
+    if (s.lanExpose) args.push('--host', '0.0.0.0');
+    child = spawn(bin, args, {
       cwd: s.engineDir,
       windowsHide: true,
       detached: process.platform !== 'win32',
@@ -211,7 +239,15 @@ async function doStart(getWin: () => BrowserWindow | null) {
   if (s.activatedModels.length === 0)
     return { ok: false, error: tMain('server.noModels') };
 
-  if (!(await isPortFree(s.port))) {
+  // the port may still be held by a process that is winding down (e.g. the
+  // automatic restart after toggling LAN exposure) — give it a short grace
+  // window before declaring the port busy
+  let portFree = await isPortFree(s.port);
+  for (let i = 0; i < 6 && !portFree; i++) {
+    await new Promise((r) => setTimeout(r, 500));
+    portFree = await isPortFree(s.port);
+  }
+  if (!portFree) {
     setState(getWin, 'error', tMain('server.portBusy', s.port));
     return { ok: false, error: tMain('server.portBusy', s.port) };
   }

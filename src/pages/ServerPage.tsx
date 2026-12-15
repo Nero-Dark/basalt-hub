@@ -16,12 +16,14 @@ function classifyError(detail: string, logs: string[]): ErrorKind {
 export default function ServerPage({
   settings,
   serverStatus,
+  onSettingsChanged,
   goSettings,
   goModels,
   goSetup,
 }: {
   settings: Settings;
   serverStatus: ServerStatus;
+  onSettingsChanged: () => void;
   goSettings: () => void;
   goModels: () => void;
   goSetup: () => void;
@@ -31,6 +33,8 @@ export default function ServerPage({
   const [busy, setBusy] = useState(false);
   const [startError, setStartError] = useState('');
   const [logSaved, setLogSaved] = useState('');
+  const [lanRestarting, setLanRestarting] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
   const [ffStatus, setFfStatus] = useState<{ ok: boolean; where: string | null } | null>(null);
   const [ffState, setFfState] = useState<'idle' | 'installing' | 'done' | 'error'>('idle');
@@ -92,6 +96,27 @@ export default function ServerPage({
     setBusy(true);
     await window.basalt.stopServer();
     setBusy(false);
+  };
+
+  // the bind address is decided at spawn time, so a running engine must
+  // restart for a LAN-exposure change to take effect
+  const toggleLan = async () => {
+    const next = !settings.lanExpose;
+    await window.basalt.saveSettings({ lanExpose: next });
+    onSettingsChanged();
+    if (serverStatus.state !== 'stopped' && serverStatus.state !== 'error') {
+      setLanRestarting(true);
+      await window.basalt.stopServer();
+      await new Promise((r) => setTimeout(r, 700));
+      await window.basalt.startServer();
+      setLanRestarting(false);
+    }
+  };
+
+  const copyUrl = async (url: string) => {
+    await window.basalt.copyText(url);
+    setCopiedUrl(url);
+    setTimeout(() => setCopiedUrl((c) => (c === url ? null : c)), 1500);
   };
 
   const running = serverStatus.state !== 'stopped' && serverStatus.state !== 'error';
@@ -213,6 +238,50 @@ export default function ServerPage({
                 )
                 .join(' · '),
             )}
+          </div>
+        )}
+      </div>
+
+      <div className="card">
+        <div className="row">
+          <h3 style={{ margin: 0 }}>{t('server.lanTitle')}</h3>
+          <span className="spacer" />
+          <label className="row" style={{ gap: 8, fontSize: 13.5, cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={settings.lanExpose}
+              onChange={toggleLan}
+              style={{ accentColor: 'var(--accent)' }}
+            />
+            {t('server.lanToggle')}
+          </label>
+        </div>
+        <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.5, margin: '8px 0 0' }}>
+          {t('server.lanDesc')}
+        </p>
+        {settings.lanExpose && lanRestarting && (
+          <div className="badge yellow" style={{ marginTop: 10 }}>
+            {t('server.lanRestarting')}
+          </div>
+        )}
+        {settings.lanExpose && !lanRestarting && serverStatus.state === 'ready' && (serverStatus.lanUrls?.length ?? 0) > 0 && (
+          <div style={{ marginTop: 10 }}>
+            <div className="muted" style={{ fontSize: 13, marginBottom: 6 }}>
+              {t('server.lanUrlsHint')}
+            </div>
+            {(serverStatus.lanUrls ?? []).map((u) => (
+              <div className="row" key={u} style={{ gap: 8, marginTop: 6 }}>
+                <code className="url-code">{u}</code>
+                <button className="btn small" onClick={() => copyUrl(u)}>
+                  {copiedUrl === u ? '✓' : t('integrations.copy')}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        {settings.lanExpose && !lanRestarting && serverStatus.state !== 'stopped' && serverStatus.state !== 'error' && serverStatus.state !== 'ready' && (
+          <div className="muted" style={{ marginTop: 10, fontSize: 13 }}>
+            {t('server.lanNeedReady')}
           </div>
         )}
       </div>

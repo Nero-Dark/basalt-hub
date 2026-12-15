@@ -240,6 +240,25 @@ const D: Record<string, Entry> = {
   'server.ffmpegInstalling': ['Downloading…', 'Скачиваю…'],
   'server.ffmpegDone': ['Installed successfully', 'Установлен успешно'],
   'server.ffmpegFailed': ['Error: {0}', 'Ошибка: {0}'],
+  // LAN exposure
+  'server.lanTitle': ['Local network', 'Локальная сеть'],
+  'server.lanToggle': ['Share on the local network', 'Открывать в локальной сети'],
+  'server.lanDesc': [
+    'By default the server only listens on this computer (127.0.0.1). With this option on, other devices on your network — a phone, another PC — can connect too; the engine listens on all interfaces (0.0.0.0). The first time, Windows Firewall may ask for permission: click "Allow access". Only turn this on in networks you trust.',
+    'По умолчанию сервер слушает только этот компьютер (127.0.0.1). С этой опцией подключиться смогут и другие устройства в вашей сети — телефон, другой ПК; движок слушает все сетевые интерфейсы (0.0.0.0). При первом запуске брандмауэр Windows может спросить разрешение: нажмите «Разрешить доступ». Включайте только в доверенных сетях.',
+  ],
+  'server.lanRestarting': [
+    'Restarting the server to apply the change…',
+    'Перезапускаю сервер, чтобы применить изменение…',
+  ],
+  'server.lanUrlsHint': [
+    'Addresses for other devices on your network:',
+    'Адреса для других устройств в вашей сети:',
+  ],
+  'server.lanNeedReady': [
+    'The addresses will appear here once the server is ready.',
+    'Адреса появятся здесь, когда сервер будет готов.',
+  ],
 
   // settings
   'settings.title': ['Settings', 'Настройки'],
@@ -277,6 +296,10 @@ const D: Record<string, Entry> = {
   'integrations.server': ['Local server', 'Локальный сервер'],
   'integrations.copy': ['Copy', 'Копировать'],
   'integrations.modelsList': ['Models: {0}', 'Модели: {0}'],
+  'integrations.lanNote': [
+    'From other devices on your network (LAN sharing is on):',
+    'С других устройств в вашей сети (открытие в локальную сеть включено):',
+  ],
   'integrations.needServer': ['Start the server first — the apps connect to it while it is running.', 'Сначала запустите сервер — приложения подключаются к нему, пока он работает.'],
   'integrations.noModels': ['No model is enabled yet — open the "Models" tab and enable one.', 'Ни одна модель ещё не включена — откройте вкладку «Модели» и включите одну.'],
   'integrations.apply': ['Apply to opencode config', 'Применить к конфигу opencode'],
@@ -362,8 +385,8 @@ const D: Record<string, Entry> = {
   ],
   'help.faq5': ['Can other programs use this server?', 'Можно ли использовать другие программы с этим сервером?'],
   'help.faq5Text': [
-    'Yes. The server speaks the OpenAI API: any client (including the Basalt web console — the "🌐 Open web console" button on the "Server" tab) can connect to http://127.0.0.1:8080.',
-    'Да. Сервер говорит на языке OpenAI API: любой клиент (в том числе веб-консоль самого Basalt — кнопка «🌐 Открыть веб-консоль» на вкладке «Сервер») может подключаться к http://127.0.0.1:8080.',
+    'Yes. The server speaks the OpenAI API: any client (including the Basalt web console — the "🌐 Open web console" button on the "Server" tab) can connect to http://127.0.0.1:8080. If you turned on "Share on the local network" on the "Server" tab, other devices connect to http://<this-PC\'s LAN IP>:8080 instead.',
+    'Да. Сервер говорит на языке OpenAI API: любой клиент (в том числе веб-консоль самого Basalt — кнопка «🌐 Открыть веб-консоль» на вкладке «Сервер») может подключаться к http://127.0.0.1:8080. Если на вкладке «Сервер» включено «Открывать в локальной сети», другие устройства подключаются по адресу http://IP-адрес-этого-ПК:8080.',
   ],
   'help.privacy': ['Privacy', 'Приватность'],
   'help.privacyText': [

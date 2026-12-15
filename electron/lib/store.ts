@@ -11,6 +11,8 @@ export interface AppSettings {
   defaultServerAutostart: boolean;
   /** closing the window hides the app into the system tray instead of quitting */
   minimizeToTray: boolean;
+  /** listen on 0.0.0.0 so other devices on the local network can reach the server */
+  lanExpose: boolean;
 }
 
 export interface ActivatedModel {
@@ -31,6 +33,7 @@ const defaults: AppSettings = {
   activatedModels: [],
   defaultServerAutostart: false,
   minimizeToTray: true,
+  lanExpose: false,
 };
 
 function settingsPath(): string {
