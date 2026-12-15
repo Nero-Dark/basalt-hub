@@ -27,10 +27,9 @@ Grab the installer for your platform from the [releases page](https://github.com
 | Platform | File | Notes |
 |---|---|---|
 | Windows 10/11 x64 | `Basalt Hub-<version>-win-x64-setup.exe` | NSIS installer |
-| macOS (Intel / Apple Silicon) | `Basalt Hub-<version>-mac-{x64,arm64}.dmg` | Unsigned: first launch via right-click → "Open" |
 | Linux x64 (Debian/Ubuntu) | `Basalt Hub-<version>-linux-amd64.deb` | `sudo dpkg -i …`; an `.AppImage` is also available |
 
-> Note: the Basalt engine itself only runs on NVIDIA Blackwell GPUs (RTX 50 series). On other machines the app will install and run, but the built-in readiness check will report unsupported hardware.
+> Note: there are no macOS builds — the Basalt engine itself only runs on NVIDIA Blackwell GPUs (RTX 50 series), which no Mac has. On unsupported machines the app will install and run, but the built-in readiness check will report unsupported hardware.
 
 ## Features
 
@@ -63,7 +62,7 @@ npm run dist    # installer for the current OS (output in release/)
 
 ## Releases
 
-Releases are built automatically by GitHub Actions on `v*` tags (`.github/workflows/release.yml`): a Windows / macOS / Linux matrix, with artifacts attached to the GitHub Release. To publish a version:
+Releases are built automatically by GitHub Actions on `v*` tags (`.github/workflows/release.yml`): a Windows / Linux matrix, with artifacts attached to the GitHub Release. To publish a version:
 
 ```bash
 npm version 0.2.0            # or bump "version" in package.json manually
@@ -109,4 +108,4 @@ src/                # renderer (React)
 ## Notes
 
 - Basalt is a third-party project under its own license (MIT); this app is an independent shell, not affiliated with the engine's authors.
-- App data (settings, conversations) is stored in `%APPDATA%/basalt-ui` (Windows) / `~/.config/basalt-ui` (Linux) / `~/Library/Application Support/basalt-ui` (macOS).
+- App data (settings, conversations) is stored in `%APPDATA%/basalt-ui` (Windows) / `~/.config/basalt-ui` (Linux).

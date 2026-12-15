@@ -27,10 +27,9 @@
 | Система | Файл | Примечание |
 |---|---|---|
 | Windows 10/11 x64 | `Basalt Hub-<версия>-win-x64-setup.exe` | установщик NSIS |
-| macOS (Intel / Apple Silicon) | `Basalt Hub-<версия>-mac-{x64,arm64}.dmg` | без подписи: первый запуск через ПКМ → «Открыть» |
 | Linux x64 (Debian/Ubuntu) | `Basalt Hub-<версия>-linux-amd64.deb` | `sudo dpkg -i …`; также есть `.AppImage` |
 
-> Важно: сам движок Basalt работает только на GPU NVIDIA Blackwell (RTX 50-й серии). На других машинах приложение установится и запустится, но встроенная проверка готовности укажет на неподходящее железо.
+> Важно: сборок для macOS нет — сам движок Basalt работает только на GPU NVIDIA Blackwell (RTX 50-й серии), которых в маках не бывает. На неподходящих машинах приложение установится и запустится, но встроенная проверка готовности укажет на неподходящее железо.
 
 ## Возможности
 
@@ -63,7 +62,7 @@ npm run dist    # установщики для текущей ОС (папка 
 
 ## Релизы
 
-Релизы собираются автоматически GitHub Actions по тегу `v*` (файл `.github/workflows/release.yml`): матрица Windows / macOS / Linux, артефакты прикрепляются к GitHub Release. Чтобы выпустить версию:
+Релизы собираются автоматически GitHub Actions по тегу `v*` (файл `.github/workflows/release.yml`): матрица Windows / Linux, артефакты прикрепляются к GitHub Release. Чтобы выпустить версию:
 
 ```bash
 npm version 0.2.0            # или вручную поменять version в package.json
@@ -109,4 +108,4 @@ src/                # рендерер (React)
 ## Замечания
 
 - Basalt — сторонний проект со своей лицензией (MIT); это приложение — независимая оболочка, не аффилирована с авторами движка.
-- Данные приложения (настройки, диалоги) хранятся в `%APPDATA%/basalt-ui` (Windows) / `~/.config/basalt-ui` (Linux) / `~/Library/Application Support/basalt-ui` (macOS).
+- Данные приложения (настройки, диалоги) хранятся в `%APPDATA%/basalt-ui` (Windows) / `~/.config/basalt-ui` (Linux).
