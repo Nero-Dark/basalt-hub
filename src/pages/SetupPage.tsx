@@ -23,10 +23,12 @@ export default function SetupPage({
   settings,
   onSettingsChanged,
   goModels,
+  goHelp,
 }: {
   settings: Settings;
   onSettingsChanged: () => void;
   goModels: () => void;
+  goHelp: () => void;
 }) {
   const [status, setStatus] = useState<EngineStatus | null>(null);
   const [gpu, setGpu] = useState<GpuInfo | null>(null);
@@ -235,6 +237,11 @@ export default function SetupPage({
           <li>Включите модель для сервера и запустите сервер.</li>
           <li>Общайтесь в «Чате» — всё локально, данные никуда не уходят.</li>
         </ol>
+        <div className="row" style={{ marginTop: 12 }}>
+          <button className="btn small" onClick={goHelp}>
+            ❓ Подробная инструкция — вкладка «Помощь»
+          </button>
+        </div>
       </div>
     </div>
   );

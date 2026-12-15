@@ -9,6 +9,17 @@ The goal is a frictionless experience for non-technical users: **download → cl
 
 > The app UI is currently in Russian. Contributions for i18n are welcome.
 
+## Screenshots
+
+| | |
+|---|---|
+| ![Setup](assets/screenshots/01-setup.png) | ![Models](assets/screenshots/02-models.png) |
+| **One-click engine install** with GPU check and diagnostics | **Model catalog** with live Hugging Face listings and resumable downloads |
+| ![Chat](assets/screenshots/03-chat.png) | ![Help](assets/screenshots/05-help.png) |
+| **Streaming chat** with conversations, parameters and token stats | **Built-in help**: step-by-step guide right inside the app |
+
+More: [server control](assets/screenshots/04-server.png) · the app also has a built-in help tab (❓) explaining every step in plain language.
+
 ## Install
 
 Grab the installer for your platform from the [releases page](https://github.com/Nero-Dark/basalt-hub/releases):

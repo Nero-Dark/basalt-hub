@@ -4,8 +4,9 @@ import ModelsPage from './pages/ModelsPage';
 import ChatPage from './pages/ChatPage';
 import ServerPage from './pages/ServerPage';
 import SettingsPage from './pages/SettingsPage';
+import HelpPage from './pages/HelpPage';
 
-export type PageId = 'setup' | 'models' | 'chat' | 'server' | 'settings';
+export type PageId = 'setup' | 'models' | 'chat' | 'server' | 'settings' | 'help';
 
 export interface Settings {
   engineDir: string;
@@ -34,6 +35,7 @@ const NAV: { id: PageId; label: string; icon: string }[] = [
   { id: 'chat', label: 'Чат', icon: '💬' },
   { id: 'server', label: 'Сервер', icon: '🖥️' },
   { id: 'settings', label: 'Настройки', icon: '⚙️' },
+  { id: 'help', label: 'Помощь', icon: '❓' },
 ];
 
 const STATE_LABEL: Record<ServerStatus['state'], string> = {
@@ -106,11 +108,12 @@ export default function App() {
         </div>
       </aside>
       <main className="content">
-        {page === 'setup' && <SetupPage settings={settings} onSettingsChanged={refreshSettings} goModels={() => setPage('models')} />}
+        {page === 'setup' && <SetupPage settings={settings} onSettingsChanged={refreshSettings} goModels={() => setPage('models')} goHelp={() => setPage('help')} />}
         {page === 'models' && <ModelsPage settings={settings} onSettingsChanged={refreshSettings} goSetup={() => setPage('setup')} />}
         {page === 'chat' && <ChatPage settings={settings} serverStatus={serverStatus} goSetup={() => setPage('setup')} />}
         {page === 'server' && <ServerPage settings={settings} serverStatus={serverStatus} onSettingsChanged={refreshSettings} />}
         {page === 'settings' && <SettingsPage settings={settings} onSettingsChanged={refreshSettings} />}
+        {page === 'help' && <HelpPage />}
       </main>
     </div>
   );
