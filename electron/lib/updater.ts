@@ -2,7 +2,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { spawn } from 'node:child_process';
 import { downloadFile } from './http';
 import { tMain } from './i18n';
 import { stopServerQuiet } from './server';
@@ -111,76 +110,6 @@ export async function autoCheckAndNotify(getWin: () => BrowserWindow | null) {
   }
 }
 
-/**
- * The upgrade helper for Windows. Runs from %TEMP% (survives the app's exit):
- *   1. waits until the app process is really gone (bounded — proceeds anyway)
- *   2. launches the downloaded installer WITH its wizard — the user clicks through
- *      SmartScreen / the setup pages themselves
- * No silent uninstall step on purpose: the per-user NSIS installer overwrites the
- * same install dir and the same registry uninstall key, and the silent uninstaller
- * was seen hanging forever (an old batch chain blocked on `Uninstall /S` and the
- * installer never launched, so the update looked "dead"). Simple beats clever.
- * Every step is logged to a persistent file (the app data dir), so a failed
- * update can always be diagnosed. Pure PowerShell instead of a .bat wrapper:
- * no cmd quoting traps, real try/catch, single log writer. ASCII only.
- * Parameters arrive as a JSON blob in the BASALT_UPDATE_PARAMS env var — passing
- * them as -File arguments breaks when a value starts with '-' (PowerShell's -File
- * parser treats it as another parameter name).
- */
-const UPDATE_PS1 = [
-  '$cfg = $null',
-  'try { $cfg = $env:BASALT_UPDATE_PARAMS | ConvertFrom-Json } catch { }',
-  'if (-not $cfg) { exit 1 }',
-  '$AppPid = [int]$cfg.AppPid',
-  '$Installer = [string]$cfg.Installer',
-  '$Log = [string]$cfg.Log',
-  '',
-  'function Write-Log {',
-  '  param([string]$Message)',
-  '  try {',
-  "    ('[{0}] {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Message) | Add-Content -LiteralPath $Log",
-  '  } catch {',
-  '    # logging must never break the upgrade',
-  '  }',
-  '}',
-  '',
-  'Write-Log "upgrade started, waiting for pid $AppPid"',
-  '',
-  '# 1. wait until the app is really gone (bounded; we proceed even if it is not)',
-  'for ($i = 0; $i -lt 30; $i++) {',
-  '  if (-not (Get-Process -Id $AppPid -ErrorAction SilentlyContinue)) { break }',
-  '  Start-Sleep -Seconds 1',
-  '}',
-  'if (Get-Process -Id $AppPid -ErrorAction SilentlyContinue) {',
-  "  Write-Log 'app still running after 30s, launching the installer anyway'",
-  '} else {',
-  "  Write-Log 'app exited'",
-  '}',
-  '',
-  '# give Windows a moment to release file locks held by the dying app',
-  'Start-Sleep -Seconds 2',
-  '',
-  '# 2. launch the installer — the user clicks through SmartScreen and the wizard',
-  'Write-Log "starting installer: $Installer"',
-  'if (-not (Test-Path -LiteralPath $Installer)) {',
-  '  Write-Log "installer file is missing: $Installer"',
-  '} else {',
-  '  try {',
-  '    Start-Process -FilePath $Installer -WorkingDirectory (Split-Path -Parent $Installer)',
-  "    Write-Log 'installer launched'",
-  '  } catch {',
-  '    Write-Log "installer failed to start: $($_.Exception.Message)"',
-  '  }',
-  '}',
-  '',
-  '# best effort self-cleanup; the app also purges the temp dir on its next startup',
-  'try {',
-  '  Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue',
-  '} catch {',
-  '}',
-  '',
-].join('\r\n');
-
 export function registerUpdaterIpc(getWin: () => BrowserWindow | null) {
   // drop installer leftovers from earlier update attempts on startup
   cleanupStaleInstaller();
@@ -232,43 +161,19 @@ export function registerUpdaterIpc(getWin: () => BrowserWindow | null) {
       // small delay so the IPC response reaches the renderer before the app quits
       await new Promise((r) => setTimeout(r, 300));
 
-      const installer = downloadedPath;
-      // The upgrade runs from a PowerShell script that survives our exit (see UPDATE_PS1):
-      // it waits for us to really quit, then opens the installer for the user.
-      // Spawn WITHOUT detached:true — DETACHED_PROCESS gives the helper a fresh console
-      // and the "hide window" flag is ignored, which flashed terminal windows.
-      // User data (settings/conversations) is never touched.
-      const logPath = path.join(app.getPath('userData'), 'update.log');
-      fs.mkdirSync(path.dirname(logPath), { recursive: true });
-      const ps1Path = path.join(UPDATE_TMP_DIR, 'apply-update.ps1');
-      fs.writeFileSync(ps1Path, UPDATE_PS1, 'utf8');
-      const params = JSON.stringify({
-        AppPid: process.pid,
-        Installer: installer,
-        Log: logPath,
-      });
-      try {
-        const helper = spawn(
-          'powershell.exe',
-          ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ps1Path],
-          {
-            windowsHide: true,
-            stdio: 'ignore',
-            cwd: UPDATE_TMP_DIR,
-            env: { ...process.env, BASALT_UPDATE_PARAMS: params },
-          },
-        );
-        helper.on('error', (err) => {
-          try {
-            fs.appendFileSync(logPath, `[${new Date().toISOString()}] spawn failed: ${String(err)}\n`);
-          } catch {
-            /* ignore */
-          }
-        });
-        helper.unref();
-      } catch (err) {
+      // Launch the installer through the Windows shell so it OUTLIVES our exit.
+      // A plain child_process.spawn — even with detached:true — is torn down
+      // together with the app (same process job on Windows), which is exactly why
+      // the old PowerShell helper died before it could start the installer.
+      // shell.openPath hands the file to Explorer, so the installer runs
+      // independently of us. The NSIS installer then closes the still-running app
+      // on its own (its CHECK_APP_RUNNING macro) before copying files. The order
+      // is: installer opens first, the app closes a moment later. User data
+      // (settings/conversations) is never touched.
+      const openErr = await shell.openPath(downloadedPath);
+      if (openErr) {
         installing = false;
-        return { ok: false, error: String(err instanceof Error ? err.message : err) };
+        return { ok: false, error: openErr };
       }
       app.quit();
       return { ok: true };

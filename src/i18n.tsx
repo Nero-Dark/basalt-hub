@@ -378,8 +378,8 @@ const D: Record<string, Entry> = {
   'update.downloading': ['Downloading {0}%…', 'Скачиваю {0}%…'],
   'update.install': ['Install and restart', 'Установить и перезапустить'],
   'update.confirmInstall': [
-    'The app will close in a moment. In a few seconds the installer window will open — just follow its steps. If Windows shows a security warning, click "More info" → "Run anyway". Your settings and conversations are kept.\n\nContinue?',
-    'Сейчас приложение закроется. Через несколько секунд откроется окно установщика — просто следуй его шагам. Если Windows покажет предупреждение безопасности, нажми «Подробнее» → «Выполнить в любом случае». Настройки и диалоги сохранятся.\n\nПродолжить?',
+    'The app will close and the installer window will open — just follow its steps. If Windows shows a security warning, click "More info" → "Run anyway". Your settings and conversations are kept.\n\nContinue?',
+    'Приложение закроется и откроется окно установщика — просто следуй его шагам. Если Windows покажет предупреждение безопасности, нажми «Подробнее» → «Выполнить в любом случае». Настройки и диалоги сохранятся.\n\nПродолжить?',
   ],
   'update.later': ['Later', 'Позже'],
   'update.failed': ['Update error: {0}', 'Ошибка обновления: {0}'],
@@ -389,8 +389,8 @@ const D: Record<string, Entry> = {
   'update.newer': ['Version {0} is available!', 'Доступна версия {0}!'],
   'update.checkFailed': ['Could not check for updates: {0}', 'Не удалось проверить обновления: {0}'],
   'update.flowHint': [
-    'The app will close itself, quietly remove the old version, install the new one and start again.',
-    'Приложение само закроется, тихо удалит старую версию, установит новую и запустится снова.',
+    'The app will close itself and the installer window will open — follow its steps to finish. Your settings and conversations are kept.',
+    'Приложение само закроется и откроется окно установщика — просто следуй его шагам. Настройки и диалоги сохранятся.',
   ],
 
   // chat: conversation list (search, pin, rename, export)
