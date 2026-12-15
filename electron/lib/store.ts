@@ -1,0 +1,66 @@
+import { app } from 'electron';
+import fs from 'node:fs';
+import path from 'node:path';
+
+export interface AppSettings {
+  engineDir: string;
+  modelsDir: string;
+  port: number;
+  language: 'ru' | 'en';
+  activatedModels: ActivatedModel[];
+  defaultServerAutostart: boolean;
+}
+
+export interface ActivatedModel {
+  alias: string;
+  file: string; // file name inside modelsDir
+  repo: string;
+  kv: 'int8' | 'fp16';
+  maxContext: number;
+}
+
+const defaults: AppSettings = {
+  engineDir: '',
+  modelsDir: '',
+  port: 8080,
+  language: 'ru',
+  activatedModels: [],
+  defaultServerAutostart: false,
+};
+
+function settingsPath(): string {
+  return path.join(app.getPath('userData'), 'settings.json');
+}
+
+export function getDataDir(): string {
+  return app.getPath('userData');
+}
+
+let cached: AppSettings | null = null;
+
+export function loadSettings(): AppSettings {
+  if (cached) return cached;
+  let loaded: AppSettings;
+  try {
+    const raw = fs.readFileSync(settingsPath(), 'utf8');
+    loaded = { ...defaults, ...JSON.parse(raw) };
+  } catch {
+    loaded = { ...defaults };
+  }
+  if (!loaded.engineDir) {
+    loaded.engineDir = path.join(app.getPath('userData'), 'engine');
+  }
+  if (!loaded.modelsDir) {
+    loaded.modelsDir = path.join(loaded.engineDir, 'models');
+  }
+  cached = loaded;
+  return loaded;
+}
+
+export function saveSettings(s: Partial<AppSettings>): AppSettings {
+  const next = { ...loadSettings(), ...s };
+  cached = next;
+  fs.mkdirSync(path.dirname(settingsPath()), { recursive: true });
+  fs.writeFileSync(settingsPath(), JSON.stringify(next, null, 2), 'utf8');
+  return next;
+}

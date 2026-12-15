@@ -1,0 +1,82 @@
+import { contextBridge, ipcRenderer } from 'electron';
+
+type Unsub = () => void;
+
+function on(channel: string, cb: (...args: any[]) => void): Unsub {
+  const listener = (_e: unknown, ...args: any[]) => cb(...args);
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
+}
+
+const api = {
+  // store
+  getSettings: () => ipcRenderer.invoke('store:get-settings'),
+  saveSettings: (s: Record<string, unknown>) => ipcRenderer.invoke('store:save-settings', s),
+
+  // engine
+  getEngineStatus: () => ipcRenderer.invoke('engine:status'),
+  checkGpu: () => ipcRenderer.invoke('engine:gpu'),
+  installEngine: (opts?: { dir?: string }) => ipcRenderer.invoke('engine:install', opts),
+  cancelEngineInstall: () => ipcRenderer.invoke('engine:cancel-install'),
+  runDoctor: () => ipcRenderer.invoke('engine:doctor'),
+  onEngineProgress: (cb: (p: { stage: string; detail?: string; percent?: number }) => void) =>
+    on('engine:progress', cb),
+  onEngineLog: (cb: (line: string) => void) => on('engine:log', cb),
+
+  // models
+  listCatalog: () => ipcRenderer.invoke('models:catalog'),
+  listRepoPacks: (repo: string) => ipcRenderer.invoke('models:repo-packs', repo),
+  listDownloaded: () => ipcRenderer.invoke('models:downloaded'),
+  downloadModel: (req: { repo: string; file: string; destDir?: string }) =>
+    ipcRenderer.invoke('models:download', req),
+  cancelDownload: (id: string) => ipcRenderer.invoke('models:cancel-download', id),
+  deleteModel: (req: { path: string }) => ipcRenderer.invoke('models:delete', req),
+  onDownloadProgress: (cb: (p: {
+    id: string;
+    received: number;
+    total: number;
+    speed: number;
+    done?: boolean;
+    error?: string;
+  }) => void) => on('download:progress', cb),
+
+  // server
+  startServer: () => ipcRenderer.invoke('server:start'),
+  maybeAutostart: () => ipcRenderer.invoke('server:maybe-autostart'),
+  stopServer: () => ipcRenderer.invoke('server:stop'),
+  getServerStatus: () => ipcRenderer.invoke('server:status'),
+  getServerLogs: () => ipcRenderer.invoke('server:logs'),
+  listServerModels: () => ipcRenderer.invoke('server:models'),
+  onServerStatus: (cb: (s: { state: string; detail?: string }) => void) => on('server:status', cb),
+  onServerLog: (cb: (line: string) => void) => on('server:log', cb),
+
+  // chat
+  chatSend: (req: {
+    model: string;
+    messages: { role: string; content: string }[];
+    maxTokens?: number;
+    temperature?: number;
+    reasoningEffort?: string;
+  }) => ipcRenderer.invoke('chat:send', req),
+  chatStop: () => ipcRenderer.invoke('chat:stop'),
+  onChatChunk: (cb: (c: { kind: 'text' | 'reasoning'; text: string }) => void) =>
+    on('chat:chunk', cb),
+  onChatDone: (cb: (info: { tokensPerSec?: number; totalTokens?: number }) => void) =>
+    on('chat:done', cb),
+  onChatError: (cb: (err: string) => void) => on('chat:error', cb),
+
+  // conversations
+  listConversations: () => ipcRenderer.invoke('conv:list'),
+  saveConversation: (c: { id: string; title: string; messages: unknown[]; updatedAt: number }) =>
+    ipcRenderer.invoke('conv:save', c),
+  deleteConversation: (id: string) => ipcRenderer.invoke('conv:delete', id),
+
+  // app
+  openExternal: (url: string) => ipcRenderer.invoke('app:open-external', url),
+  openPath: (p: string) => ipcRenderer.invoke('app:open-path', p),
+  pickFolder: () => ipcRenderer.invoke('app:pick-folder'),
+};
+
+contextBridge.exposeInMainWorld('basalt', api);
+
+export type BasaltApi = typeof api;
