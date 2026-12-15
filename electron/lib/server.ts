@@ -86,6 +86,20 @@ function stopHealthPolling() {
   }
 }
 
+/** Stop the engine process without raising an error state — used by the updater before self-install. */
+export function stopServerQuiet(getWin: () => BrowserWindow | null) {
+  stopHealthPolling();
+  if (child) {
+    const pid = child.pid;
+    if (pid !== undefined) {
+      child.removeAllListeners('close');
+      killTree(pid);
+    }
+    child = null;
+  }
+  setState(getWin, 'stopped', '');
+}
+
 function startHealthPolling(getWin: () => BrowserWindow | null) {
   stopHealthPolling();
   const s = loadSettings();
@@ -160,16 +174,7 @@ export function registerServerIpc(getWin: () => BrowserWindow | null) {
   });
 
   ipcMain.handle('server:stop', async () => {
-    stopHealthPolling();
-    if (child) {
-      const pid = child.pid;
-      if (pid !== undefined) {
-        child.removeAllListeners('close');
-        killTree(pid);
-      }
-      child = null;
-    }
-    setState(getWin, 'stopped', '');
+    stopServerQuiet(getWin);
     return { ok: true };
   });
 

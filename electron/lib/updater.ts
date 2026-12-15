@@ -2,9 +2,10 @@ import { app, ipcMain, shell, type BrowserWindow } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { downloadFile } from './http';
 import { tMain } from './i18n';
+import { stopServerQuiet } from './server';
 
 const REPO = 'Nero-Dark/basalt-hub';
 const LATEST_API = `https://api.github.com/repos/${REPO}/releases/latest`;
@@ -26,6 +27,16 @@ let downloading = false;
 let downloadedPath: string | null = null;
 
 const CACHE_MS = 60 * 60 * 1000; // 1 hour
+const UPDATE_TMP_DIR = path.join(os.tmpdir(), 'basalt-hub-update');
+
+/** Remove installer files left over from a previous update attempt (they are re-downloadable). */
+function cleanupStaleInstaller() {
+  try {
+    fs.rmSync(UPDATE_TMP_DIR, { recursive: true, force: true });
+  } catch {
+    /* ignore */
+  }
+}
 
 function semverParts(v: string): number[] {
   return v
@@ -100,6 +111,9 @@ export async function autoCheckAndNotify(getWin: () => BrowserWindow | null) {
 }
 
 export function registerUpdaterIpc(getWin: () => BrowserWindow | null) {
+  // drop installer leftovers from earlier update attempts on startup
+  cleanupStaleInstaller();
+
   ipcMain.handle('updater:check', async (_e, force?: boolean) => {
     try {
       return { ok: true, info: await checkForUpdate(force === true) };
@@ -119,9 +133,8 @@ export function registerUpdaterIpc(getWin: () => BrowserWindow | null) {
       downloading = true;
       downloadedPath = null;
       progress(0);
-      const tmpDir = path.join(os.tmpdir(), 'basalt-hub-update');
-      fs.rmSync(tmpDir, { recursive: true, force: true });
-      const dest = path.join(tmpDir, info.assetName ?? 'update');
+      fs.rmSync(UPDATE_TMP_DIR, { recursive: true, force: true });
+      const dest = path.join(UPDATE_TMP_DIR, info.assetName ?? 'update');
       await downloadFile(info.assetUrl, dest, (p) => {
         progress(p.total > 0 ? Math.round((p.received / p.total) * 100) : undefined, `${p.received}`);
       });
@@ -139,15 +152,80 @@ export function registerUpdaterIpc(getWin: () => BrowserWindow | null) {
 
   ipcMain.handle('updater:install', async () => {
     if (!downloadedPath || !fs.existsSync(downloadedPath)) return { ok: false, error: tMain('update.noDownload') };
+
     if (process.platform === 'win32') {
-      // launch the installer detached, then quit so it can replace the files
-      const child = spawn(downloadedPath, [], { detached: true, stdio: 'ignore', windowsHide: false });
-      child.unref();
-      setTimeout(() => app.quit(), 800);
+      // release engine files first, otherwise the uninstaller cannot remove them
+      stopServerQuiet(getWin);
+      // small delay so the IPC response reaches the renderer before the app quits
+      await new Promise((r) => setTimeout(r, 300));
+
+      const uninstaller = findOldUninstaller();
+      const installer = downloadedPath;
+      // One hidden cmd survives our exit and runs the whole upgrade:
+      // wait for this process to die -> silently uninstall the old version -> launch the new installer.
+      // The uninstall keeps user data (no deleteAppDataOnUninstall), so settings/conversations survive.
+      const chain = [
+        'ping -n 6 127.0.0.1 >nul',
+        uninstaller ? `"${uninstaller}" /S` : '',
+        'ping -n 4 127.0.0.1 >nul',
+        `start "" "${installer}"`,
+      ]
+        .filter(Boolean)
+        .join(' & ');
+      const helper = spawn('cmd.exe', ['/c', chain], { detached: true, stdio: 'ignore', windowsHide: true });
+      helper.unref();
+      app.quit();
       return { ok: true };
     }
+
     // linux AppImage: run it — the wizard replaces the old copy
     await shell.openPath(downloadedPath);
     return { ok: true };
   });
+}
+
+/**
+ * Locate the uninstaller of a previously installed copy (by DisplayName), so the
+ * upgrade can remove it silently first — no second version left next to the new one.
+ */
+function findOldUninstaller(): string | null {
+  if (process.platform !== 'win32') return null;
+  const roots = [
+    'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
+    'HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
+    'HKLM\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
+  ];
+  const regQuery = (args: string[]): string => {
+    try {
+      return execFileSync('reg', args, { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+    } catch {
+      return ''; // exit code 1 = nothing found / key missing
+    }
+  };
+  for (const root of roots) {
+    // substring search: electron-builder writes DisplayName as "Basalt Hub <version>"
+    const out = regQuery(['query', root, '/s', '/f', 'Basalt Hub', '/d']);
+    const keys = new Set<string>();
+    for (const line of out.split(/\r?\n/)) {
+      const m = line.match(/^(HKEY_[^\r\n]+?)\s*$/);
+      if (m) keys.add(m[1].trim());
+    }
+    for (const key of keys) {
+      // make sure it really is our app, not something whose data merely mentions the name
+      const dn = regQuery(['query', key, '/v', 'DisplayName']);
+      if (!/DisplayName\s+REG_SZ\s+Basalt Hub\b/i.test(dn)) continue;
+      const val = regQuery(['query', key, '/v', 'UninstallString']);
+      const m = val.match(/UninstallString\s+REG_[A-Z_]+\s+(.+)\r?\n?/);
+      if (!m) continue;
+      let raw = m[1].trim();
+      if (raw.startsWith('"')) {
+        const end = raw.indexOf('"', 1);
+        if (end > 1) raw = raw.slice(1, end);
+      } else {
+        raw = raw.split(/\s+/)[0];
+      }
+      if (raw && fs.existsSync(raw)) return raw;
+    }
+  }
+  return null;
 }

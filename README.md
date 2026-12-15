@@ -42,7 +42,7 @@ Grab the installer for your platform from the [releases page](https://github.com
 - **Chat** — streamed responses via the OpenAI-compatible API with **markdown rendering** (headings, lists, code blocks, tables), collapsible reasoning blocks, persistent conversation list, parameters (temperature, max tokens, reasoning effort), tokens/sec statistics, **image attachments** for vision-capable models (📎 button, clipboard paste, drag & drop).
 - **Integrations** — connect your local models to other apps: one-click "Apply to opencode config" (merges a `basalt` provider into `~/.config/opencode/opencode.json`), plus ready-to-copy snippets for Continue, Cline/Roo, SillyTavern, Open WebUI and any OpenAI-compatible client.
 - **English / Russian UI** — language switcher in the sidebar, English by default.
-- **Built-in update check** — on startup the app checks this repository's GitHub releases; when a newer version exists it offers an in-app update (downloads the installer on Windows/Linux, opens the release page elsewhere) plus a manual "Check for updates" button in Settings.
+- **Built-in update check** — on startup the app checks this repository's GitHub releases; when a newer version exists it offers a one-click update: downloads the installer in-app, then on install quietly stops the engine, removes the old version and installs the new one (Windows), relaunching the app when done. A manual "Check for updates" button lives in Settings.
 
 ## Requirements
 

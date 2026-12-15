@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useT, useI18n, type Lang } from '../i18n';
 import type { Settings } from '../App';
 
@@ -15,16 +15,26 @@ export default function SettingsPage({
   const [engineDir, setEngineDir] = useState(settings.engineDir);
   const [modelsDir, setModelsDir] = useState(settings.modelsDir);
   const [saved, setSaved] = useState(false);
-  const [updateState, setUpdateState] = useState<'idle' | 'checking' | 'done' | 'error'>('idle');
+  const [updateState, setUpdateState] = useState<
+    'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'done' | 'error'
+  >('idle');
   const [updateMsg, setUpdateMsg] = useState('');
   const [updateOk, setUpdateOk] = useState(false);
+  const [updatePercent, setUpdatePercent] = useState(0);
+
+  useEffect(() => {
+    const off = window.basalt.onUpdateProgress((p) => {
+      if (typeof p.percent === 'number') setUpdatePercent(p.percent);
+    });
+    return off;
+  }, []);
 
   const checkUpdates = async () => {
     setUpdateState('checking');
     setUpdateMsg('');
     const res = (await window.basalt.checkUpdate(true)) as {
       ok: boolean;
-      info?: { current: string; latest: string; available: boolean; url: string };
+      info?: { current: string; latest: string; available: boolean; url: string; downloadable: boolean };
       error?: string;
     };
     if (!res.ok || !res.info) {
@@ -34,15 +44,45 @@ export default function SettingsPage({
       return;
     }
     if (res.info.available) {
-      setUpdateState('done');
       setUpdateOk(false);
-      setUpdateMsg(t('update.newer', res.info.latest));
-      window.basalt.openExternal(res.info.url);
+      if (res.info.downloadable) {
+        // in-app flow: show the download button instead of opening the releases page
+        setUpdateState('available');
+        setUpdateMsg(t('update.newer', res.info.latest));
+      } else {
+        setUpdateState('done');
+        setUpdateMsg(t('update.newer', res.info.latest));
+        window.basalt.openExternal(res.info.url);
+      }
     } else {
       setUpdateState('done');
       setUpdateOk(true);
       setUpdateMsg(t('update.upToDate', res.info.current));
     }
+  };
+
+  const downloadUpdate = async () => {
+    setUpdateState('downloading');
+    setUpdatePercent(0);
+    setUpdateMsg('');
+    const res = (await window.basalt.downloadUpdate()) as { ok: boolean; error?: string };
+    if (!res.ok) {
+      setUpdateState('error');
+      setUpdateOk(false);
+      setUpdateMsg(t('update.failed', res.error ?? ''));
+    } else {
+      setUpdateState('ready');
+    }
+  };
+
+  const installUpdate = async () => {
+    const res = (await window.basalt.installUpdate()) as { ok: boolean; error?: string };
+    if (!res.ok) {
+      setUpdateState('error');
+      setUpdateOk(false);
+      setUpdateMsg(t('update.failed', res.error ?? ''));
+    }
+    // on success the app quits itself — nothing else to do here
   };
 
   const pick = async (target: 'engine' | 'models') => {
@@ -143,15 +183,37 @@ export default function SettingsPage({
             style={{ fontSize: 13.5, lineHeight: 1.6, margin: '0 0 12px' }}
             dangerouslySetInnerHTML={{ __html: t('settings.aboutText') }}
           />
-          <div className="row">
-            <button className="btn small" disabled={updateState === 'checking'} onClick={checkUpdates}>
+          <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <button
+              className="btn small"
+              disabled={updateState === 'checking' || updateState === 'downloading'}
+              onClick={checkUpdates}
+            >
               {updateState === 'checking' ? t('update.checking') : t('update.check')}
             </button>
+            {updateState === 'available' && (
+              <button className="btn primary small" onClick={downloadUpdate}>
+                {t('update.button')}
+              </button>
+            )}
+            {updateState === 'downloading' && (
+              <span className="badge yellow">{t('update.downloading', updatePercent)}</span>
+            )}
+            {updateState === 'ready' && (
+              <button className="btn primary small" onClick={installUpdate}>
+                {t('update.install')}
+              </button>
+            )}
             {updateState === 'done' && (
               <span className={`badge ${updateOk ? 'green' : 'yellow'}`}>{updateMsg}</span>
             )}
             {updateState === 'error' && <span className="badge red">{updateMsg}</span>}
           </div>
+          {updateState === 'available' && (
+            <p className="muted" style={{ fontSize: 12.5, margin: '8px 0 0' }}>
+              {t('update.flowHint')}
+            </p>
+          )}
         </div>
       </div>
     </div>

@@ -360,6 +360,10 @@ const D: Record<string, Entry> = {
   'update.upToDate': ['You are up to date (v{0}).', 'Обновления не нужны — у вас последняя версия (v{0}).'],
   'update.newer': ['Version {0} is available!', 'Доступна версия {0}!'],
   'update.checkFailed': ['Could not check for updates: {0}', 'Не удалось проверить обновления: {0}'],
+  'update.flowHint': [
+    'The app will close itself, quietly remove the old version, install the new one and start again.',
+    'Приложение само закроется, тихо удалит старую версию, установит новую и запустится снова.',
+  ],
 };
 
 interface Ctx {
