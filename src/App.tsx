@@ -164,7 +164,10 @@ function AppInner() {
     { id: 'models', label: t('nav.models'), icon: '📦' },
     { id: 'chat', label: t('nav.chat'), icon: '💬' },
     { id: 'server', label: t('nav.server'), icon: '🖥️' },
-    { id: 'console', label: t('nav.console'), icon: '🌐' },
+    // the embedded console is only useful while the server is up (starting/loading/ready)
+    ...(serverStatus.state === 'stopped' || serverStatus.state === 'error'
+      ? []
+      : [{ id: 'console' as PageId, label: t('nav.console'), icon: '🌐' }]),
     { id: 'integrations', label: t('nav.integrations'), icon: '🔌' },
     { id: 'settings', label: t('nav.settings'), icon: '⚙️' },
     { id: 'help', label: t('nav.help'), icon: '❓' },
