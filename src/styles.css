@@ -920,3 +920,235 @@ a:hover {
   scrollbar-width: thin;
   scrollbar-color: var(--basalt-700) transparent;
 }
+
+/* ===== chat: message actions (edit / regenerate) ===== */
+.msg-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.msg:hover .msg-actions {
+  opacity: 1;
+}
+
+.msg-act {
+  border: 1px solid var(--border);
+  background: var(--bg-panel2);
+  color: var(--text-dim);
+  border-radius: 6px;
+  font-size: 11.5px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+.msg-act:hover {
+  color: var(--text);
+  border-color: var(--accent-line);
+}
+
+.msg.user .msg-act {
+  background: rgba(0, 0, 0, 0.22);
+  border-color: rgba(0, 0, 0, 0.28);
+  color: #33190a;
+}
+
+.msg.user .msg-act:hover {
+  color: #000;
+}
+
+.msg.editing {
+  width: min(820px, 100%);
+  align-self: flex-end;
+}
+
+/* ===== chat: code blocks — highlight theme override + copy button ===== */
+.markdown-body pre {
+  position: relative;
+}
+
+.markdown-body .hljs {
+  background: transparent;
+  padding: 0;
+}
+
+.code-copy {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel2);
+  color: var(--text-dim);
+  border-radius: 6px;
+  font-size: 12px;
+  padding: 2px 7px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.markdown-body pre:hover .code-copy {
+  opacity: 1;
+}
+
+.code-copy:hover {
+  color: var(--text);
+}
+
+/* ===== chat: conversation list extras (search, pin, rename) ===== */
+.conv-search {
+  margin: 8px 0 2px;
+  font-size: 13px;
+  padding: 7px 10px;
+}
+
+.conv-actions {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+
+.conv-btn {
+  opacity: 0;
+  border: none;
+  background: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 12px;
+  padding: 2px;
+}
+
+.conv-item:hover .conv-btn {
+  opacity: 1;
+}
+
+/* the pin button of a pinned conversation stays visible */
+.conv-item.pinned .conv-btn:first-child {
+  opacity: 1;
+}
+
+.conv-item.pinned {
+  color: var(--text);
+}
+
+.conv-pin {
+  margin-right: 4px;
+}
+
+/* ===== chat: context meter ===== */
+.ctx-meter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 400 12px/1 var(--font-mono);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.ctx-bar {
+  width: 70px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bg-panel2);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  display: inline-block;
+}
+
+.ctx-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.ctx-fill.yellow {
+  background: var(--yellow);
+}
+
+.ctx-fill.red {
+  background: var(--red);
+}
+
+/* ===== chat: system prompt panel ===== */
+.prompt-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.prompt-panel {
+  padding: 12px 26px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-panel);
+}
+
+/* ===== setup wizard steps ===== */
+.steps {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
+.step-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.step-item.active {
+  border-color: var(--accent-line);
+  color: var(--text);
+  background: var(--bg-panel2);
+}
+
+.step-item.done {
+  color: var(--green);
+}
+
+.step-num {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--bg-panel2);
+  border: 1px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-family: var(--font-mono);
+}
+
+.step-item.active .step-num {
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+
+.step-item.done .step-num {
+  background: rgba(163, 184, 75, 0.15);
+  border-color: var(--green);
+  color: var(--green);
+}
+
+/* ===== server error diagnostics card ===== */
+.error-card {
+  border-color: rgba(217, 58, 91, 0.45);
+}
+
+.error-card h3 {
+  color: var(--red);
+  margin: 0 0 4px;
+}

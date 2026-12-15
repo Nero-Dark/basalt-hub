@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
+import hljs from 'highlight.js';
+import 'highlight.js/styles/github-dark.css';
 import { useT } from '../i18n';
 import type { Settings, ServerStatus } from '../App';
 
@@ -25,9 +27,55 @@ interface Conversation {
   title: string;
   messages: ChatMessage[];
   updatedAt: number;
+  pinned?: boolean;
+  systemPrompt?: string;
 }
 
 const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+
+const sortByPinned = (list: Conversation[]) =>
+  [...list].sort(
+    (a, b) => Number(b.pinned ?? false) - Number(a.pinned ?? false) || b.updatedAt - a.updatedAt,
+  );
+
+const fmtTokens = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
+
+/**
+ * Markdown view with syntax highlighting (highlight.js) and a copy button on
+ * every code block. Highlighting runs only once the message is complete —
+ * re-highlighting on every streamed chunk would jank long answers.
+ */
+function MarkdownView({ text, highlight }: { text: string; highlight: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const html = useMemo(() => renderMarkdown(text), [text]);
+
+  useEffect(() => {
+    if (!highlight) return;
+    const root = ref.current;
+    if (!root) return;
+    root.querySelectorAll<HTMLPreElement>('pre').forEach((pre) => {
+      const code = pre.querySelector('code');
+      if (!code) return;
+      if (!code.classList.contains('hljs')) hljs.highlightElement(code);
+      if (pre.querySelector('.code-copy')) return;
+      const btn = document.createElement('button');
+      btn.className = 'code-copy';
+      btn.type = 'button';
+      btn.title = 'Copy';
+      btn.textContent = '⧉';
+      btn.addEventListener('click', () => {
+        window.basalt.copyText(code.textContent ?? '');
+        btn.textContent = '✓';
+        setTimeout(() => {
+          btn.textContent = '⧉';
+        }, 1200);
+      });
+      pre.appendChild(btn);
+    });
+  }, [html, highlight]);
+
+  return <div className="markdown-body" ref={ref} dangerouslySetInnerHTML={{ __html: html }} />;
+}
 
 export default function ChatPage({
   settings,
@@ -45,24 +93,45 @@ export default function ChatPage({
   const [input, setInput] = useState('');
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState('');
-  const [models, setModels] = useState<string[]>([]);
+  const [models, setModels] = useState<{ id: string; contextLength?: number }[]>([]);
   const [model, setModel] = useState('');
   const [showParams, setShowParams] = useState(false);
   const [temperature, setTemperature] = useState(0.7);
   const [maxTokens, setMaxTokens] = useState(2048);
   const [effort, setEffort] = useState('none');
   const [images, setImages] = useState<string[]>([]);
+  // conversation list helpers
+  const [query, setQuery] = useState('');
+  const [customTitles, setCustomTitles] = useState<Set<string>>(new Set());
+  const [exportMsg, setExportMsg] = useState('');
+  // editing / regenerating
+  const [editingIdx, setEditingIdx] = useState<number | null>(null);
+  const [editText, setEditText] = useState('');
+  // system prompt
+  const [showPrompt, setShowPrompt] = useState(false);
+  const [systemPrompt, setSystemPrompt] = useState('');
+  const [presetSel, setPresetSel] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef<ChatMessage[]>([]);
   const streamingRef = useRef(false);
+  // event handlers registered once must always reach the LATEST persist logic
+  // (a plain closure would keep the mount-time state: currentId, prompt, pins…)
+  const persistRef = useRef<(msgs: ChatMessage[], convId?: string) => Promise<void>>(async () => {});
 
   messagesRef.current = messages;
   streamingRef.current = streaming;
 
+  const presetText = (key: string): string => {
+    if (key === 'coder') return t('chat.presetCoder');
+    if (key === 'translator') return t('chat.presetTranslator');
+    if (key === 'eli5') return t('chat.presetEli5');
+    return '';
+  };
+
   useEffect(() => {
     window.basalt.listConversations().then((list) => {
-      const convs = list as Conversation[];
+      const convs = sortByPinned(list as Conversation[]);
       setConversations(convs);
       if (convs.length > 0) openConversation(convs[0]);
     });
@@ -92,14 +161,14 @@ export default function ChatPage({
         if (last && last.role === 'assistant' && stats) {
           next[next.length - 1] = { ...last, stats };
         }
-        persistCurrent(next);
+        persistRef.current(next);
         return next;
       });
     });
     const offErr = window.basalt.onChatError((err) => {
       setStreaming(false);
       setError(err);
-      persistCurrent(messagesRef.current);
+      persistRef.current(messagesRef.current);
     });
     return () => {
       offChunk();
@@ -112,9 +181,9 @@ export default function ChatPage({
   useEffect(() => {
     if (serverStatus.state === 'ready') {
       window.basalt.listServerModels().then((res) => {
-        const r = res as { ok: boolean; models: { id: string }[] };
+        const r = res as { ok: boolean; models: { id: string; contextLength?: number }[] };
         if (r.ok && r.models.length > 0) {
-          setModels(r.models.map((m) => m.id));
+          setModels(r.models);
           setModel((prev) => (prev && r.models.some((m) => m.id === prev) ? prev : r.models[0].id));
         }
       });
@@ -122,7 +191,7 @@ export default function ChatPage({
   }, [serverStatus.state]);
 
   useEffect(() => {
-    if (models.length > 0 && !model) setModel(models[0]);
+    if (models.length > 0 && !model) setModel(models[0].id);
   }, [models, model]);
 
   useEffect(() => {
@@ -132,18 +201,27 @@ export default function ChatPage({
   const persistCurrent = async (msgs: ChatMessage[], convId?: string) => {
     const id = convId ?? currentId;
     if (!id || msgs.length === 0) return;
-    const title = msgs.find((m) => m.role === 'user')?.content.slice(0, 48) || '…';
-    const conv: Conversation = { id, title, messages: msgs, updatedAt: Date.now() };
+    const existing = conversations.find((c) => c.id === id);
+    const autoTitle = msgs.find((m) => m.role === 'user')?.content.slice(0, 48) || '…';
+    const conv: Conversation = {
+      id,
+      title: customTitles.has(id) && existing ? existing.title : autoTitle,
+      messages: msgs,
+      updatedAt: Date.now(),
+      pinned: existing?.pinned ?? false,
+      systemPrompt: systemPrompt.trim() || undefined,
+    };
     await window.basalt.saveConversation(conv as never);
-    setConversations((prev) => {
-      const others = prev.filter((c) => c.id !== id);
-      return [conv, ...others];
-    });
+    setConversations((prev) => sortByPinned([conv, ...prev.filter((c) => c.id !== id)]));
   };
+  persistRef.current = persistCurrent;
 
   const openConversation = (c: Conversation) => {
     setCurrentId(c.id);
     setMessages(c.messages);
+    setSystemPrompt(c.systemPrompt ?? '');
+    setPresetSel('');
+    setEditingIdx(null);
     setError('');
   };
 
@@ -153,6 +231,9 @@ export default function ChatPage({
     setMessages([]);
     setInput('');
     setImages([]);
+    setSystemPrompt('');
+    setPresetSel('');
+    setEditingIdx(null);
     setError('');
   };
 
@@ -165,27 +246,29 @@ export default function ChatPage({
     }
   };
 
-  const send = async () => {
-    const text = input.trim();
-    if ((!text && images.length === 0) || streaming) return;
-    if (!model) {
-      setError(t('chat.noModelError'));
-      return;
-    }
-    setError('');
-    let id = currentId;
-    if (!id) {
-      id = uid();
-      setCurrentId(id);
-    }
-    const userMsg: ChatMessage = images.length > 0 ? { role: 'user', content: text, images } : { role: 'user', content: text };
-    const history: ChatMessage[] = [...messagesRef.current, userMsg];
-    setMessages([...history, { role: 'assistant', content: '' }]);
-    setInput('');
-    setImages([]);
-    setStreaming(true);
+  const togglePin = (id: string) => {
+    setConversations((prev) => {
+      const next = prev.map((c) => (c.id === id ? { ...c, pinned: !c.pinned } : c));
+      const target = next.find((c) => c.id === id);
+      if (target) window.basalt.saveConversation(target as never);
+      return sortByPinned(next);
+    });
+  };
 
-    const apiMessages = history
+  const renameConversation = (c: Conversation) => {
+    const next = window.prompt(t('chat.renamePrompt'), c.title);
+    if (!next || !next.trim()) return;
+    setCustomTitles((prev) => new Set(prev).add(c.id));
+    setConversations((prev) => {
+      const updated = prev.map((x) => (x.id === c.id ? { ...x, title: next.trim() } : x));
+      const target = updated.find((x) => x.id === c.id);
+      if (target) window.basalt.saveConversation(target as never);
+      return sortByPinned(updated);
+    });
+  };
+
+  const buildApiMessages = (history: ChatMessage[]) => {
+    const list: { role: string; content: unknown }[] = history
       .filter((m) => m.content.trim().length > 0 || (m.images && m.images.length > 0))
       .map((m) => {
         if (m.role === 'user' && m.images && m.images.length > 0) {
@@ -197,10 +280,28 @@ export default function ChatPage({
         }
         return { role: m.role, content: m.content };
       });
+    if (systemPrompt.trim()) list.unshift({ role: 'system', content: systemPrompt.trim() });
+    return list;
+  };
+
+  /** Send the given history (ending with a user message) and stream the answer. */
+  const runCompletion = async (history: ChatMessage[]) => {
+    if (!model) {
+      setError(t('chat.noModelError'));
+      return;
+    }
+    setError('');
+    let id = currentId;
+    if (!id) {
+      id = uid();
+      setCurrentId(id);
+    }
+    setMessages([...history, { role: 'assistant', content: '' }]);
+    setStreaming(true);
 
     const res = (await window.basalt.chatSend({
       model,
-      messages: apiMessages,
+      messages: buildApiMessages(history) as never,
       maxTokens,
       temperature,
       reasoningEffort: effort !== 'none' ? effort : undefined,
@@ -208,6 +309,73 @@ export default function ChatPage({
     if (!res.ok) {
       setStreaming(false);
       setError(res.error ?? 'Error');
+    }
+  };
+
+  const send = () => {
+    const text = input.trim();
+    if ((!text && images.length === 0) || streaming) return;
+    const userMsg: ChatMessage =
+      images.length > 0 ? { role: 'user', content: text, images } : { role: 'user', content: text };
+    setInput('');
+    setImages([]);
+    runCompletion([...messagesRef.current, userMsg]);
+  };
+
+  const regenerate = () => {
+    let idx = -1;
+    for (let i = messagesRef.current.length - 1; i >= 0; i--) {
+      if (messagesRef.current[i].role === 'user') {
+        idx = i;
+        break;
+      }
+    }
+    if (idx < 0 || streamingRef.current) return;
+    runCompletion(messagesRef.current.slice(0, idx + 1));
+  };
+
+  const saveEdit = (i: number) => {
+    const text = editText.trim();
+    if (!text || streaming) return;
+    setEditingIdx(null);
+    const history = messagesRef.current.slice(0, i);
+    history[i] = { ...messagesRef.current[i], content: text, stats: undefined };
+    runCompletion(history);
+  };
+
+  const exportConversation = async (format: 'md' | 'json') => {
+    const conv = conversations.find((c) => c.id === currentId);
+    if (!conv || conv.messages.length === 0) return;
+    const safe =
+      conv.title
+        .replace(/[^\p{L}\p{N}\s-]/gu, '')
+        .trim()
+        .replace(/\s+/g, '-')
+        .slice(0, 40) || 'chat';
+    let content: string;
+    let filters: { name: string; extensions: string[] }[];
+    if (format === 'json') {
+      content = JSON.stringify(conv, null, 2);
+      filters = [{ name: 'JSON', extensions: ['json'] }];
+    } else {
+      const lines = [`# ${conv.title}`, ''];
+      for (const m of conv.messages) {
+        lines.push(`**${m.role === 'user' ? t('chat.roleYou') : t('chat.roleModel')}:**`, '');
+        if (m.images && m.images.length > 0) lines.push(`_${t('chat.exportImages', m.images.length)}_`, '');
+        lines.push(m.content, '');
+      }
+      content = lines.join('\n');
+      filters = [{ name: 'Markdown', extensions: ['md'] }];
+    }
+    const res = (await window.basalt.saveFile({
+      title: t('chat.exportTitle'),
+      defaultName: `${safe}.${format}`,
+      content,
+      filters,
+    })) as { ok: boolean; path?: string; canceled?: boolean; error?: string };
+    if (res.ok && res.path) {
+      setExportMsg(t('chat.exported', res.path));
+      setTimeout(() => setExportMsg(''), 3000);
     }
   };
 
@@ -229,8 +397,28 @@ export default function ChatPage({
   };
 
   const serverReady = serverStatus.state === 'ready';
-  const fallbackAliases = settings.activatedModels.map((m) => m.alias);
-  const modelOptions = models.length > 0 ? models : fallbackAliases;
+  const modelOptions = models.length > 0 ? models.map((m) => m.id) : settings.activatedModels.map((m) => m.alias);
+
+  // approximate context usage: ~4 chars per token, against the model's limit
+  const ctx = useMemo(() => {
+    const chars = messages.reduce((acc, m) => acc + m.content.length, 0);
+    const est = Math.round(chars / 4);
+    const sm = models.find((m) => m.id === model);
+    const max =
+      sm?.contextLength ?? settings.activatedModels.find((a) => a.alias === model)?.maxContext ?? 0;
+    const pct = max > 0 ? Math.min(100, Math.round((est / max) * 100)) : 0;
+    return { est, max, pct };
+  }, [messages, models, model, settings.activatedModels]);
+
+  const filteredConvs = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = q
+      ? conversations.filter(
+          (c) => c.title.toLowerCase().includes(q) || c.messages.some((m) => m.content.toLowerCase().includes(q)),
+        )
+      : conversations;
+    return sortByPinned(list);
+  }, [conversations, query]);
 
   return (
     <div className="chat-layout">
@@ -238,22 +426,61 @@ export default function ChatPage({
         <button className="btn primary" onClick={newConversation} style={{ width: '100%' }}>
           {t('chat.newChat')}
         </button>
+        <input
+          className="input conv-search"
+          placeholder={t('chat.searchConvs')}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
         <div style={{ overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
-          {conversations.map((c) => (
-            <div key={c.id} className={`conv-item ${currentId === c.id ? 'active' : ''}`} onClick={() => openConversation(c)}>
-              <span className="title">{c.title}</span>
-              <button
-                className="conv-del"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  deleteConversation(c.id);
-                }}
-              >
-                ✕
-              </button>
+          {filteredConvs.map((c) => (
+            <div
+              key={c.id}
+              className={`conv-item ${currentId === c.id ? 'active' : ''} ${c.pinned ? 'pinned' : ''}`}
+              onClick={() => openConversation(c)}
+            >
+              <span className="title">
+                {c.pinned && <span className="conv-pin">📌</span>}
+                {c.title}
+              </span>
+              <span className="conv-actions">
+                <button
+                  className="conv-btn"
+                  title={c.pinned ? t('chat.unpin') : t('chat.pin')}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    togglePin(c.id);
+                  }}
+                >
+                  {c.pinned ? '📌' : '📎'}
+                </button>
+                <button
+                  className="conv-btn"
+                  title={t('chat.rename')}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    renameConversation(c);
+                  }}
+                >
+                  ✎
+                </button>
+                <button
+                  className="conv-del"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    deleteConversation(c.id);
+                  }}
+                >
+                  ✕
+                </button>
+              </span>
             </div>
           ))}
-          {conversations.length === 0 && <div className="muted" style={{ padding: 12, fontSize: 13 }}>{t('chat.noConvs')}</div>}
+          {filteredConvs.length === 0 && (
+            <div className="muted" style={{ padding: 12, fontSize: 13 }}>
+              {query.trim() ? t('chat.noSearchResults') : t('chat.noConvs')}
+            </div>
+          )}
         </div>
       </div>
 
@@ -275,11 +502,71 @@ export default function ChatPage({
               </a>
             </span>
           )}
+          {ctx.max > 0 && messages.length > 0 && (
+            <span className="ctx-meter" title={t('chat.ctxHint')}>
+              <span className="ctx-bar">
+                <span
+                  className={`ctx-fill ${ctx.pct >= 90 ? 'red' : ctx.pct >= 70 ? 'yellow' : ''}`}
+                  style={{ width: `${ctx.pct}%` }}
+                />
+              </span>
+              {t('chat.ctxUsed', fmtTokens(ctx.est), fmtTokens(ctx.max))}
+            </span>
+          )}
           <span className="spacer" />
+          {exportMsg && <span className="badge green" style={{ fontSize: 12 }}>{exportMsg}</span>}
+          <button className="btn small" title={t('chat.promptTitle')} onClick={() => setShowPrompt((v) => !v)}>
+            🎭 {t('chat.promptBtn')}
+            {systemPrompt.trim() && !showPrompt && <span className="prompt-dot" />}
+          </button>
+          <button className="btn small" title={t('chat.exportMd')} onClick={() => exportConversation('md')} disabled={!currentId}>
+            ⬇ MD
+          </button>
+          <button className="btn small" title={t('chat.exportJson')} onClick={() => exportConversation('json')} disabled={!currentId}>
+            ⬇ JSON
+          </button>
           <button className="btn small" onClick={() => setShowParams((v) => !v)}>
             {t('chat.params')} {showParams ? '▲' : '▼'}
           </button>
         </div>
+
+        {showPrompt && (
+          <div className="prompt-panel">
+            <div className="row" style={{ gap: 10, marginBottom: 8 }}>
+              <b style={{ fontSize: 13 }}>{t('chat.promptTitle')}</b>
+              <span className="spacer" />
+              <select
+                className="select"
+                style={{ width: 220 }}
+                value={presetSel}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === 'custom') return; // keep the hand-written text
+                  setPresetSel(v);
+                  setSystemPrompt(presetText(v));
+                }}
+              >
+                <option value="">{t('chat.presetNone')}</option>
+                <option value="coder">{t('chat.presetCoderShort')}</option>
+                <option value="translator">{t('chat.presetTranslatorShort')}</option>
+                <option value="eli5">{t('chat.presetEli5Short')}</option>
+                {presetSel === 'custom' && (
+                  <option value="custom">{t('chat.presetCustom')}</option>
+                )}
+              </select>
+            </div>
+            <textarea
+              className="input"
+              style={{ width: '100%', minHeight: 72, resize: 'vertical' }}
+              value={systemPrompt}
+              placeholder={t('chat.promptPlaceholder')}
+              onChange={(e) => {
+                setSystemPrompt(e.target.value);
+                setPresetSel('custom');
+              }}
+            />
+          </div>
+        )}
 
         {showParams && (
           <div className="row" style={{ padding: '10px 26px', borderBottom: '1px solid var(--border)', gap: 18, fontSize: 13 }}>
@@ -337,15 +624,63 @@ export default function ChatPage({
                   ))}
                 </div>
               )}
-              {m.content && (
-                <div className={`msg ${m.role === 'user' ? 'user' : 'assistant'}`}>
-                  {m.role === 'assistant' ? (
-                    <div className="markdown-body" dangerouslySetInnerHTML={{ __html: renderMarkdown(m.content) }} />
-                  ) : (
-                    m.content
-                  )}
-                  {m.stats && <div className="msg-meta">{m.stats}</div>}
+              {editingIdx === i ? (
+                <div className="msg user editing">
+                  <textarea
+                    className="input"
+                    style={{ width: '100%', minHeight: 60, resize: 'vertical' }}
+                    value={editText}
+                    autoFocus
+                    onChange={(e) => setEditText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        saveEdit(i);
+                      }
+                      if (e.key === 'Escape') setEditingIdx(null);
+                    }}
+                  />
+                  <div className="row" style={{ gap: 8, marginTop: 8 }}>
+                    <button className="btn primary small" onClick={() => saveEdit(i)}>
+                      {t('chat.saveEdit')}
+                    </button>
+                    <button className="btn small" onClick={() => setEditingIdx(null)}>
+                      {t('chat.cancelEdit')}
+                    </button>
+                  </div>
                 </div>
+              ) : (
+                m.content && (
+                  <div className={`msg ${m.role === 'user' ? 'user' : 'assistant'}`}>
+                    {m.role === 'assistant' ? (
+                      <MarkdownView text={m.content} highlight={!(streaming && i === messages.length - 1)} />
+                    ) : (
+                      m.content
+                    )}
+                    {m.stats && <div className="msg-meta">{m.stats}</div>}
+                    {!streaming && (
+                      <div className="msg-actions">
+                        {m.role === 'user' && (
+                          <button
+                            className="msg-act"
+                            title={t('chat.editTitle')}
+                            onClick={() => {
+                              setEditingIdx(i);
+                              setEditText(m.content);
+                            }}
+                          >
+                            ✎ {t('chat.edit')}
+                          </button>
+                        )}
+                        {m.role === 'assistant' && i === messages.length - 1 && (
+                          <button className="msg-act" title={t('chat.regenerateTitle')} onClick={regenerate}>
+                            ↻ {t('chat.regenerate')}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )
               )}
             </div>
           ))}
@@ -392,11 +727,7 @@ export default function ChatPage({
               onChange={(e) => {
                 const files = Array.from(e.target.files ?? []);
                 e.target.value = '';
-                for (const f of files) {
-                  const reader = new FileReader();
-                  reader.onload = () => setImages((prev) => [...prev, String(reader.result)]);
-                  reader.readAsDataURL(f);
-                }
+                addImageFiles(files);
               }}
             />
             <button

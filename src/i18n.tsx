@@ -364,6 +364,128 @@ const D: Record<string, Entry> = {
     'The app will close itself, quietly remove the old version, install the new one and start again.',
     'Приложение само закроется, тихо удалит старую версию, установит новую и запустится снова.',
   ],
+
+  // chat: conversation list (search, pin, rename, export)
+  'chat.searchConvs': ['Search conversations…', 'Поиск по диалогам…'],
+  'chat.noSearchResults': ['Nothing found', 'Ничего не найдено'],
+  'chat.pin': ['Pin conversation', 'Закрепить диалог'],
+  'chat.unpin': ['Unpin conversation', 'Открепить диалог'],
+  'chat.rename': ['Rename', 'Переименовать'],
+  'chat.renamePrompt': ['New conversation title:', 'Новое название диалога:'],
+  'chat.exportMd': ['Export as Markdown', 'Экспорт в Markdown'],
+  'chat.exportJson': ['Export as JSON', 'Экспорт в JSON'],
+  'chat.exportTitle': ['Export conversation', 'Экспорт диалога'],
+  'chat.exported': ['Saved to {0}', 'Сохранено в {0}'],
+  'chat.exportImages': ['{0} image(s) attached', 'Прикреплено изображений: {0}'],
+  'chat.roleYou': ['You', 'Вы'],
+  'chat.roleModel': ['Model', 'Модель'],
+
+  // chat: message actions
+  'chat.regenerate': ['Regenerate', 'Заново'],
+  'chat.regenerateTitle': ['Send this question again', 'Отправить этот вопрос заново'],
+  'chat.edit': ['Edit', 'Редактировать'],
+  'chat.editTitle': ['Edit and resend', 'Редактировать и отправить заново'],
+  'chat.saveEdit': ['Save & resend', 'Сохранить и отправить'],
+  'chat.cancelEdit': ['Cancel', 'Отмена'],
+
+  // chat: system prompt
+  'chat.promptBtn': ['Prompt', 'Промпт'],
+  'chat.promptTitle': ['System prompt — sets the model behaviour in this conversation', 'Системный промпт — задаёт поведение модели в этом диалоге'],
+  'chat.promptPlaceholder': [
+    'Describe the role or rules for the model… (applies to every message in this conversation)',
+    'Опишите роль или правила для модели… (применяется к каждому сообщению в этом диалоге)',
+  ],
+  'chat.presetNone': ['— none —', '— без промпта —'],
+  'chat.presetCustom': ['custom', 'свой'],
+  'chat.presetCoderShort': ['Programmer', 'Программист'],
+  'chat.presetTranslatorShort': ['Translator', 'Переводчик'],
+  'chat.presetEli5Short': ['Explain simply', 'Объясни просто'],
+  'chat.presetCoder': [
+    'You are an experienced software engineer. Answer concisely and precisely; use fenced code blocks with the language tag; mention pitfalls and alternatives where relevant.',
+    'Ты — опытный инженер-программист. Отвечай кратко и точно; используй блоки кода с указанием языка; упоминай подводные камни и альтернативы, если это уместно.',
+  ],
+  'chat.presetTranslator': [
+    'You are a professional translator. Translate faithfully, preserving tone, terminology and formatting. Offer alternatives when wording is ambiguous.',
+    'Ты — профессиональный переводчик. Переводи точно, сохраняя тон, терминологию и форматирование. Предлагай варианты при двусмысленности.',
+  ],
+  'chat.presetEli5': [
+    'Explain like the reader is five years old: simple words, short sentences, vivid analogies. No jargon without explanation.',
+    'Объясняй как пятилетнему: простые слова, короткие предложения, живые аналогии. Без жаргона без пояснений.',
+  ],
+
+  // chat: context meter
+  'chat.ctxUsed': ['~{0} / {1} tokens', '~{0} / {1} токенов'],
+  'chat.ctxHint': [
+    'Approximate context usage (characters ÷ 4). When it approaches the limit, start a new chat or raise the max context when enabling the model.',
+    'Примерное заполнение контекста (символы ÷ 4). Когда приближается к лимиту — начните новый диалог или увеличьте контекст при включении модели.',
+  ],
+
+  // setup wizard
+  'setup.wstep1': ['System', 'Система'],
+  'setup.wstep2': ['Engine', 'Движок'],
+  'setup.wstep3': ['Readiness', 'Готовность'],
+  'setup.wstep4': ['Model', 'Модель'],
+  'setup.back': ['← Back', '← Назад'],
+  'setup.nextStep': ['Next →', 'Далее →'],
+  'setup.foldersTitle': ['Folders', 'Папки'],
+  'setup.foldersDesc': [
+    'Where the engine and models are stored. Models are huge — pick a disk with plenty of free space.',
+    'Где хранятся движок и модели. Модели огромные — выбирайте диск с большим запасом места.',
+  ],
+  'setup.change': ['Change…', 'Изменить…'],
+  'setup.engineUpdateAvail': [
+    'Engine update available: v{0} (you have v{1}).',
+    'Доступно обновление движка: v{0} (у вас v{1}).',
+  ],
+  'setup.engineUpdateBtn': ['⬇ Update engine', '⬇ Обновить движок'],
+  'setup.stepReadyDesc': [
+    'Run the readiness check — it verifies the GPU, driver (R580+), cuBLAS 13, the Python environment and FFmpeg.',
+    'Запустите проверку готовности — она проверит GPU, драйвер (R580+), cuBLAS 13, Python-окружение и FFmpeg.',
+  ],
+  'setup.stepModelDesc': [
+    'The engine is installed. Now download a model and start the server.',
+    'Движок установлен. Теперь скачайте модель и запустите сервер.',
+  ],
+  'setup.goModelsBtn': ['📦 Go to models', '📦 К моделям'],
+
+  // server error diagnostics
+  'server.errPortBusy': ['The port is busy', 'Порт занят'],
+  'server.errPortBusyDesc': [
+    'Another program is using port {0}. Change the port in settings, then start the server again.',
+    'Другая программа использует порт {0}. Измените порт в настройках и запустите сервер снова.',
+  ],
+  'server.errGpu': ['GPU or driver problem', 'Проблема с GPU или драйвером'],
+  'server.errGpuDesc': [
+    'Basalt needs an NVIDIA Blackwell GPU (RTX 50 series) and driver R580+. Run the readiness check and update the driver if needed.',
+    'Basalt требует GPU NVIDIA Blackwell (RTX 50-й серии) и драйвер R580+. Запустите проверку готовности и обновите драйвер, если нужно.',
+  ],
+  'server.errModel': ['Model problem', 'Проблема с моделью'],
+  'server.errModelDesc': [
+    'The configured model file is missing or unreadable. Check it on the "Models" tab.',
+    'Файл настроенной модели отсутствует или не читается. Проверьте его на вкладке «Модели».',
+  ],
+  'server.errGeneric': ['The engine exited with an error', 'Движок завершился с ошибкой'],
+  'server.errGenericDesc': [
+    'Look at the log below for details, or copy the error and ask for help.',
+    'Посмотрите журнал ниже или скопируйте ошибку и обратитесь за помощью.',
+  ],
+  'server.goSettings': ['Open settings', 'Открыть настройки'],
+  'server.goModels': ['Open models', 'Открыть модели'],
+  'server.goSetup': ['Run readiness check', 'Проверить готовность'],
+  'server.nvidiaDrivers': ['NVIDIA drivers ↗', 'Драйверы NVIDIA ↗'],
+  'server.copyError': ['Copy error', 'Скопировать ошибку'],
+  'server.startFailed': ['Could not start: {0}', 'Не удалось запустить: {0}'],
+
+  // settings: behaviour
+  'settings.behaviour': ['App behaviour', 'Поведение приложения'],
+  'settings.autostartApp': [
+    'Start the app at system startup',
+    'Запускать приложение при старте системы',
+  ],
+  'settings.trayHint': [
+    'Closing the window hides the app to the tray — the server keeps running in the background.',
+    'При закрытии окна приложение сворачивается в трей — сервер продолжает работать в фоне.',
+  ],
 };
 
 interface Ctx {

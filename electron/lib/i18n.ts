@@ -85,6 +85,26 @@ const DICT: Record<string, [string, string]> = {
   'update.alreadyDownloading': ['The update download is already in progress', 'Обновление уже скачивается'],
   'update.notDownloadable': ['No in-app installer for this platform — use the download page', 'Для этой платформы нет встроенного установщика — используйте страницу загрузки'],
   'update.noDownload': ['The installer is not downloaded yet', 'Установщик ещё не скачан'],
+
+  // tray
+  'tray.show': ['Show Basalt Hub', 'Показать Basalt Hub'],
+  'tray.quit': ['Quit', 'Выход'],
+
+  // notifications
+  'notify.downloadTitle': ['Basalt Hub', 'Basalt Hub'],
+  'notify.downloadBody': ['Model download finished: {0}', 'Загрузка модели завершена: {0}'],
+
+  // model downloads
+  'models.diskSpaceError': [
+    'Not enough free disk space: the model needs about {0} GB, but only {1} GB is free ({2}). Free up some space and try again.',
+    'Не хватает места на диске: модели нужно около {0} GB, а свободно только {1} GB ({2}). Освободите место и попробуйте снова.',
+  ],
+
+  // server
+  'server.portBusy': [
+    'Port {0} is already used by another program. Change the port in Settings, then start the server again.',
+    'Порт {0} уже занят другой программой. Измените порт в настройках и запустите сервер снова.',
+  ],
 };
 
 export function tMain(key: string, ...args: (string | number)[]): string {

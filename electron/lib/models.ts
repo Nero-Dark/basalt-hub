@@ -1,9 +1,10 @@
-import { ipcMain, type BrowserWindow } from 'electron';
+import { ipcMain, Notification, type BrowserWindow } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { CATALOG, type CatalogModel, type CatalogPack } from './catalog';
 import { loadSettings } from './store';
 import { downloadFile, AbortError } from './http';
+import { tMain } from './i18n';
 
 interface ActiveDownload {
   id: string;
@@ -89,7 +90,10 @@ export function registerModelsIpc(getWin: () => BrowserWindow | null) {
 
   ipcMain.handle(
     'models:download',
-    async (_e, req: { repo: string; file: string; destDir?: string }): Promise<{ id: string }> => {
+    async (
+      _e,
+      req: { repo: string; file: string; destDir?: string; size?: number },
+    ): Promise<{ id: string }> => {
       const win = getWin();
       const s = loadSettings();
       const destDir = req.destDir || s.modelsDir;
@@ -97,6 +101,25 @@ export function registerModelsIpc(getWin: () => BrowserWindow | null) {
 
       if (active.has(req.file)) throw new Error('Этот файл уже скачивается');
       if (fs.existsSync(dest)) throw new Error('Файл уже скачан');
+
+      // fail early when the disk cannot hold the model — these files are huge
+      if (typeof req.size === 'number' && req.size > 0) {
+        let spaceError: Error | null = null;
+        try {
+          fs.mkdirSync(destDir, { recursive: true });
+          const st = fs.statfsSync(destDir);
+          const free = Number(st.bavail) * Number(st.bsize);
+          const margin = 200e6; // headroom for the .part file and the filesystem
+          if (free < req.size + margin) {
+            spaceError = new Error(
+              tMain('models.diskSpaceError', (req.size / 1e9).toFixed(1), (free / 1e9).toFixed(1), destDir),
+            );
+          }
+        } catch {
+          // statfs unsupported here — skip the check rather than block the download
+        }
+        if (spaceError) throw spaceError;
+      }
 
       const url = `https://huggingface.co/${req.repo}/resolve/main/${encodeURIComponent(req.file)}`;
       const abort = new AbortController();
@@ -113,6 +136,15 @@ export function registerModelsIpc(getWin: () => BrowserWindow | null) {
             abort.signal,
           );
           emit(win, 'download:progress', { id, received: -1, total: -1, speed: 0, done: true });
+          // system notification — downloads take a long time, users may be away
+          try {
+            new Notification({
+              title: tMain('notify.downloadTitle'),
+              body: tMain('notify.downloadBody', req.file),
+            }).show();
+          } catch {
+            /* no notification daemon (e.g. headless Linux) */
+          }
         } catch (err) {
           if ((err as Error).name === 'AbortError') {
             emit(win, 'download:progress', { id, received: 0, total: 0, speed: 0, error: 'cancelled' });

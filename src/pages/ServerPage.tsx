@@ -2,18 +2,36 @@ import { useEffect, useRef, useState } from 'react';
 import { useT } from '../i18n';
 import type { Settings, ServerStatus } from '../App';
 
+/** Classify a server failure into something a non-technical user can act on. */
+type ErrorKind = 'port' | 'gpu' | 'model' | 'generic';
+
+function classifyError(detail: string, logs: string[]): ErrorKind {
+  const text = `${detail}\n${logs.slice(-40).join('\n')}`.toLowerCase();
+  if (/eaddrinuse|address already in use|only one usage of each socket|port .*in use|bind/.test(text)) return 'port';
+  if (/cuda|cublas|gpu|driver|blackwell|sm_12|vulkan|no kernel image/.test(text)) return 'gpu';
+  if (/\.basalt|model file|model .*not found|no such file.*model|weight/.test(text)) return 'model';
+  return 'generic';
+}
+
 export default function ServerPage({
   settings,
   serverStatus,
   onSettingsChanged,
+  goSettings,
+  goModels,
+  goSetup,
 }: {
   settings: Settings;
   serverStatus: ServerStatus;
   onSettingsChanged: () => void;
+  goSettings: () => void;
+  goModels: () => void;
+  goSetup: () => void;
 }) {
   const t = useT();
   const [logs, setLogs] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [startError, setStartError] = useState('');
   const logRef = useRef<HTMLDivElement>(null);
   const [ffStatus, setFfStatus] = useState<{ ok: boolean; where: string | null } | null>(null);
   const [ffState, setFfState] = useState<'idle' | 'installing' | 'done' | 'error'>('idle');
@@ -65,9 +83,10 @@ export default function ServerPage({
 
   const start = async () => {
     setBusy(true);
+    setStartError('');
     const res = (await window.basalt.startServer()) as { ok: boolean; error?: string };
     setBusy(false);
-    if (!res.ok && res.error) alert(res.error);
+    if (!res.ok && res.error) setStartError(t('server.startFailed', res.error));
   };
 
   const stop = async () => {
@@ -87,6 +106,59 @@ export default function ServerPage({
     <div>
       <h1 className="page-title">{t('server.title')}</h1>
       <p className="page-sub">{t('server.sub')}</p>
+
+      {serverStatus.state === 'error' && (
+        <div className="card error-card">
+          <h3>
+            {classifyError(serverStatus.detail, logs) === 'port' && <>🔌 {t('server.errPortBusy')}</>}
+            {classifyError(serverStatus.detail, logs) === 'gpu' && <>🎮 {t('server.errGpu')}</>}
+            {classifyError(serverStatus.detail, logs) === 'model' && <>📦 {t('server.errModel')}</>}
+            {classifyError(serverStatus.detail, logs) === 'generic' && <>⚠️ {t('server.errGeneric')}</>}
+          </h3>
+          <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.55, margin: '6px 0 10px' }}>
+            {classifyError(serverStatus.detail, logs) === 'port' && t('server.errPortBusyDesc', settings.port)}
+            {classifyError(serverStatus.detail, logs) === 'gpu' && t('server.errGpuDesc')}
+            {classifyError(serverStatus.detail, logs) === 'model' && t('server.errModelDesc')}
+            {classifyError(serverStatus.detail, logs) === 'generic' && t('server.errGenericDesc')}
+          </p>
+          {serverStatus.detail && (
+            <div className="console" style={{ maxHeight: 110, marginBottom: 10, fontSize: 12 }}>
+              {serverStatus.detail}
+            </div>
+          )}
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            {classifyError(serverStatus.detail, logs) === 'port' && (
+              <button className="btn primary small" onClick={goSettings}>
+                {t('server.goSettings')}
+              </button>
+            )}
+            {classifyError(serverStatus.detail, logs) === 'gpu' && (
+              <>
+                <button className="btn primary small" onClick={goSetup}>
+                  {t('server.goSetup')}
+                </button>
+                <button
+                  className="btn small"
+                  onClick={() => window.basalt.openExternal('https://www.nvidia.com/drivers')}
+                >
+                  {t('server.nvidiaDrivers')}
+                </button>
+              </>
+            )}
+            {classifyError(serverStatus.detail, logs) === 'model' && (
+              <button className="btn primary small" onClick={goModels}>
+                {t('server.goModels')}
+              </button>
+            )}
+            <button
+              className="btn small"
+              onClick={() => window.basalt.copyText(`${serverStatus.detail}\n${logs.slice(-30).join('\n')}`)}
+            >
+              {t('server.copyError')}
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="card">
         <div className="row">
@@ -122,6 +194,12 @@ export default function ServerPage({
             {t('server.autostart')}
           </label>
         </div>
+
+        {startError && (
+          <div className="badge red" style={{ marginTop: 10 }}>
+            {startError}
+          </div>
+        )}
 
         {settings.activatedModels.length === 0 && (
           <div className="badge yellow" style={{ marginTop: 12 }}>

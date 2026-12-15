@@ -1,5 +1,6 @@
 import { ipcMain, type BrowserWindow } from 'electron';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import net from 'node:net';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadSettings } from './store';
@@ -86,6 +87,16 @@ function stopHealthPolling() {
   }
 }
 
+/** True when nothing is listening on the port yet (friendly pre-check before spawn). */
+function isPortFree(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const srv = net.createServer();
+    srv.once('error', () => resolve(false));
+    srv.once('listening', () => srv.close(() => resolve(true)));
+    srv.listen(port, '127.0.0.1');
+  });
+}
+
 /** Stop the engine process without raising an error state — used by the updater before self-install. */
 export function stopServerQuiet(getWin: () => BrowserWindow | null) {
   stopHealthPolling();
@@ -127,6 +138,11 @@ async function doStart(getWin: () => BrowserWindow | null) {
   if (!bin) return { ok: false, error: tMain('engine.notInstalled') };
   if (s.activatedModels.length === 0)
     return { ok: false, error: tMain('server.noModels') };
+
+  if (!(await isPortFree(s.port))) {
+    setState(getWin, 'error', tMain('server.portBusy', s.port));
+    return { ok: false, error: tMain('server.portBusy', s.port) };
+  }
 
   writeConfigFile();
 

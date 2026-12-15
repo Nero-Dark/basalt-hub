@@ -119,7 +119,9 @@ export default function ModelsPage({
   const startDownload = (m: CatalogModel) => {
     const file = selectedPack[m.id];
     if (!file || !m.repo) return;
-    window.basalt.downloadModel({ repo: m.repo, file }).catch((e) => {
+    const packs = m.packsLive ?? m.packs;
+    const size = packs.find((p) => p.file === file)?.size ?? -1;
+    window.basalt.downloadModel({ repo: m.repo, file, size }).catch((e) => {
       setDownloads((prev) => ({ ...prev, [file]: { received: 0, total: 0, speed: 0, error: String(e) } }));
     });
   };

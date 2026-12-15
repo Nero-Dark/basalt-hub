@@ -239,7 +239,14 @@ function AppInner() {
           <ChatPage settings={settings} serverStatus={serverStatus} goSetup={() => setPage('setup')} />
         )}
         {page === 'server' && (
-          <ServerPage settings={settings} serverStatus={serverStatus} onSettingsChanged={refreshSettings} />
+          <ServerPage
+            settings={settings}
+            serverStatus={serverStatus}
+            onSettingsChanged={refreshSettings}
+            goSettings={() => setPage('settings')}
+            goModels={() => setPage('models')}
+            goSetup={() => setPage('setup')}
+          />
         )}
         {page === 'console' && <ConsolePage serverStatus={serverStatus} goServer={() => setPage('server')} />}
         {page === 'integrations' && <IntegrationsPage settings={settings} serverStatus={serverStatus} />}

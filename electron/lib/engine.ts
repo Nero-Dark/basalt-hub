@@ -23,6 +23,17 @@ export interface EngineStatus {
 
 let installCancel: AbortController | null = null;
 let versionCache: string | null = null;
+let engineUpdateCache: { latest: string; checkedAt: number } | null = null;
+
+function compareSemver(a: string, b: string): number {
+  const pa = a.split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = b.split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+}
 
 function emit(win: BrowserWindow | null, channel: string, payload: unknown) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
@@ -178,6 +189,30 @@ function flattenSingleDir(destDir: string): void {
 export function registerEngineIpc(getWin: () => BrowserWindow | null) {
   ipcMain.handle('engine:status', () => getEngineStatus());
   ipcMain.handle('engine:gpu', () => checkGpu());
+
+  // engine update check (cached for an hour): installed version vs the latest GitHub release
+  ipcMain.handle('engine:check-update', async () => {
+    const status = await getEngineStatus();
+    if (!status.installed || !status.version) {
+      return { installed: false, version: null as string | null, latest: null as string | null, updateAvailable: false };
+    }
+    try {
+      if (!engineUpdateCache || Date.now() - engineUpdateCache.checkedAt > 3600_000) {
+        const rel = await ghLatest(GITHUB_LATEST);
+        engineUpdateCache = { latest: rel.tag.replace(/^v/i, ''), checkedAt: Date.now() };
+      }
+      const latest = engineUpdateCache.latest;
+      return {
+        installed: true,
+        version: status.version,
+        latest,
+        updateAvailable: compareSemver(latest, status.version) > 0,
+      };
+    } catch {
+      // offline or rate-limited — report no update rather than an error
+      return { installed: true, version: status.version, latest: null as string | null, updateAvailable: false };
+    }
+  });
 
   ipcMain.handle('engine:cancel-install', () => {
     installCancel?.abort();

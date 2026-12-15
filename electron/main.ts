@@ -1,5 +1,6 @@
-import { app, BrowserWindow, ipcMain, shell, dialog } from 'electron';
+import { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu } from 'electron';
 import path from 'node:path';
+import fs from 'node:fs';
 import { registerStoreIpc } from './lib/store-ipc';
 import { registerEngineIpc } from './lib/engine';
 import { registerModelsIpc } from './lib/models';
@@ -10,8 +11,53 @@ import { registerIntegrationsIpc } from './lib/integrations';
 import { registerFfmpegIpc } from './lib/ffmpeg';
 import { registerChecksIpc } from './lib/checks';
 import { registerUpdaterIpc, autoCheckAndNotify } from './lib/updater';
+import { appIcon } from './lib/icon';
+import { tMain } from './lib/i18n';
 
 let win: BrowserWindow | null = null;
+let tray: Tray | null = null;
+let isQuitting = false;
+
+function createTray() {
+  if (tray) return;
+  try {
+    tray = new Tray(appIcon());
+  } catch {
+    // no system tray on this desktop (e.g. headless Linux) — the window close
+    // handler falls back to quitting normally
+    tray = null;
+    return;
+  }
+  tray.setToolTip('Basalt Hub');
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      {
+        label: tMain('tray.show'),
+        click: () => {
+          win?.show();
+          win?.focus();
+        },
+      },
+      { type: 'separator' },
+      {
+        label: tMain('tray.quit'),
+        click: () => {
+          isQuitting = true;
+          app.quit();
+        },
+      },
+    ]),
+  );
+  // left click toggles the window
+  tray.on('click', () => {
+    if (!win) return;
+    if (win.isVisible()) win.hide();
+    else {
+      win.show();
+      win.focus();
+    }
+  });
+}
 
 function createWindow() {
   win = new BrowserWindow({
@@ -20,6 +66,7 @@ function createWindow() {
     minWidth: 980,
     minHeight: 640,
     title: 'Basalt Hub',
+    icon: appIcon(),
     backgroundColor: '#0d1117',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -42,6 +89,14 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(({ url }) => {
     shell.openExternal(url);
     return { action: 'deny' };
+  });
+
+  // closing the window hides it into the tray — the server keeps running
+  win.on('close', (e) => {
+    if (!isQuitting && tray) {
+      e.preventDefault();
+      win?.hide();
+    }
   });
 
   win.on('closed', () => {
@@ -69,7 +124,45 @@ app.whenReady().then(() => {
     return res.canceled ? null : res.filePaths[0];
   });
 
+  // save a text file via the native save dialog (chat export etc.)
+  ipcMain.handle(
+    'app:save-file',
+    async (
+      _e,
+      req: { title?: string; defaultName: string; content: string; filters?: { name: string; extensions: string[] }[] },
+    ) => {
+      const opts = {
+        title: req.title,
+        defaultPath: req.defaultName,
+        filters: req.filters,
+      };
+      const { canceled, filePath } = win
+        ? await dialog.showSaveDialog(win, opts)
+        : await dialog.showSaveDialog(opts);
+      if (canceled || !filePath) return { ok: false, canceled: true };
+      try {
+        fs.mkdirSync(path.dirname(filePath), { recursive: true });
+        fs.writeFileSync(filePath, req.content, 'utf8');
+        return { ok: true, path: filePath };
+      } catch (err) {
+        return { ok: false, error: String(err instanceof Error ? err.message : err) };
+      }
+    },
+  );
+
+  // launch the app at system startup (registry Run key on Windows, .desktop on Linux)
+  ipcMain.handle('app:get-login-item', () => app.getLoginItemSettings().openAtLogin);
+  ipcMain.handle('app:set-login-item', (_e, open: boolean) => {
+    try {
+      app.setLoginItemSettings({ openAtLogin: open });
+    } catch {
+      /* best effort */
+    }
+    return app.getLoginItemSettings().openAtLogin;
+  });
+
   createWindow();
+  createTray();
 
   // check GitHub for a newer release shortly after startup (packaged app only)
   if (app.isPackaged) {
@@ -82,9 +175,11 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
+  // with the tray available the window is hidden instead of closed; if we get
+  // here anyway (no tray), quit like on other platforms
+  if (!tray) app.quit();
 });
 
 app.on('before-quit', () => {
-  // server stop is handled by the renderer on unload; nothing extra needed here
+  isQuitting = true;
 });

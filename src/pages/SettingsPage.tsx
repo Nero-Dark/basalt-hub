@@ -21,6 +21,16 @@ export default function SettingsPage({
   const [updateMsg, setUpdateMsg] = useState('');
   const [updateOk, setUpdateOk] = useState(false);
   const [updatePercent, setUpdatePercent] = useState(0);
+  const [openAtLogin, setOpenAtLogin] = useState(false);
+
+  useEffect(() => {
+    window.basalt.getLoginItem().then((v) => setOpenAtLogin(Boolean(v)));
+  }, []);
+
+  const toggleLoginItem = async () => {
+    const next = await window.basalt.setLoginItem(!openAtLogin);
+    setOpenAtLogin(Boolean(next));
+  };
 
   useEffect(() => {
     const off = window.basalt.onUpdateProgress((p) => {
@@ -164,6 +174,22 @@ export default function SettingsPage({
           </div>
           <p className="muted" style={{ fontSize: 13 }}>
             {t('settings.portNote')}
+          </p>
+        </div>
+
+        <div className="card">
+          <h3>{t('settings.behaviour')}</h3>
+          <label className="row" style={{ gap: 8, fontSize: 13.5, cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={openAtLogin}
+              onChange={toggleLoginItem}
+              style={{ accentColor: 'var(--accent)' }}
+            />
+            {t('settings.autostartApp')}
+          </label>
+          <p className="muted" style={{ fontSize: 13, margin: '10px 0 0' }}>
+            {t('settings.trayHint')}
           </p>
         </div>
 

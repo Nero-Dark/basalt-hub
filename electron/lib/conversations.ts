@@ -8,6 +8,10 @@ export interface StoredConversation {
   title: string;
   messages: unknown[];
   updatedAt: number;
+  /** pinned conversations sort to the top of the list */
+  pinned?: boolean;
+  /** per-conversation system prompt */
+  systemPrompt?: string;
 }
 
 function convFile(): string {
@@ -28,7 +32,11 @@ function save(list: StoredConversation[]) {
 }
 
 export function registerConversationsIpc() {
-  ipcMain.handle('conv:list', () => load().sort((a, b) => b.updatedAt - a.updatedAt));
+  ipcMain.handle('conv:list', () =>
+    load().sort(
+      (a, b) => Number(b.pinned ?? false) - Number(a.pinned ?? false) || b.updatedAt - a.updatedAt,
+    ),
+  );
 
   ipcMain.handle('conv:save', (_e, c: StoredConversation) => {
     const list = load();

@@ -16,6 +16,7 @@ const api = {
   // engine
   getEngineStatus: () => ipcRenderer.invoke('engine:status'),
   checkGpu: () => ipcRenderer.invoke('engine:gpu'),
+  checkEngineUpdate: () => ipcRenderer.invoke('engine:check-update'),
   installEngine: (opts?: { dir?: string }) => ipcRenderer.invoke('engine:install', opts),
   cancelEngineInstall: () => ipcRenderer.invoke('engine:cancel-install'),
   runChecks: () => ipcRenderer.invoke('engine:checks'),
@@ -33,7 +34,7 @@ const api = {
   listCatalog: () => ipcRenderer.invoke('models:catalog'),
   listRepoPacks: (repo: string) => ipcRenderer.invoke('models:repo-packs', repo),
   listDownloaded: () => ipcRenderer.invoke('models:downloaded'),
-  downloadModel: (req: { repo: string; file: string; destDir?: string }) =>
+  downloadModel: (req: { repo: string; file: string; destDir?: string; size?: number }) =>
     ipcRenderer.invoke('models:download', req),
   cancelDownload: (id: string) => ipcRenderer.invoke('models:cancel-download', id),
   deleteModel: (req: { path: string }) => ipcRenderer.invoke('models:delete', req),
@@ -82,6 +83,10 @@ const api = {
   openPath: (p: string) => ipcRenderer.invoke('app:open-path', p),
   pickFolder: () => ipcRenderer.invoke('app:pick-folder'),
   copyText: (t: string) => ipcRenderer.invoke('app:copy', t),
+  saveFile: (req: { title?: string; defaultName: string; content: string; filters?: { name: string; extensions: string[] }[] }) =>
+    ipcRenderer.invoke('app:save-file', req),
+  getLoginItem: () => ipcRenderer.invoke('app:get-login-item'),
+  setLoginItem: (open: boolean) => ipcRenderer.invoke('app:set-login-item', open),
 
   // integrations
   applyOpencode: () => ipcRenderer.invoke('integrations:apply-opencode'),
