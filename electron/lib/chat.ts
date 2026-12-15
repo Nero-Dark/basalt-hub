@@ -1,4 +1,4 @@
-import { ipcMain, type BrowserWindow } from 'electron';
+import { ipcMain, Notification, type BrowserWindow } from 'electron';
 import { loadSettings } from './store';
 import { tMain } from './i18n';
 
@@ -110,6 +110,15 @@ export function registerChatIpc(getWin: () => BrowserWindow | null) {
             tokensPerSec: genTime > 0 ? Math.round(estTokens / genTime) : undefined,
             totalTokens: estTokens,
           });
+          // long answers deserve a ping when the user has switched away
+          const win = getWin();
+          if (elapsed >= 10 && win && !win.isDestroyed() && !win.isFocused()) {
+            try {
+              new Notification({ title: tMain('notify.genTitle'), body: tMain('notify.genBody') }).show();
+            } catch {
+              /* no notification daemon (e.g. headless Linux) */
+            }
+          }
         } catch (err) {
           const name = (err as Error).name;
           if (name === 'AbortError') {

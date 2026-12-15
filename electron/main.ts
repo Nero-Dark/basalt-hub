@@ -6,6 +6,7 @@ import { registerEngineIpc } from './lib/engine';
 import { registerModelsIpc } from './lib/models';
 import { registerServerIpc } from './lib/server';
 import { registerChatIpc } from './lib/chat';
+import { registerFilesIpc } from './lib/files';
 import { registerConversationsIpc } from './lib/conversations';
 import { registerIntegrationsIpc } from './lib/integrations';
 import { registerFfmpegIpc } from './lib/ffmpeg';
@@ -120,6 +121,7 @@ app.whenReady().then(() => {
   registerModelsIpc(() => win);
   registerServerIpc(() => win);
   registerChatIpc(() => win);
+  registerFilesIpc();
   registerConversationsIpc();
   registerIntegrationsIpc();
   registerFfmpegIpc(() => win);

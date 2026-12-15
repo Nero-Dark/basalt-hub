@@ -94,6 +94,18 @@ const DICT: Record<string, [string, string]> = {
   // notifications
   'notify.downloadTitle': ['Basalt Hub', 'Basalt Hub'],
   'notify.downloadBody': ['Model download finished: {0}', 'Загрузка модели завершена: {0}'],
+  'notify.genTitle': ['Basalt Hub', 'Basalt Hub'],
+  'notify.genBody': ['The response is ready', 'Ответ готов'],
+
+  // chat attachments (file reading)
+  'files.pdfNoText': [
+    'No text found in this PDF — it looks like a scanned image',
+    'В этом PDF не нашлось текста — похоже, это скан',
+  ],
+  'files.binary': ['This file is not plain text', 'Это не текстовый файл'],
+  'files.empty': ['The file is empty', 'Файл пустой'],
+  'files.pdfError': ['Could not read the PDF: {0}', 'Не удалось прочитать PDF: {0}'],
+  'files.readError': ['Could not read the file: {0}', 'Не удалось прочитать файл: {0}'],
 
   // model downloads
   'models.diskSpaceError': [

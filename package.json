@@ -32,7 +32,8 @@
     "dompurify": "^3.5.1",
     "extract-zip": "^2.0.1",
     "highlight.js": "^11.13.0",
-    "marked": "^18.4.2"
+    "marked": "^18.4.2",
+    "pdfjs-dist": "^6.5.438"
   },
   "build": {
     "appId": "com.nerodark.basalt-hub",
@@ -45,7 +46,11 @@
     "files": [
       "dist/**/*",
       "dist-electron/**/*",
-      "package.json"
+      "package.json",
+      "!node_modules/pdfjs-dist/build/**",
+      "!node_modules/pdfjs-dist/web/**",
+      "!node_modules/pdfjs-dist/types/**",
+      "!node_modules/**/*.map"
     ],
     "npmRebuild": false,
     "compression": "normal",

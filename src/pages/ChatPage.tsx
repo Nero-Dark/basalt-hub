@@ -20,6 +20,8 @@ interface ChatMessage {
   stats?: string;
   /** data URLs of attached images (user messages only) */
   images?: string[];
+  /** text extracted from attached files (user messages only) */
+  files?: { name: string; text: string; truncated?: boolean }[];
 }
 
 interface Conversation {
@@ -39,6 +41,13 @@ const sortByPinned = (list: Conversation[]) =>
   );
 
 const fmtTokens = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
+
+// file attachments: how many, how big, which extensions
+const MAX_DOCS = 3;
+const MAX_FILE_BYTES = 50 * 1024 * 1024;
+const DOC_EXTS = ['txt', 'md', 'csv', 'json', 'log', 'pdf'];
+const fileExt = (name: string) => (name.split('.').pop() ?? '').toLowerCase();
+const fmtSize = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
 
 /**
  * Markdown view with syntax highlighting (highlight.js) and a copy button on
@@ -100,6 +109,9 @@ export default function ChatPage({
   const [maxTokens, setMaxTokens] = useState(2048);
   const [effort, setEffort] = useState('none');
   const [images, setImages] = useState<string[]>([]);
+  const [docs, setDocs] = useState<{ name: string; size: number; text: string; truncated: boolean }[]>([]);
+  const [docsBusy, setDocsBusy] = useState(false);
+  const [fileErr, setFileErr] = useState('');
   // conversation list helpers
   const [query, setQuery] = useState('');
   const [customTitles, setCustomTitles] = useState<Set<string>>(new Set());
@@ -128,6 +140,16 @@ export default function ChatPage({
 
   messagesRef.current = messages;
   streamingRef.current = streaming;
+  // async file reading appends one chip at a time; keep a mirror to count against
+  const docsRef = useRef<{ name: string; size: number; text: string; truncated: boolean }[]>([]);
+  docsRef.current = docs;
+
+  // attachment errors explain themselves for a few seconds, then fade out
+  useEffect(() => {
+    if (!fileErr) return;
+    const id = setTimeout(() => setFileErr(''), 6000);
+    return () => clearTimeout(id);
+  }, [fileErr]);
 
   const presetText = (key: string): string => {
     if (key === 'coder') return t('chat.presetCoder');
@@ -263,6 +285,7 @@ export default function ChatPage({
     setMessages([]);
     setInput('');
     setImages([]);
+    setDocs([]);
     setSystemPrompt('');
     setPresetSel('');
     setEditingIdx(null);
@@ -301,14 +324,28 @@ export default function ChatPage({
 
   const buildApiMessages = (history: ChatMessage[]) => {
     const list: { role: string; content: unknown }[] = history
-      .filter((m) => m.content.trim().length > 0 || (m.images && m.images.length > 0))
+      .filter(
+        (m) =>
+          m.content.trim().length > 0 ||
+          (m.images && m.images.length > 0) ||
+          (m.files && m.files.length > 0),
+      )
       .map((m) => {
+        // attached files travel as delimited text blocks inside the user message
+        const blocks =
+          m.role === 'user' && m.files && m.files.length > 0
+            ? m.files.map((f) => `[${t('chat.fileBlockNote', f.name)}]\n---\n${f.text}\n---`).join('\n\n')
+            : '';
         if (m.role === 'user' && m.images && m.images.length > 0) {
-          // OpenAI vision format: text + image_url parts (data URLs)
+          // OpenAI vision format: text + file text + image_url parts (data URLs)
           const parts: unknown[] = [];
           if (m.content.trim()) parts.push({ type: 'text', text: m.content });
+          if (blocks) parts.push({ type: 'text', text: blocks });
           for (const url of m.images) parts.push({ type: 'image_url', image_url: { url } });
           return { role: m.role, content: parts };
+        }
+        if (blocks) {
+          return { role: m.role, content: m.content.trim() ? `${m.content}\n\n${blocks}` : blocks };
         }
         return { role: m.role, content: m.content };
       });
@@ -346,11 +383,18 @@ export default function ChatPage({
 
   const send = () => {
     const text = input.trim();
-    if ((!text && images.length === 0) || streaming) return;
-    const userMsg: ChatMessage =
-      images.length > 0 ? { role: 'user', content: text, images } : { role: 'user', content: text };
+    if ((!text && images.length === 0 && docs.length === 0) || streaming || docsBusy) return;
+    const userMsg: ChatMessage = {
+      role: 'user',
+      content: text,
+      ...(images.length > 0 ? { images } : {}),
+      ...(docs.length > 0
+        ? { files: docs.map((d) => ({ name: d.name, text: d.text, truncated: d.truncated })) }
+        : {}),
+    };
     setInput('');
     setImages([]);
+    setDocs([]);
     runCompletion([...messagesRef.current, userMsg]);
   };
 
@@ -394,6 +438,8 @@ export default function ChatPage({
       for (const m of conv.messages) {
         lines.push(`**${m.role === 'user' ? t('chat.roleYou') : t('chat.roleModel')}:**`, '');
         if (m.images && m.images.length > 0) lines.push(`_${t('chat.exportImages', m.images.length)}_`, '');
+        if (m.files && m.files.length > 0)
+          lines.push(`_${t('chat.exportFiles', m.files.map((f) => f.name).join(', '))}_`, '');
         lines.push(m.content, '');
       }
       content = lines.join('\n');
@@ -421,6 +467,58 @@ export default function ChatPage({
     }
   };
 
+  /** Read text files (and PDFs, via the main process) into attachment chips. */
+  const addDocFiles = async (files: File[]) => {
+    setDocsBusy(true);
+    let cur = docsRef.current;
+    for (const f of files) {
+      if (cur.length >= MAX_DOCS) {
+        setFileErr(t('chat.fileTooMany'));
+        break;
+      }
+      if (f.size > MAX_FILE_BYTES) {
+        setFileErr(t('chat.fileTooBig', f.name));
+        continue;
+      }
+      try {
+        const bytes = await f.arrayBuffer();
+        const res = (await window.basalt.readFile({ name: f.name, bytes })) as {
+          ok: boolean;
+          text?: string;
+          truncated?: boolean;
+          error?: string;
+        };
+        if (!res.ok || res.text === undefined) {
+          setFileErr(res.error ?? t('chat.fileUnsupported', f.name));
+          continue;
+        }
+        cur = [...cur, { name: f.name, size: f.size, text: res.text, truncated: !!res.truncated }];
+        setDocs(cur);
+      } catch (e) {
+        setFileErr(String(e instanceof Error ? e.message : e));
+      }
+    }
+    setDocsBusy(false);
+  };
+
+  /** Send dropped/picked/pasted files to the right handler; explain what cannot be attached. */
+  const routeFiles = (files: File[]) => {
+    const imgs: File[] = [];
+    const docsIn: File[] = [];
+    for (const f of files) {
+      if (f.type.startsWith('image/')) imgs.push(f);
+      else if (
+        f.type === 'application/pdf' ||
+        f.type.startsWith('text/') ||
+        DOC_EXTS.includes(fileExt(f.name))
+      )
+        docsIn.push(f);
+      else setFileErr(t('chat.fileUnsupported', f.name));
+    }
+    if (imgs.length > 0) addImageFiles(imgs);
+    if (docsIn.length > 0) void addDocFiles(docsIn);
+  };
+
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -433,7 +531,10 @@ export default function ChatPage({
 
   // approximate context usage: ~4 chars per token, against the model's limit
   const ctx = useMemo(() => {
-    const chars = messages.reduce((acc, m) => acc + m.content.length, 0);
+    const chars = messages.reduce(
+      (acc, m) => acc + m.content.length + (m.files?.reduce((a, f) => a + f.text.length, 0) ?? 0),
+      0,
+    );
     const est = Math.round(chars / 4);
     const sm = models.find((m) => m.id === model);
     const max =
@@ -669,6 +770,19 @@ export default function ChatPage({
                   ))}
                 </div>
               )}
+              {m.role === 'user' && m.files && m.files.length > 0 && (
+                <div className="msg user chat-files">
+                  {m.files.map((f, j) => (
+                    <span
+                      key={j}
+                      className="chat-file-chip"
+                      title={`${t('chat.fileChars', f.text.length)}${f.truncated ? ' · ' + t('chat.fileTrimmed') : ''}`}
+                    >
+                      📄 {f.name}
+                    </span>
+                  ))}
+                </div>
+              )}
               {editingIdx === i ? (
                 <div className="msg user editing">
                   <textarea
@@ -750,14 +864,19 @@ export default function ChatPage({
           className="chat-composer"
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
-            const files = Array.from(e.dataTransfer?.files ?? []).filter((f) => f.type.startsWith('image/'));
-            if (files.length > 0) {
-              e.preventDefault();
-              addImageFiles(files);
-            }
+            const files = Array.from(e.dataTransfer?.files ?? []);
+            if (files.length === 0) return;
+            e.preventDefault();
+            routeFiles(files);
           }}
         >
-          {images.length > 0 && (
+          {docsBusy && (
+            <div className="muted" style={{ fontSize: 12 }}>{t('chat.fileReading')}</div>
+          )}
+          {fileErr && (
+            <div className="badge red" style={{ fontSize: 12, alignSelf: 'flex-start' }}>⚠ {fileErr}</div>
+          )}
+          {(images.length > 0 || docs.length > 0) && (
             <div className="chat-attach-row">
               {images.map((url, i) => (
                 <span className="chat-attach-item" key={i}>
@@ -771,25 +890,41 @@ export default function ChatPage({
                   </button>
                 </span>
               ))}
+              {docs.map((d, i) => (
+                <span
+                  className="chat-attach-item chat-doc-chip"
+                  key={`d${i}`}
+                  title={`${t('chat.fileChars', d.text.length)}${d.truncated ? ' · ' + t('chat.fileTrimmed') : ''}`}
+                >
+                  📄 {d.name} <span className="muted">({fmtSize(d.size)})</span>
+                  <button
+                    className="chat-attach-remove"
+                    title={t('chat.attachRemove')}
+                    onClick={() => setDocs((prev) => prev.filter((_, j) => j !== i))}
+                  >
+                    ✕
+                  </button>
+                </span>
+              ))}
             </div>
           )}
           <div className="row" style={{ gap: 8, width: '100%' }}>
             <input
               ref={fileRef}
               type="file"
-              accept="image/*"
+              accept="image/*,.pdf,.txt,.md,.csv,.json,.log,text/*"
               multiple
               style={{ display: 'none' }}
               onChange={(e) => {
                 const files = Array.from(e.target.files ?? []);
                 e.target.value = '';
-                addImageFiles(files);
+                routeFiles(files);
               }}
             />
             <button
               className="btn small"
               title={t('chat.attachTitle')}
-              disabled={streaming}
+              disabled={streaming || docsBusy}
               onClick={() => fileRef.current?.click()}
             >
               📎
@@ -802,10 +937,10 @@ export default function ChatPage({
               onKeyDown={onKeyDown}
               onPaste={(e) => {
                 const items = Array.from(e.clipboardData?.items ?? []);
-                const files = items.filter((it) => it.type.startsWith('image/')).map((it) => it.getAsFile()).filter(Boolean) as File[];
+                const files = items.filter((it) => it.kind === 'file').map((it) => it.getAsFile()).filter(Boolean) as File[];
                 if (files.length === 0) return;
                 e.preventDefault();
-                addImageFiles(files);
+                routeFiles(files);
               }}
               placeholder={serverReady ? t('chat.placeholder') : t('chat.placeholderNoServer')}
               disabled={streaming}
@@ -815,7 +950,11 @@ export default function ChatPage({
                 {t('chat.stop')}
               </button>
             ) : (
-              <button className="btn primary" onClick={send} disabled={!input.trim() && images.length === 0}>
+              <button
+                className="btn primary"
+                onClick={send}
+                disabled={!input.trim() && images.length === 0 && docs.length === 0}
+              >
                 ➤
               </button>
             )}

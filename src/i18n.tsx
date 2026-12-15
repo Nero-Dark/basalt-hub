@@ -178,13 +178,38 @@ const D: Record<string, Entry> = {
     'Сервер не запущен или модели нет в списке. Откройте вкладку «Сервер» и запустите сервер.',
   ],
   'chat.attachTitle': [
-    'Attach image(s) — only vision-capable models accept them (enable vision when adding the model)',
-    'Прикрепить изображение(я) — их принимают только vision-модели (включите vision при добавлении модели)',
+    'Attach images (vision models only) or files: txt, md, csv, json, log, pdf',
+    'Прикрепить изображения (только vision-модели) или файлы: txt, md, csv, json, log, pdf',
   ],
-  'chat.attachRemove': ['Remove image', 'Убрать изображение'],
+  'chat.attachRemove': ['Remove', 'Убрать'],
+  'chat.fileTooMany': ['Up to 3 files per message', 'Не больше 3 файлов в одном сообщении'],
+  'chat.fileTooBig': ['"{0}" is too large — 50 MB max', '«{0}» слишком большой — максимум 50 MB'],
+  'chat.fileUnsupported': [
+    '"{0}" cannot be attached — supported: txt, md, csv, json, log, pdf and images',
+    '«{0}» не прикрепить — поддерживаются txt, md, csv, json, log, pdf и изображения',
+  ],
+  'chat.fileReading': ['Reading files…', 'Читаю файлы…'],
+  'chat.fileChars': ['{0} characters', '{0} символов'],
+  'chat.fileTrimmed': ['trimmed to the first 30k characters', 'обрезан до первых 30k символов'],
+  'chat.fileBlockNote': ['Attached file: {0}', 'Прикреплённый файл: {0}'],
+  'chat.exportFiles': ['Attached files: {0}', 'Прикреплённые файлы: {0}'],
 
   // server
   'server.title': ['Server', 'Сервер'],
+  'server.errCrash': ['The engine crashed {0} times in a row', 'Движок упал {0} раз подряд'],
+  'server.errCrashDesc': [
+    'Automatic restarts are paused so the app does not loop forever. Check the log below for the cause, fix it, and start the server again.',
+    'Автоматические перезапуски приостановлены, чтобы приложение не зацикливалось. Посмотрите в лог ниже причину, устраните её и запустите сервер снова.',
+  ],
+
+  // engine crash banner (watchdog gave up)
+  'crash.banner': ['The engine crashed {0} times in a row', 'Движок упал {0} раз подряд'],
+  'crash.bannerDesc': [
+    'Automatic restarts stopped. You can try starting it again or check the log.',
+    'Автоматические перезапуски остановлены. Можно попробовать запустить движок снова или проверить лог.',
+  ],
+  'crash.restart': ['Restart engine', 'Перезапустить движок'],
+  'crash.viewLogs': ['View logs', 'Открыть логи'],
   'server.sub': [
     'Basalt runs a local server with an OpenAI-compatible API on your computer.',
     'Basalt запускает локальный сервер с OpenAI-совместимым API на вашем компьютере.',

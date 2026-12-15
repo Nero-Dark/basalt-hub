@@ -414,6 +414,19 @@ button {
   font-size: 14px;
 }
 
+/* engine crashed repeatedly and the watchdog stopped restarting it */
+.crash-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(90deg, rgba(226, 74, 74, 0.16), rgba(226, 74, 74, 0.05));
+  border: 1px solid rgba(226, 74, 74, 0.4);
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-bottom: 18px;
+  font-size: 14px;
+}
+
 .input,
 .select {
   background: #06080a;
@@ -798,6 +811,44 @@ a:hover {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
+}
+
+/* attached-file chips: in the composer and above sent user messages */
+.chat-doc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-panel);
+  font-size: 13px;
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-files {
+  padding: 6px;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.chat-file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-panel);
+  font-size: 12.5px;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .chat-image-thumb {

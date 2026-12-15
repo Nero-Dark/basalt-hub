@@ -95,6 +95,8 @@ export default function ServerPage({
   };
 
   const running = serverStatus.state !== 'stopped' && serverStatus.state !== 'error';
+  // watchdog exhaustion gets its own card: the generic classifier cannot see it in the text
+  const errKind = serverStatus.gaveUp ? 'crash' : classifyError(serverStatus.detail, logs);
 
   return (
     <div>
@@ -104,16 +106,18 @@ export default function ServerPage({
       {serverStatus.state === 'error' && (
         <div className="card error-card">
           <h3>
-            {classifyError(serverStatus.detail, logs) === 'port' && <>🔌 {t('server.errPortBusy')}</>}
-            {classifyError(serverStatus.detail, logs) === 'gpu' && <>🎮 {t('server.errGpu')}</>}
-            {classifyError(serverStatus.detail, logs) === 'model' && <>📦 {t('server.errModel')}</>}
-            {classifyError(serverStatus.detail, logs) === 'generic' && <>⚠️ {t('server.errGeneric')}</>}
+            {errKind === 'crash' && <>💥 {t('server.errCrash', serverStatus.crashCount ?? 3)}</>}
+            {errKind === 'port' && <>🔌 {t('server.errPortBusy')}</>}
+            {errKind === 'gpu' && <>🎮 {t('server.errGpu')}</>}
+            {errKind === 'model' && <>📦 {t('server.errModel')}</>}
+            {errKind === 'generic' && <>⚠️ {t('server.errGeneric')}</>}
           </h3>
           <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.55, margin: '6px 0 10px' }}>
-            {classifyError(serverStatus.detail, logs) === 'port' && t('server.errPortBusyDesc', settings.port)}
-            {classifyError(serverStatus.detail, logs) === 'gpu' && t('server.errGpuDesc')}
-            {classifyError(serverStatus.detail, logs) === 'model' && t('server.errModelDesc')}
-            {classifyError(serverStatus.detail, logs) === 'generic' && t('server.errGenericDesc')}
+            {errKind === 'crash' && t('server.errCrashDesc')}
+            {errKind === 'port' && t('server.errPortBusyDesc', settings.port)}
+            {errKind === 'gpu' && t('server.errGpuDesc')}
+            {errKind === 'model' && t('server.errModelDesc')}
+            {errKind === 'generic' && t('server.errGenericDesc')}
           </p>
           {serverStatus.detail && (
             <div className="console" style={{ maxHeight: 110, marginBottom: 10, fontSize: 12 }}>
@@ -121,12 +125,17 @@ export default function ServerPage({
             </div>
           )}
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            {classifyError(serverStatus.detail, logs) === 'port' && (
+            {errKind === 'crash' && (
+              <button className="btn primary small" onClick={start} disabled={busy}>
+                {t('server.start')}
+              </button>
+            )}
+            {errKind === 'port' && (
               <button className="btn primary small" onClick={goSettings}>
                 {t('server.goSettings')}
               </button>
             )}
-            {classifyError(serverStatus.detail, logs) === 'gpu' && (
+            {errKind === 'gpu' && (
               <>
                 <button className="btn primary small" onClick={goSetup}>
                   {t('server.goSetup')}
@@ -139,7 +148,7 @@ export default function ServerPage({
                 </button>
               </>
             )}
-            {classifyError(serverStatus.detail, logs) === 'model' && (
+            {errKind === 'model' && (
               <button className="btn primary small" onClick={goModels}>
                 {t('server.goModels')}
               </button>

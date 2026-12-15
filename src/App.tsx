@@ -33,6 +33,9 @@ export interface ServerStatus {
   state: 'stopped' | 'starting' | 'loading' | 'ready' | 'error';
   detail: string;
   port: number;
+  /** the watchdog ran out of restart attempts — show the crash UI, not a generic error */
+  gaveUp?: boolean;
+  crashCount?: number;
 }
 
 /** Live engine metrics sampled from the Basalt /metrics endpoint. */
@@ -139,6 +142,29 @@ function UpdateBanner() {
   );
 }
 
+/** Shown on every page while the engine is down after repeated crashes. */
+function CrashBanner({ status, onGoServer }: { status: ServerStatus; onGoServer: () => void }) {
+  const { t } = useI18n();
+  if (!status.gaveUp || status.state !== 'error') return null;
+  const restart = async () => {
+    await window.basalt.startServer();
+  };
+  return (
+    <div className="crash-banner">
+      <div style={{ flex: 1 }}>
+        <b>💥 {t('crash.banner', status.crashCount ?? 3)}</b>
+        <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>{t('crash.bannerDesc')}</div>
+      </div>
+      <button className="btn primary small" onClick={restart}>
+        {t('crash.restart')}
+      </button>
+      <button className="btn small" onClick={onGoServer}>
+        {t('crash.viewLogs')}
+      </button>
+    </div>
+  );
+}
+
 function AppInner() {
   const { t, lang, setLang, syncLang } = useI18n();
   const [page, setPage] = useState<PageId>('setup');
@@ -205,11 +231,13 @@ function AppInner() {
       if (done) setPage((p) => (p === 'setup' ? 'models' : p));
     });
     window.basalt.getServerStatus().then((s) => setServerStatus(s as ServerStatus));
-    const off1 = window.basalt.onServerStatus((s: { state?: string; detail?: string }) =>
+    const off1 = window.basalt.onServerStatus((s: { state?: string; detail?: string; gaveUp?: boolean; crashCount?: number }) =>
       setServerStatus((prev) => ({
         ...prev,
         state: (s.state as ServerStatus['state']) ?? prev.state,
         detail: s.detail ?? prev.detail,
+        gaveUp: s.gaveUp ?? prev.gaveUp,
+        crashCount: s.crashCount ?? prev.crashCount,
       })),
     );
     window.basalt.maybeAutostart();
@@ -301,6 +329,7 @@ function AppInner() {
       </aside>
       <main className="content">
         <UpdateBanner />
+        <CrashBanner status={serverStatus} onGoServer={() => setPage('server')} />
         {page === 'setup' && (
           <SetupPage
             settings={settings}

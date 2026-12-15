@@ -19,16 +19,22 @@ const MAX_LOG = 1500;
 let stopRequested = false;
 let restartAttempts = 0;
 const MAX_AUTO_RESTARTS = 3;
+// the budget ran out — the UI shows a dedicated crash card instead of a generic error
+let gaveUp = false;
 
 function emit(getWin: () => BrowserWindow | null, channel: string, payload: unknown) {
   const win = getWin();
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }
 
+function statusPayload() {
+  return { state, detail: stateDetail, gaveUp, crashCount: restartAttempts, port: loadSettings().port };
+}
+
 function setState(getWin: () => BrowserWindow | null, next: ServerState, detail = '') {
   state = next;
   stateDetail = detail;
-  emit(getWin, 'server:status', { state, detail });
+  emit(getWin, 'server:status', statusPayload());
 }
 
 function pushLog(getWin: () => BrowserWindow | null, line: string) {
@@ -104,6 +110,7 @@ function isPortFree(port: number): Promise<boolean> {
 /** Stop the engine process without raising an error state — used by the updater before self-install. */
 export function stopServerQuiet(getWin: () => BrowserWindow | null) {
   stopRequested = true;
+  gaveUp = false;
   stopHealthPolling();
   if (child) {
     const pid = child.pid;
@@ -129,6 +136,7 @@ function startHealthPolling(getWin: () => BrowserWindow | null) {
       }
       if (res.ok && state !== 'ready') {
         restartAttempts = 0; // healthy again — the watchdog budget refreshes
+        gaveUp = false;
         setState(getWin, 'ready', tMain('server.readyDetail'));
       }
     } catch {
@@ -179,6 +187,7 @@ function spawnEngine(getWin: () => BrowserWindow | null): boolean {
         }, 2000);
         return;
       }
+      gaveUp = true; // budget exhausted — tell the UI to stop offering auto-recovery
       setState(getWin, 'error', tMain('server.exited', code ?? '?'));
       return;
     }
@@ -211,6 +220,7 @@ async function doStart(getWin: () => BrowserWindow | null) {
 
   stopRequested = false;
   restartAttempts = 0;
+  gaveUp = false;
   if (!spawnEngine(getWin)) return { ok: false, error: stateDetail };
   return { ok: true };
 }
@@ -241,7 +251,7 @@ async function sampleMetrics(): Promise<Record<string, unknown> | null> {
 }
 
 export function registerServerIpc(getWin: () => BrowserWindow | null) {
-  ipcMain.handle('server:status', () => ({ state, detail: stateDetail, port: loadSettings().port }));
+  ipcMain.handle('server:status', () => statusPayload());
   ipcMain.handle('server:logs', () => getServerLogs());
   ipcMain.handle('server:metrics', () => sampleMetrics());
 
