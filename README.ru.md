@@ -13,12 +13,12 @@
 
 | | |
 |---|---|
-| ![Установка](assets/screenshots/01-setup.png) | ![Модели](assets/screenshots/02-models.png) |
+| ![Установка](assets/screenshots/01-setup-en.png) | ![Модели](assets/screenshots/02-models-en.png) |
 | **Установка движка в один клик** с проверкой GPU и диагностикой | **Каталог моделей** с живыми списками с Hugging Face и докачкой после обрыва |
-| ![Чат](assets/screenshots/03-chat.png) | ![Помощь](assets/screenshots/05-help.png) |
+| ![Чат](assets/screenshots/03-chat-en.png) | ![Помощь](assets/screenshots/05-help-en.png) |
 | **Чат со стримингом**: диалоги, параметры, статистика токенов | **Встроенная помощь**: пошаговая инструкция прямо в приложении |
 
-Ещё: [управление сервером](assets/screenshots/04-server.png) · в приложении есть вкладка «Помощь» (❓) с объяснением каждого шага простым языком.
+Ещё: [управление сервером](assets/screenshots/04-server-en.png) · в приложении есть вкладка «Помощь» (❓) с объяснением каждого шага простым языком.
 
 ## Установка
 
