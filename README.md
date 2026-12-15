@@ -11,6 +11,8 @@ The app ships with a full **English / Russian** UI (English by default) — swit
 
 ## Screenshots
 
+![Basalt Hub in action](assets/demo.gif)
+
 | | |
 |---|---|
 | ![Setup](assets/screenshots/app-setup.png) | ![Models](assets/screenshots/app-models.png) |

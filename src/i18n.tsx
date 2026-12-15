@@ -384,6 +384,10 @@ const D: Record<string, Entry> = {
   'chat.regenerateTitle': ['Send this question again', 'Отправить этот вопрос заново'],
   'chat.edit': ['Edit', 'Редактировать'],
   'chat.editTitle': ['Edit and resend', 'Редактировать и отправить заново'],
+  'chat.copy': ['Copy', 'Копировать'],
+  'chat.copyTitle': ['Copy the message text', 'Копировать текст сообщения'],
+  'chat.copied': ['Copied!', 'Скопировано!'],
+  'chat.showOlder': ['Show {0} older messages', 'Показать ещё {0}'],
   'chat.saveEdit': ['Save & resend', 'Сохранить и отправить'],
   'chat.cancelEdit': ['Cancel', 'Отмена'],
 
@@ -474,6 +478,14 @@ const D: Record<string, Entry> = {
   'server.nvidiaDrivers': ['NVIDIA drivers ↗', 'Драйверы NVIDIA ↗'],
   'server.copyError': ['Copy error', 'Скопировать ошибку'],
   'server.startFailed': ['Could not start: {0}', 'Не удалось запустить: {0}'],
+  'server.saveLog': ['💾 Save the log', '💾 Сохранить журнал'],
+
+  // sidebar live metrics
+  'metrics.hint': [
+    'Live engine metrics (sampled every few seconds): decode speed, GPU memory, utilization and temperature.',
+    'Живые метрики движка (обновляются каждые несколько секунд): скорость декода, память GPU, загрузка и температура.',
+  ],
+  'metrics.speed': ['speed', 'скорость'],
 
   // settings: behaviour
   'settings.behaviour': ['App behaviour', 'Поведение приложения'],

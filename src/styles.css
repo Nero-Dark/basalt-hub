@@ -1152,3 +1152,12 @@ a:hover {
   color: var(--red);
   margin: 0 0 4px;
 }
+
+/* ===== sidebar live engine metrics ===== */
+.side-metrics {
+  margin-top: 8px;
+  font: 400 11px/1.5 var(--font-mono);
+  color: var(--text-dim);
+  border-top: 1px solid var(--border-soft);
+  padding-top: 6px;
+}

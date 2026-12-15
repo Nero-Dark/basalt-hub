@@ -126,4 +126,70 @@ export function registerChatIpc(getWin: () => BrowserWindow | null) {
       return { ok: true };
     },
   );
+
+  // one-shot non-streaming completion used to name a conversation;
+  // chunks are aggregated here and never emitted to the chat UI
+  ipcMain.handle(
+    'chat:title',
+    async (_e, req: { model: string; userText: string; replyText: string }): Promise<{ ok: boolean; title?: string; error?: string }> => {
+      try {
+        const s = loadSettings();
+        const res = await fetch(`http://127.0.0.1:${s.port}/v1/chat/completions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: req.model,
+            stream: true,
+            max_tokens: 32,
+            temperature: 0.3,
+            messages: [
+              { role: 'system', content: tMain('chat.titleSystem') },
+              {
+                role: 'user',
+                content: tMain('chat.titleUser', req.userText.slice(0, 400), req.replyText.slice(0, 400)),
+              },
+            ],
+          }),
+          signal: AbortSignal.timeout(30000),
+        });
+        if (!res.ok || !res.body) return { ok: false, error: `HTTP ${res.status}` };
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = '';
+        let text = '';
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          let idx;
+          while ((idx = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, idx).trim();
+            buf = buf.slice(idx + 1);
+            if (!line.startsWith('data:')) continue;
+            const data = line.slice(5).trim();
+            if (data === '[DONE]') continue;
+            try {
+              const json = JSON.parse(data);
+              const delta = json.choices?.[0]?.delta;
+              if (typeof delta?.content === 'string') text += delta.content;
+            } catch {
+              /* partial json */
+            }
+          }
+        }
+
+        // tidy the raw model output into a title
+        const title = text
+          .replace(/^[\s"«””'`]+|[\s"«””'`.,;:]+$/g, '')
+          .replace(/\s+/g, ' ')
+          .slice(0, 60)
+          .trim();
+        if (!title) return { ok: false, error: 'empty title' };
+        return { ok: true, title };
+      } catch (err) {
+        return { ok: false, error: String(err instanceof Error ? err.message : err) };
+      }
+    },
+  );
 }

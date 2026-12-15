@@ -129,12 +129,26 @@ export function registerModelsIpc(getWin: () => BrowserWindow | null) {
       // fire and forget; progress via events
       (async () => {
         try {
+          let expected = typeof req.size === 'number' && req.size > 0 ? req.size : 0;
           await downloadFile(
             url,
             dest,
-            (p) => emit(win, 'download:progress', { id, received: p.received, total: p.total, speed: p.speed }),
+            (p) => {
+              if (p.total > 0) expected = p.total;
+              emit(win, 'download:progress', { id, received: p.received, total: p.total, speed: p.speed });
+            },
             abort.signal,
           );
+          // integrity check: a truncated transfer would leave a broken multi-GB model
+          if (expected > 0) {
+            const actual = fs.statSync(dest).size;
+            if (actual !== expected) {
+              fs.rmSync(dest, { force: true });
+              throw new Error(
+                tMain('models.sizeMismatch', (actual / 1e6).toFixed(0), (expected / 1e6).toFixed(0)),
+              );
+            }
+          }
           emit(win, 'download:progress', { id, received: -1, total: -1, speed: 0, done: true });
           // system notification — downloads take a long time, users may be away
           try {

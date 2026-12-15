@@ -15,6 +15,10 @@ let stateDetail = '';
 let healthTimer: NodeJS.Timeout | null = null;
 const logRing: string[] = [];
 const MAX_LOG = 1500;
+// watchdog: unexpected engine exits are retried a few times, resets when the server reaches 'ready'
+let stopRequested = false;
+let restartAttempts = 0;
+const MAX_AUTO_RESTARTS = 3;
 
 function emit(getWin: () => BrowserWindow | null, channel: string, payload: unknown) {
   const win = getWin();
@@ -99,6 +103,7 @@ function isPortFree(port: number): Promise<boolean> {
 
 /** Stop the engine process without raising an error state — used by the updater before self-install. */
 export function stopServerQuiet(getWin: () => BrowserWindow | null) {
+  stopRequested = true;
   stopHealthPolling();
   if (child) {
     const pid = child.pid;
@@ -123,12 +128,70 @@ function startHealthPolling(getWin: () => BrowserWindow | null) {
         return;
       }
       if (res.ok && state !== 'ready') {
+        restartAttempts = 0; // healthy again — the watchdog budget refreshes
         setState(getWin, 'ready', tMain('server.readyDetail'));
       }
     } catch {
       // not up yet
     }
   }, 2500);
+}
+
+/** Spawn the engine and wire its lifecycle. Returns false when the binary is missing. */
+function spawnEngine(getWin: () => BrowserWindow | null): boolean {
+  const s = loadSettings();
+  const bin = engineBinPath(s.engineDir);
+  if (!bin) {
+    setState(getWin, 'error', tMain('engine.notInstalled'));
+    return false;
+  }
+  setState(getWin, 'starting', tMain('server.starting'));
+  try {
+    child = spawn(bin, ['serve', '--config', 'basalt_config.json'], {
+      cwd: s.engineDir,
+      windowsHide: true,
+      detached: process.platform !== 'win32',
+    }) as ChildProcessWithoutNullStreams;
+  } catch (err) {
+    setState(getWin, 'error', String(err));
+    return false;
+  }
+
+  const onData = (d: Buffer) => pushLog(getWin, d.toString());
+  child.stdout.on('data', onData);
+  child.stderr.on('data', onData);
+  child.on('close', (code) => {
+    child = null;
+    stopHealthPolling();
+    // user/updater asked to stop — that is not a crash
+    if (stopRequested) {
+      setState(getWin, 'stopped', '');
+      return;
+    }
+    // watchdog: an unexpected exit while we believed the server was running
+    if (state === 'starting' || state === 'loading' || state === 'ready') {
+      restartAttempts += 1;
+      if (restartAttempts <= MAX_AUTO_RESTARTS) {
+        pushLog(getWin, tMain('server.crashRestart', restartAttempts));
+        setState(getWin, 'starting', tMain('server.restarting'));
+        setTimeout(() => {
+          if (!child && !stopRequested) spawnEngine(getWin);
+        }, 2000);
+        return;
+      }
+      setState(getWin, 'error', tMain('server.exited', code ?? '?'));
+      return;
+    }
+    setState(getWin, 'stopped', code === 0 ? '' : tMain('server.exited', code ?? '?'));
+  });
+  child.on('error', (err) => {
+    child = null;
+    stopHealthPolling();
+    setState(getWin, 'error', String(err));
+  });
+
+  startHealthPolling(getWin);
+  return true;
 }
 
 async function doStart(getWin: () => BrowserWindow | null) {
@@ -146,39 +209,41 @@ async function doStart(getWin: () => BrowserWindow | null) {
 
   writeConfigFile();
 
-  setState(getWin, 'starting', tMain('server.starting'));
-  try {
-    child = spawn(bin, ['serve', '--config', 'basalt_config.json'], {
-      cwd: s.engineDir,
-      windowsHide: true,
-      detached: process.platform !== 'win32',
-    }) as ChildProcessWithoutNullStreams;
-  } catch (err) {
-    setState(getWin, 'error', String(err));
-    return { ok: false, error: String(err) };
-  }
-
-  const onData = (d: Buffer) => pushLog(getWin, d.toString());
-  child.stdout.on('data', onData);
-  child.stderr.on('data', onData);
-  child.on('close', (code) => {
-    child = null;
-    stopHealthPolling();
-    if (state !== 'error') setState(getWin, 'stopped', code === 0 ? '' : tMain('server.exited', code ?? '?'));
-  });
-  child.on('error', (err) => {
-    child = null;
-    stopHealthPolling();
-    setState(getWin, 'error', String(err));
-  });
-
-  startHealthPolling(getWin);
+  stopRequested = false;
+  restartAttempts = 0;
+  if (!spawnEngine(getWin)) return { ok: false, error: stateDetail };
   return { ok: true };
+}
+
+/**
+ * Snapshot of live engine metrics from Basalt's /metrics endpoint
+ * (decode speed, GPU utilization, VRAM, temperature). Returns null when
+ * the server does not answer in time — the UI keeps the previous sample.
+ */
+async function sampleMetrics(): Promise<Record<string, unknown> | null> {
+  const s = loadSettings();
+  try {
+    const res = await fetch(`http://127.0.0.1:${s.port}/metrics`, { signal: AbortSignal.timeout(4000) });
+    if (!res.ok) return null;
+    const j = (await res.json()) as any;
+    const gpu = j?.hardware?.gpus?.[0] ?? {};
+    const live = j?.live ?? {};
+    return {
+      tok_s: typeof live.tok_s === 'number' ? live.tok_s : undefined,
+      gpu_util: gpu.util,
+      vram_used: gpu.mem_used,
+      vram_total: gpu.mem_total,
+      gpu_temp: gpu.temp,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export function registerServerIpc(getWin: () => BrowserWindow | null) {
   ipcMain.handle('server:status', () => ({ state, detail: stateDetail, port: loadSettings().port }));
   ipcMain.handle('server:logs', () => getServerLogs());
+  ipcMain.handle('server:metrics', () => sampleMetrics());
 
   ipcMain.handle('server:start', () => doStart(getWin));
 

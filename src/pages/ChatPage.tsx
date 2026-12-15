@@ -107,6 +107,10 @@ export default function ChatPage({
   // editing / regenerating
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const [editText, setEditText] = useState('');
+  // message copy feedback (index of the message whose button shows ✓)
+  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  // windowed rendering: long conversations render only the tail for speed
+  const [visibleCount, setVisibleCount] = useState(60);
   // system prompt
   const [showPrompt, setShowPrompt] = useState(false);
   const [systemPrompt, setSystemPrompt] = useState('');
@@ -118,6 +122,9 @@ export default function ChatPage({
   // event handlers registered once must always reach the LATEST persist logic
   // (a plain closure would keep the mount-time state: currentId, prompt, pins…)
   const persistRef = useRef<(msgs: ChatMessage[], convId?: string) => Promise<void>>(async () => {});
+  // smart conversation titles: never retitle the same conversation twice
+  const titledRef = useRef<Set<string>>(new Set());
+  const maybeTitleRef = useRef<(msgs: ChatMessage[]) => void>(() => {});
 
   messagesRef.current = messages;
   streamingRef.current = streaming;
@@ -162,6 +169,7 @@ export default function ChatPage({
           next[next.length - 1] = { ...last, stats };
         }
         persistRef.current(next);
+        maybeTitleRef.current(next);
         return next;
       });
     });
@@ -205,7 +213,7 @@ export default function ChatPage({
     const autoTitle = msgs.find((m) => m.role === 'user')?.content.slice(0, 48) || '…';
     const conv: Conversation = {
       id,
-      title: customTitles.has(id) && existing ? existing.title : autoTitle,
+      title: (customTitles.has(id) || titledRef.current.has(id)) && existing ? existing.title : autoTitle,
       messages: msgs,
       updatedAt: Date.now(),
       pinned: existing?.pinned ?? false,
@@ -216,12 +224,36 @@ export default function ChatPage({
   };
   persistRef.current = persistCurrent;
 
+  // after the FIRST exchange completes, ask the model for a short conversation title
+  maybeTitleRef.current = (msgs: ChatMessage[]) => {
+    const id = currentId;
+    if (!id || !model || customTitles.has(id) || titledRef.current.has(id)) return;
+    if (msgs.length !== 2) return;
+    const [u, a] = msgs;
+    if (u.role !== 'user' || a.role !== 'assistant' || !a.content.trim()) return;
+    titledRef.current.add(id);
+    window.basalt
+      .generateTitle({ model, userText: u.content, replyText: a.content })
+      .then((r) => {
+        const res = r as { ok: boolean; title?: string };
+        if (!res.ok || !res.title) return;
+        setConversations((prev) => {
+          const updated = prev.map((c) => (c.id === id ? { ...c, title: res.title! } : c));
+          const target = updated.find((c) => c.id === id);
+          if (target) window.basalt.saveConversation(target as never);
+          return sortByPinned(updated);
+        });
+      })
+      .catch(() => {});
+  };
+
   const openConversation = (c: Conversation) => {
     setCurrentId(c.id);
     setMessages(c.messages);
     setSystemPrompt(c.systemPrompt ?? '');
     setPresetSel('');
     setEditingIdx(null);
+    setVisibleCount(60);
     setError('');
   };
 
@@ -420,6 +452,10 @@ export default function ChatPage({
     return sortByPinned(list);
   }, [conversations, query]);
 
+  // windowed rendering: only the tail of a long conversation is mounted
+  const startIdx = Math.max(0, messages.length - visibleCount);
+  const visibleMessages = messages.slice(startIdx).map((m, j) => ({ m, i: startIdx + j }));
+
   return (
     <div className="chat-layout">
       <div className="chat-sidebar">
@@ -609,7 +645,16 @@ export default function ChatPage({
               {t('chat.empty')}
             </div>
           )}
-          {messages.map((m, i) => (
+          {startIdx > 0 && (
+            <button
+              className="btn small"
+              style={{ alignSelf: 'center', flexShrink: 0 }}
+              onClick={() => setVisibleCount((c) => c + 60)}
+            >
+              {t('chat.showOlder', startIdx)}
+            </button>
+          )}
+          {visibleMessages.map(({ m, i }) => (
             <div key={i} style={{ display: 'contents' }}>
               {m.reasoning && (
                 <details className="reasoning-box">
@@ -660,6 +705,17 @@ export default function ChatPage({
                     {m.stats && <div className="msg-meta">{m.stats}</div>}
                     {!streaming && (
                       <div className="msg-actions">
+                        <button
+                          className="msg-act"
+                          title={t('chat.copyTitle')}
+                          onClick={() => {
+                            window.basalt.copyText(m.content);
+                            setCopiedIdx(i);
+                            setTimeout(() => setCopiedIdx(null), 1200);
+                          }}
+                        >
+                          {copiedIdx === i ? `✓ ${t('chat.copied')}` : `⧉ ${t('chat.copy')}`}
+                        </button>
                         {m.role === 'user' && (
                           <button
                             className="msg-act"

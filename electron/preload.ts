@@ -53,6 +53,7 @@ const api = {
   stopServer: () => ipcRenderer.invoke('server:stop'),
   getServerStatus: () => ipcRenderer.invoke('server:status'),
   getServerLogs: () => ipcRenderer.invoke('server:logs'),
+  getServerMetrics: () => ipcRenderer.invoke('server:metrics'),
   listServerModels: () => ipcRenderer.invoke('server:models'),
   onServerStatus: (cb: (s: { state: string; detail?: string }) => void) => on('server:status', cb),
   onServerLog: (cb: (line: string) => void) => on('server:log', cb),
@@ -66,6 +67,8 @@ const api = {
     reasoningEffort?: string;
   }) => ipcRenderer.invoke('chat:send', req),
   chatStop: () => ipcRenderer.invoke('chat:stop'),
+  generateTitle: (req: { model: string; userText: string; replyText: string }) =>
+    ipcRenderer.invoke('chat:title', req),
   onChatChunk: (cb: (c: { kind: 'text' | 'reasoning'; text: string }) => void) =>
     on('chat:chunk', cb),
   onChatDone: (cb: (info: { tokensPerSec?: number; totalTokens?: number }) => void) =>

@@ -11,6 +11,8 @@
 
 ## Скриншоты
 
+![Basalt Hub в действии](assets/demo.gif)
+
 | | |
 |---|---|
 | ![Установка](assets/screenshots/app-setup.png) | ![Модели](assets/screenshots/app-models.png) |

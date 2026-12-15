@@ -106,6 +106,27 @@ const DICT: Record<string, [string, string]> = {
     'Port {0} is already used by another program. Change the port in Settings, then start the server again.',
     'Порт {0} уже занят другой программой. Измените порт в настройках и запустите сервер снова.',
   ],
+  'server.crashRestart': [
+    'The engine exited unexpectedly — restarting automatically (attempt {0} of 3)',
+    'Движок завершился неожиданно — перезапускаю автоматически (попытка {0} из 3)',
+  ],
+  'server.restarting': ['Restarting the engine…', 'Перезапускаю движок…'],
+
+  // model download integrity
+  'models.sizeMismatch': [
+    'The downloaded file does not match the expected size ({0} MB instead of {1} MB) — it was removed; please retry the download.',
+    'Загруженный файл не совпал по размеру с ожидаемым ({0} MB вместо {1} MB) — он удалён; попробуйте скачать заново.',
+  ],
+
+  // conversation title generation
+  'chat.titleSystem': [
+    'You generate short conversation titles. Reply with ONLY the title: 2 to 5 words, no quotes, no trailing punctuation, in the same language as the conversation.',
+    'Генерируй короткие названия диалогов. Отвечай ТОЛЬКО названием: 2–5 слов, без кавычек и точки в конце, на языке диалога.',
+  ],
+  'chat.titleUser': [
+    'Conversation start:\nUser: {0}\nAssistant: {1}',
+    'Начало диалога:\nПользователь: {0}\nАссистент: {1}',
+  ],
 };
 
 export function tMain(key: string, ...args: (string | number)[]): string {

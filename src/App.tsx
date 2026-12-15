@@ -35,6 +35,15 @@ export interface ServerStatus {
   port: number;
 }
 
+/** Live engine metrics sampled from the Basalt /metrics endpoint. */
+interface ServerMetrics {
+  tok_s?: number;
+  gpu_util?: number;
+  vram_used?: number;
+  vram_total?: number;
+  gpu_temp?: number;
+}
+
 interface UpdateInfo {
   current: string;
   latest: string;
@@ -164,6 +173,30 @@ function AppInner() {
     evalSetup();
   }, [refreshSettings, evalSetup]);
 
+  // live engine metrics in the sidebar, sampled while the server is ready
+  const [metrics, setMetrics] = useState<ServerMetrics | null>(null);
+  useEffect(() => {
+    if (serverStatus.state !== 'ready') {
+      setMetrics(null);
+      return;
+    }
+    let alive = true;
+    const tick = async () => {
+      try {
+        const m = (await window.basalt.getServerMetrics()) as ServerMetrics | null;
+        if (alive) setMetrics(m);
+      } catch {
+        /* sampling is best-effort */
+      }
+    };
+    tick();
+    const id = setInterval(tick, 6000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [serverStatus.state]);
+
   useEffect(() => {
     refreshSettings().then((s) => syncLang(s.language));
     // first launch with everything ready → land on the models page instead of the wizard
@@ -252,6 +285,17 @@ function AppInner() {
             {stateLabel[serverStatus.state]}
             {serverStatus.state === 'ready' && <span className="muted"> :{serverStatus.port}</span>}
           </div>
+          {metrics && (
+            <div className="side-metrics" title={t('metrics.hint')}>
+              <div>
+                ⚡ {typeof metrics.tok_s === 'number' ? metrics.tok_s.toFixed(1) : '—'} tok/s ·{' '}
+                {metrics.vram_used !== undefined ? `${(metrics.vram_used / 1e9).toFixed(1)}/${(metrics.vram_total !== undefined ? (metrics.vram_total / 1e9).toFixed(1) : '?')}` : '—'} GB
+              </div>
+              <div>
+                GPU {metrics.gpu_util ?? '—'}% · {metrics.gpu_temp ?? '—'}°C
+              </div>
+            </div>
+          )}
         </div>
       </aside>
       <main className="content">
