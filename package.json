@@ -3,7 +3,7 @@
   "productName": "Basalt Hub",
   "version": "0.1.0",
   "description": "Desktop app for the Basalt local LLM engine: download, install and chat",
-  "author": "Nero-Dark",
+  "author": "Nero-Dark <darknero1337@gmail.com>",
   "license": "MIT",
   "main": "dist-electron/main.js",
   "private": true,
@@ -44,6 +44,7 @@
     ],
     "npmRebuild": false,
     "compression": "normal",
+    "executableName": "basalt-hub",
     "win": {
       "target": [
         {
@@ -81,6 +82,8 @@
         }
       ],
       "category": "Utility",
+      "desktopName": "Basalt Hub",
+      "maintainer": "Nero-Dark <darknero1337@gmail.com>",
       "artifactName": "${productName}-${version}-linux-${arch}.${ext}"
     }
   }
