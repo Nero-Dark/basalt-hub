@@ -12,6 +12,7 @@ const D: Record<string, Entry> = {
   'nav.models': ['Models', 'Модели'],
   'nav.chat': ['Chat', 'Чат'],
   'nav.server': ['Server', 'Сервер'],
+  'nav.integrations': ['Integrations', 'Интеграции'],
   'nav.settings': ['Settings', 'Настройки'],
   'nav.help': ['Help', 'Помощь'],
   'status.stopped': ['Stopped', 'Остановлен'],
@@ -197,6 +198,46 @@ const D: Record<string, Entry> = {
   'settings.aboutText': [
     '<b>Basalt Hub</b> is an independent shell for the <a href="https://github.com/jesdga95/basalt">Basalt</a> local inference engine (MIT). The app is not affiliated with the engine authors; the name is used to describe compatibility. The engine and models are downloaded from official sources (GitHub, Hugging Face) and are subject to their licenses.<br/>The engine requires an NVIDIA Blackwell GPU (RTX 50 series) and driver R580+. All processing happens directly on your computer.',
     '<b>Basalt Hub</b> — независимая оболочка для движка локального вывода <a href="https://github.com/jesdga95/basalt">Basalt</a> (MIT). Приложение не аффилировано с авторами движка; название используется для описания совместимости. Движок и модели скачиваются с официальных источников (GitHub, Hugging Face) и подпадают под их лицензии.<br/>Движок требует видеокарту NVIDIA Blackwell (RTX 50-й серии) и драйвер R580+. Всё общение идёт напрямую с вашим компьютером.',
+  ],
+
+  // integrations
+  'integrations.title': ['Integrations', 'Интеграции'],
+  'integrations.sub': [
+    'Connect your local Basalt models to other apps: opencode, Continue, Cline, SillyTavern and any OpenAI-compatible client.',
+    'Подключите локальные модели Basalt к другим приложениям: opencode, Continue, Cline, SillyTavern и любому OpenAI-совместимому клиенту.',
+  ],
+  'integrations.server': ['Local server', 'Локальный сервер'],
+  'integrations.copy': ['Copy', 'Копировать'],
+  'integrations.modelsList': ['Models: {0}', 'Модели: {0}'],
+  'integrations.needServer': ['Start the server first — the apps connect to it while it is running.', 'Сначала запустите сервер — приложения подключаются к нему, пока он работает.'],
+  'integrations.noModels': ['No model is enabled yet — open the "Models" tab and enable one.', 'Ни одна модель ещё не включена — откройте вкладку «Модели» и включите одну.'],
+  'integrations.apply': ['Apply to opencode config', 'Применить к конфигу opencode'],
+  'integrations.openConfig': ['Open config', 'Открыть конфиг'],
+  'integrations.applyOk': ['Written to {0}. Restart opencode (or run /models) to see the local models.', 'Записано в {0}. Перезапустите opencode (или выполните /models), чтобы увидеть локальные модели.'],
+  'integrations.opencodeDesc': [
+    'Adds a "basalt" provider pointing at the local server. Existing keys in your opencode config are kept — only the provider.basalt entry is written.',
+    'Добавляет провайдера «basalt», указывающий на локальный сервер. Остальные ключи вашего конфига opencode сохраняются — запись затрагивает только provider.basalt.',
+  ],
+  'integrations.opencodeUsage': [
+    'In opencode, use the models: {0} (for example, set "model" in the config or pick it via /models).',
+    'В opencode используйте модели: {0} (например, укажите «model» в конфиге или выберите через /models).',
+  ],
+  'integrations.continueDesc': [
+    'Paste into ~/.continue/config.json (or via the Continue settings UI).',
+    'Вставьте в ~/.continue/config.json (или через настройки Continue в UI).',
+  ],
+  'integrations.others': ['Other apps', 'Другие приложения'],
+  'integrations.clineDesc': [
+    'In Cline/Roo settings choose API Provider "OpenAI Compatible": Base URL {0}, API Key "basalt", Model "{1}".',
+    'В настройках Cline/Roo выберите API Provider «OpenAI Compatible»: Base URL {0}, API Key «basalt», модель «{1}».',
+  ],
+  'integrations.sillyDesc': [
+    'API: Chat Completion (OpenAI), Server URL: {0}, API Key: any string. Add the model alias manually in the model list.',
+    'API: Chat Completion (OpenAI), Server URL: {0}, API Key: любая строка. Алиас модели добавьте вручную в списке моделей.',
+  ],
+  'integrations.genericDesc': [
+    'Use the Base URL {0} and the model alias from the list above. The server also exposes /v1/models for automatic model discovery.',
+    'Используйте Base URL {0} и алиас модели из списка выше. Сервер также отдаёт /v1/models для автоматического обнаружения моделей.',
   ],
 
   // help

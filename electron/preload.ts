@@ -75,6 +75,11 @@ const api = {
   openExternal: (url: string) => ipcRenderer.invoke('app:open-external', url),
   openPath: (p: string) => ipcRenderer.invoke('app:open-path', p),
   pickFolder: () => ipcRenderer.invoke('app:pick-folder'),
+  copyText: (t: string) => ipcRenderer.invoke('app:copy', t),
+
+  // integrations
+  applyOpencode: () => ipcRenderer.invoke('integrations:apply-opencode'),
+  opencodePath: () => ipcRenderer.invoke('integrations:opencode-path'),
 };
 
 contextBridge.exposeInMainWorld('basalt', api);

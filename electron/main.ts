@@ -6,6 +6,7 @@ import { registerModelsIpc } from './lib/models';
 import { registerServerIpc } from './lib/server';
 import { registerChatIpc } from './lib/chat';
 import { registerConversationsIpc } from './lib/conversations';
+import { registerIntegrationsIpc } from './lib/integrations';
 
 let win: BrowserWindow | null = null;
 
@@ -52,6 +53,7 @@ app.whenReady().then(() => {
   registerServerIpc(() => win);
   registerChatIpc(() => win);
   registerConversationsIpc();
+  registerIntegrationsIpc();
 
   ipcMain.handle('app:open-external', (_e, url: string) => shell.openExternal(url));
   ipcMain.handle('app:open-path', (_e, p: string) => shell.openPath(p));

@@ -5,9 +5,10 @@ import ChatPage from './pages/ChatPage';
 import ServerPage from './pages/ServerPage';
 import SettingsPage from './pages/SettingsPage';
 import HelpPage from './pages/HelpPage';
+import IntegrationsPage from './pages/IntegrationsPage';
 import { I18nProvider, useI18n, type Lang } from './i18n';
 
-export type PageId = 'setup' | 'models' | 'chat' | 'server' | 'settings' | 'help';
+export type PageId = 'setup' | 'models' | 'chat' | 'server' | 'integrations' | 'settings' | 'help';
 
 export interface Settings {
   engineDir: string;
@@ -67,6 +68,7 @@ function AppInner() {
     { id: 'models', label: t('nav.models'), icon: '📦' },
     { id: 'chat', label: t('nav.chat'), icon: '💬' },
     { id: 'server', label: t('nav.server'), icon: '🖥️' },
+    { id: 'integrations', label: t('nav.integrations'), icon: '🔌' },
     { id: 'settings', label: t('nav.settings'), icon: '⚙️' },
     { id: 'help', label: t('nav.help'), icon: '❓' },
   ];
@@ -138,6 +140,7 @@ function AppInner() {
         {page === 'server' && (
           <ServerPage settings={settings} serverStatus={serverStatus} onSettingsChanged={refreshSettings} />
         )}
+        {page === 'integrations' && <IntegrationsPage settings={settings} serverStatus={serverStatus} />}
         {page === 'settings' && <SettingsPage settings={settings} onSettingsChanged={refreshSettings} />}
         {page === 'help' && <HelpPage />}
       </main>

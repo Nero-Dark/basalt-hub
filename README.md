@@ -40,6 +40,8 @@ Grab the installer for your platform from the [releases page](https://github.com
 - **Add a model to the server** — alias, KV cache (int8/fp16), max context; `basalt_config.json` is generated automatically.
 - **Server control** — start/stop `basalt serve`, state indicator (starting → loading model → ready), live server log, autostart option, one-click "Open Basalt web console".
 - **Chat** — streamed responses via the OpenAI-compatible API, collapsible reasoning blocks, persistent conversation list, parameters (temperature, max tokens, reasoning effort), tokens/sec statistics.
+- **Integrations** — connect your local models to other apps: one-click "Apply to opencode config" (merges a `basalt` provider into `~/.config/opencode/opencode.json`), plus ready-to-copy snippets for Continue, Cline/Roo, SillyTavern, Open WebUI and any OpenAI-compatible client.
+- **English / Russian UI** — language switcher in the sidebar, English by default.
 
 ## Requirements
 
