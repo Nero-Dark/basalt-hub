@@ -2,91 +2,94 @@
 
 [![Release](https://github.com/Nero-Dark/basalt-hub/actions/workflows/release.yml/badge.svg)](https://github.com/Nero-Dark/basalt-hub/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Русский](https://img.shields.io/badge/docs-Русский-lightgrey.svg)](README.ru.md)
 
-Десктопное приложение-оболочка для локального LLM-движка [Basalt](https://github.com/jesdga95/basalt).
-Сценарий для простого пользователя: **скачал → нажал «Установить» → выбрал модель → общаешься в чате**. Всё остальное приложение делает само.
+A desktop app for [Basalt](https://github.com/jesdga95/basalt), the local LLM inference engine.
+The goal is a frictionless experience for non-technical users: **download → click "Install" → pick a model → chat**. Everything else is handled by the app.
 
-## Установка
+> The app UI is currently in Russian. Contributions for i18n are welcome.
 
-Скачайте установщик для своей системы из [релизов](https://github.com/Nero-Dark/basalt-hub/releases):
+## Install
 
-| Система | Файл | Примечание |
+Grab the installer for your platform from the [releases page](https://github.com/Nero-Dark/basalt-hub/releases):
+
+| Platform | File | Notes |
 |---|---|---|
-| Windows 10/11 x64 | `Basalt Hub-<версия>-win-x64-setup.exe` | установщик NSIS |
-| macOS (Intel / Apple Silicon) | `Basalt Hub-<версия>-mac-{x64,arm64}.dmg` | без подписи: первый запуск через ПКМ → «Открыть» |
-| Linux x64 (Debian/Ubuntu) | `Basalt Hub-<версия>-linux-x64.deb` | `sudo dpkg -i …`; также есть `.AppImage` |
+| Windows 10/11 x64 | `Basalt Hub-<version>-win-x64-setup.exe` | NSIS installer |
+| macOS (Intel / Apple Silicon) | `Basalt Hub-<version>-mac-{x64,arm64}.dmg` | Unsigned: first launch via right-click → "Open" |
+| Linux x64 (Debian/Ubuntu) | `Basalt Hub-<version>-linux-amd64.deb` | `sudo dpkg -i …`; an `.AppImage` is also available |
 
-> Важно: сам движок Basalt работает только на GPU NVIDIA Blackwell (RTX 50-й серии). На других машинах приложение установится и запустится, но `basalt doctor` укажет на неподходящее железо.
+> Note: the Basalt engine itself only runs on NVIDIA Blackwell GPUs (RTX 50 series). On other machines the app will install and run, but `basalt doctor` will report unsupported hardware.
 
-## Возможности
+## Features
 
-- **Установка движка в один клик** — само скачивает последний релиз Basalt с GitHub, распаковывает, при необходимости ставит [uv](https://docs.astral.sh/uv/) и создаёт Python-окружение (`uv sync`). Есть проверка видеокарты (nvidia-smi) и запуск `basalt doctor`.
-- **Каталог моделей** — 10 моделей Basalt (Qwen4-35B-A3B, Qwen3.8-Flash-Next, DeepSeek-V4.1-Flash, Gemma 4 и др.) с реальными списками упаковок `.basalt` с Hugging Face (размеры, рекомендуемая упаковка).
-- **Скачивание с прогрессом** — скорость, остаток времени, отмена и **продолжение после обрыва** (Range-запросы, `.part`-файлы).
-- **Включение модели в сервер** — алиас, KV-кэш (int8/fp16), максимальный контекст; конфиг `basalt_config.json` генерируется автоматически.
-- **Управление сервером** — запуск/остановка `basalt serve`, индикатор состояния (запуск → загрузка модели → готов), журнал сервера, опция автозапуска, кнопка «Открыть веб-консоль Basalt».
-- **Чат** — стриминг ответов через OpenAI-совместимый API, блок «размышления» (reasoning), список диалогов с сохранением, параметры (temperature, max tokens, reasoning effort), статистика токенов/сек.
+- **One-click engine install** — downloads the latest Basalt release from GitHub, unpacks it, installs [uv](https://docs.astral.sh/uv/) if missing, and creates the Python environment (`uv sync`). Includes an NVIDIA GPU check (nvidia-smi) and `basalt doctor` diagnostics.
+- **Model catalog** — 10 Basalt models (Qwen4-35B-A3B, Qwen3.8-Flash-Next, DeepSeek-V4.1-Flash, Gemma 4, and more) with live `.basalt` pack listings from Hugging Face (sizes, recommended pack).
+- **Downloads with progress** — speed, ETA, cancellation, and **resume after interruption** (Range requests, `.part` files).
+- **Add a model to the server** — alias, KV cache (int8/fp16), max context; `basalt_config.json` is generated automatically.
+- **Server control** — start/stop `basalt serve`, state indicator (starting → loading model → ready), live server log, autostart option, one-click "Open Basalt web console".
+- **Chat** — streamed responses via the OpenAI-compatible API, collapsible reasoning blocks, persistent conversation list, parameters (temperature, max tokens, reasoning effort), tokens/sec statistics.
 
-## Требования к машине
+## Requirements
 
-- Windows 10 1903+ x64 / Linux x86-64 (или Arm64-платформы DGX Spark / RTX Spark)
-- Видеокарта NVIDIA Blackwell (RTX 50-й серии, compute capability 12.x), драйвер R580+
-- Для Windows: cuBLAS DLL из CUDA 13 (`cublas64_13.dll`, `cublasLt64_13.dll`) — их отсутствие покажет `basalt doctor`
-- Дисковое место под модели: от ~14 GB (Gemma 12B) до сотен GB (DeepSeek)
+- Windows 10 1903+ x64 / Linux x86-64 (or Arm64 machines such as DGX Spark / RTX Spark)
+- NVIDIA Blackwell GPU (RTX 50 series, compute capability 12.x), driver R580 or newer
+- On Windows: cuBLAS DLLs from CUDA 13 (`cublas64_13.dll`, `cublasLt64_13.dll`) — `basalt doctor` will tell you if they are missing
+- Disk space for models: from ~14 GB (Gemma 12B) to several hundred GB (DeepSeek)
 
-## Запуск из исходников
+## Run from source
 
 ```bash
 npm install
-npm run dev     # разработка: Vite + Electron с hot-reload
-npm start       # продакшн-сборка и запуск
-npm run dist    # установщики для текущей ОС (папка release/)
+npm run dev     # development: Vite + Electron with hot reload
+npm start       # production build and run
+npm run dist    # installer for the current OS (output in release/)
 ```
 
-## Релизы
+## Releases
 
-Релизы собираются автоматически GitHub Actions по тегу `v*` (файл `.github/workflows/release.yml`): матрица Windows / macOS / Linux, артефакты прикрепляются к GitHub Release. Чтобы выпустить версию:
+Releases are built automatically by GitHub Actions on `v*` tags (`.github/workflows/release.yml`): a Windows / macOS / Linux matrix, with artifacts attached to the GitHub Release. To publish a version:
 
 ```bash
-npm version 0.2.0            # или вручную поменять version в package.json
+npm version 0.2.0            # or bump "version" in package.json manually
 git commit -am "v0.2.0" && git tag v0.2.0
-git push && git push --tags  # workflow соберёт все три платформы
+git push && git push --tags  # the workflow builds all three platforms
 ```
 
-## Структура
+## Architecture
 
 ```
-electron/           # main-процесс Electron
-  main.ts           # окно, IPC-роутинг
-  preload.ts        # мост API для рендерера (contextBridge)
+electron/           # Electron main process
+  main.ts           # window, IPC routing
+  preload.ts        # bridge API for the renderer (contextBridge)
   lib/
-    store.ts        # настройки приложения (userData/settings.json)
-    catalog.ts      # каталог моделей Basalt (репо HF, упаковки)
-    engine.ts       # установка движка, uv, doctor, проверка GPU
-    models.ts       # скачивание .basalt-паков (прогресс, resume)
-    server.ts       # basalt_config.json, lifecycle сервера, health
-    chat.ts         # стриминг /v1/chat/completions (SSE)
-    conversations.ts# история диалогов
-src/                # рендерер (React)
+    store.ts        # app settings (userData/settings.json)
+    catalog.ts      # Basalt model catalog (HF repos, packs)
+    engine.ts       # engine install, uv, doctor, GPU check
+    models.ts       # .basalt pack downloads (progress, resume)
+    server.ts       # basalt_config.json, server lifecycle, health polling
+    chat.ts         # /v1/chat/completions streaming (SSE)
+    conversations.ts# chat history storage
+src/                # renderer (React)
   pages/            # Setup / Models / Chat / Server / Settings
 ```
 
-## Как это работает
+## How it works
 
-1. `engine:install` качает `basalt-vX.Y.Z-<platform>` из [релизов GitHub](https://github.com/jesdga95/basalt/releases), распаковывает в папку движка, ставит uv (если нет) и выполняет `uv sync`.
-2. Скачивание моделей идёт напрямую с Hugging Face (`https://huggingface.co/<repo>/resolve/main/<file>.basalt`) в папку моделей.
-3. «Включить в сервер» добавляет модель в `activatedModels`; при старте сервера приложение генерирует `basalt_config.json` (version 2) и запускает `basalt serve --config`.
-4. Готовность определяется опросом `http://127.0.0.1:<port>/health` (503 = идёт загрузка модели).
-5. Чат — стриминговый запрос к `/v1/chat/completions` с парсингом SSE; текст и reasoning стримятся в UI отдельными событиями IPC.
+1. `engine:install` fetches `basalt-vX.Y.Z-<platform>` from the [Basalt GitHub releases](https://github.com/jesdga95/basalt/releases), unpacks it into the engine folder, installs uv (if missing) and runs `uv sync`.
+2. Models are downloaded directly from Hugging Face (`https://huggingface.co/<repo>/resolve/main/<file>.basalt`) into the models folder.
+3. "Add to server" adds the model to `activatedModels`; when the server starts, the app generates `basalt_config.json` (version 2) and launches `basalt serve --config`.
+4. Readiness is determined by polling `http://127.0.0.1:<port>/health` (HTTP 503 = model is still loading).
+5. Chat is a streaming request to `/v1/chat/completions` with SSE parsing; text and reasoning stream into the UI as separate IPC events.
 
-## Правовая информация
+## Legal
 
-- **Basalt Hub — независимый проект.** Он не аффилирован с авторами движка [Basalt](https://github.com/jesdga95/basalt) и не одобрен ими. Название «Basalt» используется исключительно для описания совместимости; все товарные знаки, логотипы и бренды принадлежат их rightful owners.
-- **Приложение не содержит код и модели движка.** Движок устанавливается на компьютер пользователя напрямую из официальных [релизов Basalt](https://github.com/jesdga95/basalt/releases), модели — напрямую с [Hugging Face](https://huggingface.co). Пользователь обязан соблюдать лицензию Basalt (MIT) и лицензии скачанных моделей (указаны на их страницах).
-- **Все данные остаются на компьютере пользователя.** Приложение не отправляет ни запросы, ни файлы третьим лицам.
-- Программное обеспечение предоставляется «как есть», без каких-либо гарантий (см. [LICENSE](LICENSE)).
+- **Basalt Hub is an independent project.** It is not affiliated with or endorsed by the authors of the [Basalt](https://github.com/jesdga95/basalt) engine. The name "Basalt" is used solely to describe compatibility; all trademarks, logos and brands belong to their respective owners.
+- **The app does not bundle the engine or any models.** The engine is installed on the user's machine directly from the official Basalt releases; models come directly from Hugging Face. Users must comply with the Basalt license (MIT) and the licenses of the models they download (listed on their pages).
+- **All data stays on the user's computer.** The app sends no requests or files to third parties.
+- The software is provided "as is", without warranty of any kind (see [LICENSE](LICENSE)).
 
-## Замечания
+## Notes
 
-- Basalt — сторонний проект со своей лицензией (MIT); это приложение — независимая оболочка, не аффилирована с авторами движка.
-- Данные приложения (настройки, диалоги) хранятся в `%APPDATA%/basalt-ui`.
+- Basalt is a third-party project under its own license (MIT); this app is an independent shell, not affiliated with the engine's authors.
+- App data (settings, conversations) is stored in `%APPDATA%/basalt-ui` (Windows) / `~/.config/basalt-ui` (Linux) / `~/Library/Application Support/basalt-ui` (macOS).
