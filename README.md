@@ -1,9 +1,22 @@
 # Basalt Hub
 
+[![Release](https://github.com/Nero-Dark/basalt-hub/actions/workflows/release.yml/badge.svg)](https://github.com/Nero-Dark/basalt-hub/actions/workflows/release.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 Десктопное приложение-оболочка для локального LLM-движка [Basalt](https://github.com/jesdga95/basalt).
 Сценарий для простого пользователя: **скачал → нажал «Установить» → выбрал модель → общаешься в чате**. Всё остальное приложение делает само.
 
-![стек](https://img.shields.io/badge/stack-Electron%20%2B%20React%20%2B%20TypeScript-blue)
+## Установка
+
+Скачайте установщик для своей системы из [релизов](https://github.com/Nero-Dark/basalt-hub/releases):
+
+| Система | Файл | Примечание |
+|---|---|---|
+| Windows 10/11 x64 | `Basalt Hub-<версия>-win-x64-setup.exe` | установщик NSIS |
+| macOS (Intel / Apple Silicon) | `Basalt Hub-<версия>-mac-{x64,arm64}.dmg` | без подписи: первый запуск через ПКМ → «Открыть» |
+| Linux x64 (Debian/Ubuntu) | `Basalt Hub-<версия>-linux-x64.deb` | `sudo dpkg -i …`; также есть `.AppImage` |
+
+> Важно: сам движок Basalt работает только на GPU NVIDIA Blackwell (RTX 50-й серии). На других машинах приложение установится и запустится, но `basalt doctor` укажет на неподходящее железо.
 
 ## Возможности
 
@@ -27,6 +40,17 @@
 npm install
 npm run dev     # разработка: Vite + Electron с hot-reload
 npm start       # продакшн-сборка и запуск
+npm run dist    # установщики для текущей ОС (папка release/)
+```
+
+## Релизы
+
+Релизы собираются автоматически GitHub Actions по тегу `v*` (файл `.github/workflows/release.yml`): матрица Windows / macOS / Linux, артефакты прикрепляются к GitHub Release. Чтобы выпустить версию:
+
+```bash
+npm version 0.2.0            # или вручную поменять version в package.json
+git commit -am "v0.2.0" && git tag v0.2.0
+git push && git push --tags  # workflow соберёт все три платформы
 ```
 
 ## Структура
