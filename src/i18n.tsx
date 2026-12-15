@@ -1,0 +1,311 @@
+import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+
+export type Lang = 'en' | 'ru';
+
+/** [en, ru] */
+type Entry = [string, string];
+
+const D: Record<string, Entry> = {
+  // app / nav
+  'brand.sub': ['local AI', 'локальный ИИ'],
+  'nav.setup': ['Setup', 'Установка'],
+  'nav.models': ['Models', 'Модели'],
+  'nav.chat': ['Chat', 'Чат'],
+  'nav.server': ['Server', 'Сервер'],
+  'nav.settings': ['Settings', 'Настройки'],
+  'nav.help': ['Help', 'Помощь'],
+  'status.stopped': ['Stopped', 'Остановлен'],
+  'status.starting': ['Starting…', 'Запускается…'],
+  'status.loading': ['Loading model…', 'Загрузка модели…'],
+  'status.ready': ['Ready', 'Готов'],
+  'status.error': ['Error', 'Ошибка'],
+  'app.loading': ['Loading…', 'Загрузка…'],
+  'lang.label': ['Language', 'Язык'],
+
+  // setup
+  'setup.title': ['Setup', 'Установка'],
+  'setup.sub': [
+    'Check your system and install the Basalt engine. Everything downloads automatically.',
+    'Проверьте систему и установите движок Basalt. Всё скачается автоматически.',
+  ],
+  'setup.system': ['System check', 'Проверка системы'],
+  'setup.checkingGpu': ['Checking the GPU…', 'Проверяю видеокарту…'],
+  'setup.gpuRow': ['NVIDIA GPU', 'Видеокарта NVIDIA'],
+  'setup.driver': ['driver', 'драйвер'],
+  'setup.noGpu': [
+    'No NVIDIA GPU found, or nvidia-smi is unavailable.',
+    'Видеокарта NVIDIA не найдена или nvidia-smi недоступен.',
+  ],
+  'setup.noGpuDetail': [
+    'Basalt runs on NVIDIA Blackwell GPUs (RTX 50 series). The driver must be R580 or newer.',
+    'Basalt работает на GPU NVIDIA Blackwell (RTX 50-й серии). Драйвер должен быть R580 или новее.',
+  ],
+  'setup.engine': ['Basalt engine', 'Движок Basalt'],
+  'setup.notInstalled': ['not installed', 'не установлен'],
+  'setup.installed': ['installed', 'установлен'],
+  'setup.pyEnv': ['Python environment', 'Python-окружение'],
+  'setup.ready': ['ready', 'готово'],
+  'setup.notCreated': ['not created (uv sync needed)', 'не создано (нужен uv sync)'],
+  'setup.uv': ['uv', 'uv'],
+  'setup.uvFound': ['found', 'найден'],
+  'setup.uvMissing': ['not found', 'не найден'],
+  'setup.installDesc': [
+    'The latest Basalt release (~80 MB) is downloaded from GitHub, unpacked into the app folder, and a Python environment is created. This takes a few minutes.',
+    'Скачается последний релиз с GitHub (~80 MB), распакуется в папку приложения, затем создаётся Python-окружение. Это займёт несколько минут.',
+  ],
+  'setup.installBtn': ['⬇ Install Basalt', '⬇ Установить Basalt'],
+  'setup.reinstall': ['Reinstall / update', 'Переустановить / обновить'],
+  'setup.doctor': ['🔍 Check readiness (doctor)', '🔍 Проверить готовность (doctor)'],
+  'setup.openFolder': ['Open folder', 'Открыть папку'],
+  'setup.next': ['Next: pick a model →', 'Далее: выбрать модель →'],
+  'setup.running': ['Installing…', 'Идёт установка…'],
+  'setup.showLog': ['Show log', 'Показать журнал'],
+  'setup.hideLog': ['Hide log', 'Скрыть журнал'],
+  'setup.cancelInstall': ['Cancel', 'Отменить'],
+  'setup.done': ['Installed successfully', 'Установлено успешно'],
+  'setup.failed': ['Error', 'Ошибка'],
+  'setup.whatNext': ["What's next", 'Что дальше'],
+  'setup.step1': ['Install the engine (button above).', 'Установите движок (кнопка выше).'],
+  'setup.step2': [
+    'Open "Models" and download one — Qwen4-35B-A3B is the easiest start.',
+    'Откройте «Модели», скачайте одну — проще всего начать с Qwen4-35B-A3B.',
+  ],
+  'setup.step3': ['Enable the model for the server and start the server.', 'Включите модель для сервера и запустите сервер.'],
+  'setup.step4': [
+    'Chat in the "Chat" tab — everything is local, no data leaves your machine.',
+    'Общайтесь в «Чате» — всё локально, данные никуда не уходят.',
+  ],
+  'setup.helpLink': ['❓ Full guide — the "Help" tab', '❓ Подробная инструкция — вкладка «Помощь»'],
+
+  // models
+  'models.title': ['Models', 'Модели'],
+  'models.sub': [
+    'Pick a model and a pack, download it, and enable it for the server. MoE models also work with limited VRAM — extra experts move to system RAM.',
+    'Выберите модель и упаковку, скачайте и включите в сервер. MoE-модели могут работать и с нехваткой VRAM — лишние эксперты уходят в оперативную память.',
+  ],
+  'models.loadingCatalog': ['Loading the catalog from Hugging Face…', 'Загружаю каталог с Hugging Face…'],
+  'models.catalogError': ['Failed to load the catalog', 'Не удалось загрузить каталог'],
+  'models.catalogErrorHint': [
+    'Check your internet connection and reload.',
+    'Проверьте подключение к интернету и обновите страницу.',
+  ],
+  'models.inServer': ['in server: {0}', 'в сервере: {0}'],
+  'models.downloaded': ['downloaded', 'скачана'],
+  'models.recommended': ['recommended', 'рекомендуем'],
+  'models.context': ['context {0}', 'контекст {0}'],
+  'models.images': ['🖼 images', '🖼 картинки'],
+  'models.video': ['🎬 video', '🎬 видео'],
+  'models.download': ['⬇ Download ({0})', '⬇ Скачать ({0})'],
+  'models.cancel': ['Cancel', 'Отменить'],
+  'models.enable': ['▶ Enable in server', '▶ Включить в сервер'],
+  'models.disable': ['Disable from server', 'Выключить из сервера'],
+  'models.deleteFile': ['🗑 Delete file', '🗑 Удалить файл'],
+  'models.confirmDelete': ['Delete the file {0} from disk?', 'Удалить файл {0} с диска?'],
+  'models.downloadError': ['Download error: {0}', 'Ошибка скачивания: {0}'],
+  'models.cancelled': ['cancelled', 'отменено'],
+  'models.etaSec': ['~{0} s left', 'осталось ~{0} с'],
+  'models.etaMin': ['~{0} min left', 'осталось ~{0} мин'],
+  'models.etaHour': ['~{0} h left', 'осталось ~{0} ч'],
+  'models.modalTitle': ['Enable {0} in the server', 'Включить {0} в сервер'],
+  'models.aliasLabel': ['Model alias — the name shown in chat', 'Имя модели (алиас) — по нему она будет видна в чате'],
+  'models.kvLabel': ['KV cache (context compression)', 'KV-кэш (сжатие контекста)'],
+  'models.kvInt8': ['int8 — saves memory (recommended)', 'int8 — экономит память (рекомендуется)'],
+  'models.kvFp16': ['fp16 — best quality', 'fp16 — максимальное качество'],
+  'models.ctxLabel': ['Max context (tokens)', 'Максимальный контекст (токенов)'],
+  'models.ctxLittle': ['{0} — little memory', '{0} — мало памяти'],
+  'models.ctxMuch': ['{0} — lots of memory', '{0} — много памяти'],
+  'models.aliasError': ['Enter a model alias', 'Введите имя (алиас) модели'],
+  'models.enableBtn': ['Enable', 'Включить'],
+
+  // chat
+  'chat.newChat': ['+ New chat', '+ Новый чат'],
+  'chat.noConvs': ['No conversations yet', 'Диалогов пока нет'],
+  'chat.params': ['Parameters', 'Параметры'],
+  'chat.temperature': ['Temperature', 'Temperature'],
+  'chat.maxTokens': ['Max tokens', 'Макс. токенов'],
+  'chat.reasoning': ['Reasoning', 'Размышление'],
+  'chat.reasonOff': ['off', 'выключено'],
+  'chat.reasonLow': ['low', 'низкое'],
+  'chat.reasonMedium': ['medium', 'среднее'],
+  'chat.reasonHigh': ['high', 'высокое'],
+  'chat.noModel': ['— no model selected —', '— модель не выбрана —'],
+  'chat.serverNotReady': ['server not ready', 'сервер не готов'],
+  'chat.setup': ['setup', 'установка'],
+  'chat.empty': [
+    'Write a message — the answer will appear here. Everything runs on your computer.',
+    'Напишите сообщение — ответ появится здесь. Все вычисления идут на вашем компьютере.',
+  ],
+  'chat.placeholder': [
+    'Write a message… (Enter to send, Shift+Enter for a new line)',
+    'Напишите сообщение… (Enter — отправить, Shift+Enter — новая строка)',
+  ],
+  'chat.placeholderNoServer': ['Start the server first', 'Сначала запустите сервер'],
+  'chat.stop': ['⬛ Stop', '⬛ Стоп'],
+  'chat.typing': ['Typing…', 'Печатает…'],
+  'chat.stats': ['{0} tokens · ~{1} tok/s', '{0} токенов · ~{1} ток/с'],
+  'chat.thinking': ['💭 Reasoning ({0} chars)', '💭 Размышление ({0} симв.)'],
+  'chat.noModelError': [
+    'The server is not running or the model is missing. Open the "Server" tab and start the server.',
+    'Сервер не запущен или модели нет в списке. Откройте вкладку «Сервер» и запустите сервер.',
+  ],
+
+  // server
+  'server.title': ['Server', 'Сервер'],
+  'server.sub': [
+    'Basalt runs a local server with an OpenAI-compatible API on your computer.',
+    'Basalt запускает локальный сервер с OpenAI-совместимым API на вашем компьютере.',
+  ],
+  'server.state': ['State', 'Состояние'],
+  'server.start': ['▶ Start server', '▶ Запустить сервер'],
+  'server.stop': ['⬛ Stop', '⬛ Остановить'],
+  'server.openConsole': ['🌐 Open the Basalt web console', '🌐 Открыть веб-консоль Basalt'],
+  'server.autostart': ['Start the server when the app opens', 'Запускать сервер при открытии приложения'],
+  'server.noModels': [
+    'No model is enabled for the server — open the "Models" tab and enable at least one.',
+    'Ни одна модель не включена в сервер — откройте вкладку «Модели» и включите хотя бы одну.',
+  ],
+  'server.inConfig': ['In config: {0}', 'В конфиге: {0}'],
+  'server.log': ['Server log', 'Журнал сервера'],
+  'server.clear': ['Clear', 'Очистить'],
+  'server.logEmpty': [
+    'The log is empty. Start the server — model loading logs will appear here.',
+    'Журнал пуст. Запустите сервер — здесь появятся логи загрузки модели.',
+  ],
+
+  // settings
+  'settings.title': ['Settings', 'Настройки'],
+  'settings.sub': ['Folders, port and app behaviour.', 'Папки, порт и поведение приложения.'],
+  'settings.folders': ['Folders', 'Папки'],
+  'settings.engineDir': [
+    'Basalt engine folder (executable, config, Python environment)',
+    'Папка движка Basalt (исполняемый файл, конфиг, Python-окружение)',
+  ],
+  'settings.modelsDir': [
+    'Models folder (.basalt files, tens of gigabytes — pick a disk with free space)',
+    'Папка моделей (файлы .basalt, десятки гигабайт — выбирайте диск с запасом места)',
+  ],
+  'settings.serverSection': ['Server', 'Сервер'],
+  'settings.port': ['Port (http://127.0.0.1:PORT)', 'Порт (http://127.0.0.1:ПОРТ)'],
+  'settings.portNote': [
+    'If the server is already running, change the port, then restart the server on the "Server" tab.',
+    'Если сервер уже запущен, измените порт, затем перезапустите сервер на вкладке «Сервер».',
+  ],
+  'settings.save': ['Save', 'Сохранить'],
+  'settings.saved': ['Saved', 'Сохранено'],
+  'settings.portError': ['Invalid port', 'Некорректный порт'],
+  'settings.about': ['About the app', 'О приложении'],
+  'settings.aboutText': [
+    '<b>Basalt Hub</b> is an independent shell for the <a href="https://github.com/jesdga95/basalt">Basalt</a> local inference engine (MIT). The app is not affiliated with the engine authors; the name is used to describe compatibility. The engine and models are downloaded from official sources (GitHub, Hugging Face) and are subject to their licenses.<br/>The engine requires an NVIDIA Blackwell GPU (RTX 50 series) and driver R580+. All processing happens directly on your computer.',
+    '<b>Basalt Hub</b> — независимая оболочка для движка локального вывода <a href="https://github.com/jesdga95/basalt">Basalt</a> (MIT). Приложение не аффилировано с авторами движка; название используется для описания совместимости. Движок и модели скачиваются с официальных источников (GitHub, Hugging Face) и подпадают под их лицензии.<br/>Движок требует видеокарту NVIDIA Blackwell (RTX 50-й серии) и драйвер R580+. Всё общение идёт напрямую с вашим компьютером.',
+  ],
+
+  // help
+  'help.title': ['How to use the app', 'Как пользоваться приложением'],
+  'help.sub': [
+    'A step-by-step guide for new users. All you need is four steps.',
+    'Пошаговая инструкция для новых пользователей. Всё, что нужно — четыре шага.',
+  ],
+  'help.step1': ['Step 1. Install the engine', 'Шаг 1. Установите движок'],
+  'help.step1Text': [
+    'Open the <b>"Setup"</b> tab and click <b>"⬇ Install Basalt"</b>. The app downloads the latest engine release from GitHub, unpacks it and creates the Python environment. This takes a few minutes and only needs to be done once. After installing, click <b>"🔍 Check readiness (doctor)"</b> — it shows whether the GPU, driver and libraries are all fine.',
+    'Откройте вкладку <b>«Установка»</b> и нажмите <b>«⬇ Установить Basalt»</b>. Приложение само скачает последний релиз движка с GitHub, распакует его и создаст Python-окружение. Это занимает несколько минут и нужно сделать только один раз. После установки нажмите <b>«🔍 Проверить готовность (doctor)»</b> — она покажет, всё ли в порядке с видеокартой, драйвером и библиотеками.',
+  ],
+  'help.step2': ['Step 2. Download a model', 'Шаг 2. Скачайте модель'],
+  'help.step2Text': [
+    'Open the <b>"Models"</b> tab. <b>Qwen4-35B-A3B</b> with the NVFP4 pack (marked "recommended", ~32 GB) is the best start — it works well even on 12–16 GB GPUs. Select a pack with the radio button and click <b>"⬇ Download"</b>. Downloads come straight from Hugging Face; if the connection drops you can cancel and resume later — the file continues from the same place.',
+    'Откройте вкладку <b>«Модели»</b>. Для начала лучше всего подойдёт <b>Qwen4-35B-A3B</b> с упаковкой NVFP4 (помечена «рекомендуем», ~32 GB) — она хорошо работает даже на видеокартах 12–16 GB. Выберите упаковку точкой и нажмите <b>«⬇ Скачать»</b>. Скачивание идёт прямо с Hugging Face; при обрыве связи можно прервать и продолжить позже — файл докачается с того же места.',
+  ],
+  'help.step3': ['Step 3. Enable the model and start the server', 'Шаг 3. Включите модель и запустите сервер'],
+  'help.step3Text': [
+    'On the downloaded model click <b>"▶ Enable in server"</b> and confirm (alias, int8 KV cache and 8192 context — the defaults suit almost everyone). Then open the <b>"Server"</b> tab and click <b>"▶ Start server"</b>. The engine loads the model — this takes from tens of seconds to a couple of minutes (depends on your disk and VRAM). The indicator at the bottom left shows when the server is "Ready".',
+    'У скачанной модели нажмите <b>«▶ Включить в сервер»</b> и подтвердите (алиас, KV-кэш int8 и контекст 8192 — значения по умолчанию подходят почти всем). Затем откройте вкладку <b>«Сервер»</b> и нажмите <b>«▶ Запустить сервер»</b>. Движок загрузит модель — это займёт от десятков секунд до пары минут (зависит от диска и видеопамяти). Индикатор внизу слева покажет, когда сервер станет «Готов».',
+  ],
+  'help.step4': ['Step 4. Chat', 'Шаг 4. Общайтесь'],
+  'help.step4Text': [
+    'Open the <b>"Chat"</b> tab, pick the model in the top list and write messages. Enter sends, Shift+Enter makes a new line. The "Parameters" button opens settings: temperature (creativity), max tokens (answer length) and "reasoning" (the model thinks before answering — slower but more accurate on hard tasks). All conversations are kept in the list on the left.',
+    'Откройте вкладку <b>«Чат»</b>, выберите модель в списке сверху и пишите сообщения. Enter — отправить, Shift+Enter — новая строка. Кнопка «Параметры» открывает настройки: temperature (креативность), максимум токенов (длина ответа) и «размышление» (модель думает перед ответом — медленнее, но точнее на сложных задачах). Все диалоги сохраняются в списке слева.',
+  ],
+  'help.faq': ['Frequently asked questions', 'Частые вопросы и решения'],
+  'help.faq1': ['The server does not start / stays on "Loading model…" for a long time', 'Сервер не запускается / долго «Загрузка модели…»'],
+  'help.faq1Text': [
+    'Open the "Server" tab and look at the log — it shows what is happening. Often it helps to just wait for the loading to finish (a big model on a slow disk takes minutes), and to check free disk space and memory. Run "doctor" on the "Setup" tab — it names the missing pieces.',
+    'Откройте вкладку «Сервер» и посмотрите журнал — там видно, что происходит. Часто помогает: дождаться окончания загрузки (большая модель на медленном диске грузится минутами), проверить свободное место на диске и память. Запустите «doctor» на вкладке «Установка» — он назовёт недостающие компоненты.',
+  ],
+  'help.faq2': ['Not enough video memory', 'Мало видеопамяти'],
+  'help.faq2Text': [
+    'MoE models (marked "MoE", e.g. Qwen4-35B-A3B) work even with limited VRAM: experts that do not fit into video memory automatically move to system RAM. It is slower, but everything works. You can also lower "max context" when enabling the model for the server.',
+    'MoE-модели (помечены значком «MoE», например Qwen4-35B-A3B) работают и при нехватке VRAM: эксперты, которые не влезли в видеопамять, автоматически уходят в оперативку. Скорость при этом ниже, но всё работает. Также уменьшите «максимальный контекст» при включении модели в сервер.',
+  ],
+  'help.faq3': ['Windows shows "SmartScreen" warning', 'Windows показывает «SmartScreen недоступен»'],
+  'help.faq3Text': [
+    'The installer has no paid code signing certificate — that is normal for most independent open-source software. Click "More info" → "Run anyway".',
+    'У установщика нет платной цифровой подписи — так у большинства независимых open-source программ. Нажмите «Подробнее» → «Выполнить в любом случае».',
+  ],
+  'help.faq4': ['Where are the files stored?', 'Где хранятся файлы?'],
+  'help.faq4Text': [
+    'The engine and models live in folders you can change on the "Settings" tab (by default inside the app folder). Models take from 14 GB to hundreds of GB — pick a disk with free space. A model can be removed with the "🗑 Delete file" button on the "Models" tab.',
+    'Движок и модели — в папках, которые можно изменить на вкладке «Настройки» (по умолчанию внутри папки приложения). Модели занимают от 14 GB до сотен GB — выбирайте диск с запасом. Удалить модель можно кнопкой «🗑 Удалить файл» на вкладке «Модели».',
+  ],
+  'help.faq5': ['Can other programs use this server?', 'Можно ли использовать другие программы с этим сервером?'],
+  'help.faq5Text': [
+    'Yes. The server speaks the OpenAI API: any client (including the Basalt web console — the "🌐 Open web console" button on the "Server" tab) can connect to http://127.0.0.1:8080.',
+    'Да. Сервер говорит на языке OpenAI API: любой клиент (в том числе веб-консоль самого Basalt — кнопка «🌐 Открыть веб-консоль» на вкладке «Сервер») может подключаться к http://127.0.0.1:8080.',
+  ],
+  'help.privacy': ['Privacy', 'Приватность'],
+  'help.privacyText': [
+    'All computation happens on your computer. Messages, files and chat history are never sent anywhere — the internet is only needed to download the engine and models.',
+    'Все вычисления идут на вашем компьютере. Сообщения, файлы и история диалогов никуда не отправляются — интернет нужен только при скачивании движка и моделей.',
+  ],
+};
+
+interface Ctx {
+  lang: Lang;
+  setLang: (l: Lang) => void;
+  syncLang: (l: Lang) => void;
+  t: (key: string, ...args: (string | number)[]) => string;
+}
+
+const LangContext = createContext<Ctx | null>(null);
+
+export function I18nProvider({ children }: { children: ReactNode }) {
+  const [lang, setLangState] = useState<Lang>('en');
+
+  const setLang = useCallback((l: Lang) => {
+    setLangState(l);
+    try {
+      window.basalt?.saveSettings({ language: l });
+    } catch {
+      /* not in electron (tests) */
+    }
+  }, []);
+
+  /** Sync language from stored settings once after load (without re-saving). */
+  const syncLang = useCallback((l: Lang) => {
+    setLangState(l);
+  }, []);
+
+  const t = useCallback(
+    (key: string, ...args: (string | number)[]): string => {
+      const entry = D[key];
+      if (!entry) return key;
+      let s = lang === 'en' ? entry[0] : entry[1];
+      args.forEach((a, i) => {
+        s = s.replace(`{${i}}`, String(a));
+      });
+      return s;
+    },
+    [lang],
+  );
+
+  return <LangContext.Provider value={{ lang, setLang, syncLang, t }}>{children}</LangContext.Provider>;
+}
+
+export function useI18n(): Ctx {
+  const ctx = useContext(LangContext);
+  if (!ctx) throw new Error('useI18n outside provider');
+  return ctx;
+}
+
+export function useT() {
+  return useI18n().t;
+}

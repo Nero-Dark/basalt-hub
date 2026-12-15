@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useT } from '../i18n';
 import type { Settings, ServerStatus } from '../App';
 
 interface ChatMessage {
@@ -26,6 +27,7 @@ export default function ChatPage({
   serverStatus: ServerStatus;
   goSetup: () => void;
 }) {
+  const t = useT();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -45,7 +47,6 @@ export default function ChatPage({
   messagesRef.current = messages;
   streamingRef.current = streaming;
 
-  // load conversations
   useEffect(() => {
     window.basalt.listConversations().then((list) => {
       const convs = list as Conversation[];
@@ -71,7 +72,7 @@ export default function ChatPage({
     const offDone = window.basalt.onChatDone((info) => {
       setStreaming(false);
       const stats =
-        info.tokensPerSec !== undefined ? `${info.totalTokens ?? '?'} токенов · ~${info.tokensPerSec} ток/с` : undefined;
+        info.tokensPerSec !== undefined ? t('chat.stats', info.totalTokens ?? '?', info.tokensPerSec) : undefined;
       setMessages((prev) => {
         const next = [...prev];
         const last = next[next.length - 1];
@@ -93,9 +94,8 @@ export default function ChatPage({
       offErr();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [t]);
 
-  // refresh model list when server becomes ready
   useEffect(() => {
     if (serverStatus.state === 'ready') {
       window.basalt.listServerModels().then((res) => {
@@ -119,7 +119,7 @@ export default function ChatPage({
   const persistCurrent = async (msgs: ChatMessage[], convId?: string) => {
     const id = convId ?? currentId;
     if (!id || msgs.length === 0) return;
-    const title = msgs.find((m) => m.role === 'user')?.content.slice(0, 48) || 'Без названия';
+    const title = msgs.find((m) => m.role === 'user')?.content.slice(0, 48) || '…';
     const conv: Conversation = { id, title, messages: msgs, updatedAt: Date.now() };
     await window.basalt.saveConversation(conv as never);
     setConversations((prev) => {
@@ -155,7 +155,7 @@ export default function ChatPage({
     const text = input.trim();
     if (!text || streaming) return;
     if (!model) {
-      setError('Сервер не запущен или модели нет в списке. Откройте вкладку «Сервер» и запустите сервер.');
+      setError(t('chat.noModelError'));
       return;
     }
     setError('');
@@ -182,7 +182,7 @@ export default function ChatPage({
     })) as { ok: boolean; error?: string };
     if (!res.ok) {
       setStreaming(false);
-      setError(res.error ?? 'Не удалось отправить запрос');
+      setError(res.error ?? 'Error');
     }
   };
 
@@ -203,7 +203,7 @@ export default function ChatPage({
     <div className="chat-layout">
       <div className="chat-sidebar">
         <button className="btn primary" onClick={newConversation} style={{ width: '100%' }}>
-          + Новый чат
+          {t('chat.newChat')}
         </button>
         <div style={{ overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
           {conversations.map((c) => (
@@ -220,14 +220,14 @@ export default function ChatPage({
               </button>
             </div>
           ))}
-          {conversations.length === 0 && <div className="muted" style={{ padding: 12, fontSize: 13 }}>Диалогов пока нет</div>}
+          {conversations.length === 0 && <div className="muted" style={{ padding: 12, fontSize: 13 }}>{t('chat.noConvs')}</div>}
         </div>
       </div>
 
       <div className="chat-main">
         <div className="chat-topbar">
           <select className="select" value={model} onChange={(e) => setModel(e.target.value)} disabled={streaming}>
-            {modelOptions.length === 0 && <option value="">— модель не выбрана —</option>}
+            {modelOptions.length === 0 && <option value="">{t('chat.noModel')}</option>}
             {modelOptions.map((m) => (
               <option key={m} value={m}>
                 {m}
@@ -236,19 +236,22 @@ export default function ChatPage({
           </select>
           {!serverReady && (
             <span className="badge yellow">
-              сервер не готов — <a href="#" onClick={(e) => { e.preventDefault(); goSetup(); }}>установка</a>
+              {t('chat.serverNotReady')} —{' '}
+              <a href="#" onClick={(e) => { e.preventDefault(); goSetup(); }}>
+                {t('chat.setup')}
+              </a>
             </span>
           )}
           <span className="spacer" />
           <button className="btn small" onClick={() => setShowParams((v) => !v)}>
-            Параметры {showParams ? '▲' : '▼'}
+            {t('chat.params')} {showParams ? '▲' : '▼'}
           </button>
         </div>
 
         {showParams && (
           <div className="row" style={{ padding: '10px 26px', borderBottom: '1px solid var(--border)', gap: 18, fontSize: 13 }}>
             <label className="row" style={{ gap: 8 }}>
-              Temperature
+              {t('chat.temperature')}
               <input
                 type="range"
                 min={0}
@@ -260,7 +263,7 @@ export default function ChatPage({
               <span className="muted">{temperature.toFixed(2)}</span>
             </label>
             <label className="row" style={{ gap: 8 }}>
-              Макс. токенов
+              {t('chat.maxTokens')}
               <select className="select" value={maxTokens} onChange={(e) => setMaxTokens(parseInt(e.target.value, 10))}>
                 {[512, 1024, 2048, 4096, 8192].map((n) => (
                   <option key={n} value={n}>{n}</option>
@@ -268,12 +271,12 @@ export default function ChatPage({
               </select>
             </label>
             <label className="row" style={{ gap: 8 }}>
-              Размышление
+              {t('chat.reasoning')}
               <select className="select" value={effort} onChange={(e) => setEffort(e.target.value)}>
-                <option value="none">выключено</option>
-                <option value="low">низкое</option>
-                <option value="medium">среднее</option>
-                <option value="high">высокое</option>
+                <option value="none">{t('chat.reasonOff')}</option>
+                <option value="low">{t('chat.reasonLow')}</option>
+                <option value="medium">{t('chat.reasonMedium')}</option>
+                <option value="high">{t('chat.reasonHigh')}</option>
               </select>
             </label>
           </div>
@@ -283,14 +286,14 @@ export default function ChatPage({
           {messages.length === 0 && !streaming && (
             <div className="muted" style={{ margin: 'auto', textAlign: 'center', maxWidth: 420 }}>
               <div style={{ fontSize: 40, marginBottom: 10 }}>💬</div>
-              Напишите сообщение — ответ появится здесь. Все вычисления идут на вашем компьютере.
+              {t('chat.empty')}
             </div>
           )}
           {messages.map((m, i) => (
             <div key={i} style={{ display: 'contents' }}>
               {m.reasoning && (
                 <details className="reasoning-box">
-                  <summary>💭 Размышление ({m.reasoning.length} симв.)</summary>
+                  <summary>{t('chat.thinking', m.reasoning.length)}</summary>
                   <div style={{ marginTop: 6 }}>{m.reasoning}</div>
                 </details>
               )}
@@ -303,7 +306,7 @@ export default function ChatPage({
             </div>
           ))}
           {streaming && messages.length > 0 && !messages[messages.length - 1].content && (
-            <div className="msg assistant muted">Печатает…</div>
+            <div className="msg assistant muted">{t('chat.typing')}</div>
           )}
           {error && <div className="badge red" style={{ alignSelf: 'center' }}>⚠ {error}</div>}
         </div>
@@ -314,12 +317,12 @@ export default function ChatPage({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={onKeyDown}
-            placeholder={serverReady ? 'Напишите сообщение… (Enter — отправить, Shift+Enter — новая строка)' : 'Сначала запустите сервер'}
+            placeholder={serverReady ? t('chat.placeholder') : t('chat.placeholderNoServer')}
             disabled={streaming}
           />
           {streaming ? (
             <button className="btn danger" onClick={stop}>
-              ⬛ Стоп
+              {t('chat.stop')}
             </button>
           ) : (
             <button className="btn primary" onClick={send} disabled={!input.trim()}>

@@ -1,91 +1,64 @@
+import { useT } from '../i18n';
+
 export default function HelpPage() {
+  const t = useT();
+
+  const faq = (titleKey: string, textKey: string) => (
+    <>
+      <p style={{ fontSize: 14, marginBottom: 4 }}>
+        <b>{t(titleKey)}</b>
+      </p>
+      <p
+        className="muted"
+        style={{ margin: '0 0 14px', fontSize: 13.5, lineHeight: 1.6 }}
+        dangerouslySetInnerHTML={{ __html: t(textKey) }}
+      />
+    </>
+  );
+
+  const step = (titleKey: string, textKey: string, n: number) => (
+    <div className="card">
+      <h3>
+        {t(titleKey)}
+      </h3>
+      <p
+        className="muted"
+        style={{ margin: 0, fontSize: 14, lineHeight: 1.6 }}
+        dangerouslySetInnerHTML={{ __html: t(textKey) }}
+      />
+    </div>
+  );
+
   return (
     <div>
-      <h1 className="page-title">Как пользоваться приложением</h1>
-      <p className="page-sub">Пошаговая инструкция для новых пользователей. Всё, что нужно — четыре шага.</p>
+      <h1 className="page-title">{t('help.title')}</h1>
+      <p className="page-sub">{t('help.sub')}</p>
+
+      {step('help.step1', 'help.step1Text', 1)}
+      {step('help.step2', 'help.step2Text', 2)}
+      {step('help.step3', 'help.step3Text', 3)}
+      {step('help.step4', 'help.step4Text', 4)}
 
       <div className="card">
-        <h3>Шаг 1. Установите движок</h3>
-        <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.6 }}>
-          Откройте вкладку <b>«Установка»</b> и нажмите <b>«⬇ Установить Basalt»</b>. Приложение само скачает
-          последний релиз движка с GitHub, распакует его и создаст Python-окружение. Это занимает несколько минут
-          и нужно сделать только один раз. После установки нажмите <b>«🔍 Проверить готовность (doctor)»</b> —
-          она покажет, всё ли в порядке с видеокартой, драйвером и библиотеками.
+        <h3>{t('help.faq')}</h3>
+        {faq('help.faq1', 'help.faq1Text')}
+        {faq('help.faq2', 'help.faq2Text')}
+        {faq('help.faq3', 'help.faq3Text')}
+        {faq('help.faq4', 'help.faq4Text')}
+        <p style={{ fontSize: 14, marginBottom: 4 }}>
+          <b>{t('help.faq5')}</b>
         </p>
+        <p
+          className="muted"
+          style={{ margin: 0, fontSize: 13.5, lineHeight: 1.6 }}
+          dangerouslySetInnerHTML={{ __html: t('help.faq5Text') }}
+        />
       </div>
 
       <div className="card">
-        <h3>Шаг 2. Скачайте модель</h3>
-        <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.6 }}>
-          Откройте вкладку <b>«Модели»</b>. Для начала лучше всего подойдёт <b>Qwen4-35B-A3B</b> с упаковкой
-          NVFP4 (помечена «рекомендуем», ~32 GB) — она хорошо работает даже на видеокартах 12–16 GB. Выберите
-          упаковку точкой и нажмите <b>«⬇ Скачать»</b>. Скачивание идёт прямо с Hugging Face; при обрыве
-          связи можно прервать и продолжить позже — файл докачается с того же места.
-        </p>
-      </div>
-
-      <div className="card">
-        <h3>Шаг 3. Включите модель и запустите сервер</h3>
-        <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.6 }}>
-          У скачанной модели нажмите <b>«▶ Включить в сервер»</b> и подтвердите (алиас, KV-кэш int8 и контекст
-          8192 — значения по умолчанию подходят почти всем). Затем откройте вкладку <b>«Сервер»</b> и нажмите
-          <b> «▶ Запустить сервер»</b>. Движок загрузит модель — это займёт от десятков секунд до пары минут
-          (зависит от диска и видеопамяти). Индикатор внизу слева покажет, когда сервер станет «Готов».
-        </p>
-      </div>
-
-      <div className="card">
-        <h3>Шаг 4. Общайтесь</h3>
-        <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.6 }}>
-          Откройте вкладку <b>«Чат»</b>, выберите модель в списке сверху и пишите сообщения. Enter — отправить,
-          Shift+Enter — новая строка. Кнопка «Параметры» открывает настройки: temperature (креативность),
-          максимум токенов (длина ответа) и «размышление» (модель думает перед ответом — медленнее, но точнее
-          на сложных задачах). Все диалоги сохраняются в списке слева.
-        </p>
-      </div>
-
-      <div className="card">
-        <h3>Частые вопросы и решения</h3>
-
-        <p style={{ fontSize: 14, marginBottom: 4 }}><b>Сервер не запускается / долго «Загрузка модели…»</b></p>
-        <p className="muted" style={{ margin: '0 0 14px', fontSize: 13.5, lineHeight: 1.6 }}>
-          Откройте вкладку «Сервер» и посмотрите журнал — там видно, что происходит. Часто помогает: дождаться
-          окончания загрузки (большая модель на медленном диске грузится минутами), проверить свободное место на
-          диске и память. Запустите «doctor» на вкладке «Установка» — он назовёт недостающие компоненты.
-        </p>
-
-        <p style={{ fontSize: 14, marginBottom: 4 }}><b>Мало видеопамяти</b></p>
-        <p className="muted" style={{ margin: '0 0 14px', fontSize: 13.5, lineHeight: 1.6 }}>
-          MoE-модели (помечены значком «MoE», например Qwen4-35B-A3B) работают и при нехватке VRAM: эксперты,
-          которые не влезли в видеопамять, автоматически уходят в оперативку. Скорость при этом ниже, но всё
-          работает. Также уменьшите «максимальный контекст» при включении модели в сервер.
-        </p>
-
-        <p style={{ fontSize: 14, marginBottom: 4 }}><b>Windows показывает «SmartScreen недоступен»</b></p>
-        <p className="muted" style={{ margin: '0 0 14px', fontSize: 13.5, lineHeight: 1.6 }}>
-          У установщика нет платной цифровой подписи — так у большинства независимых open-source программ. Нажмите
-          «Подробнее» → «Выполнить в любом случае».
-        </p>
-
-        <p style={{ fontSize: 14, marginBottom: 4 }}><b>Где хранятся файлы?</b></p>
-        <p className="muted" style={{ margin: '0 0 14px', fontSize: 13.5, lineHeight: 1.6 }}>
-          Движок и модели — в папках, которые можно изменить на вкладке «Настройки» (по умолчанию внутри папки
-          приложения). Модели занимают от 14 GB до сотен GB — выбирайте диск с запасом. Удалить модель можно
-          кнопкой «🗑 Удалить файл» на вкладке «Модели».
-        </p>
-
-        <p style={{ fontSize: 14, marginBottom: 4 }}><b>Можно ли использовать другие программы с этим сервером?</b></p>
+        <h3>{t('help.privacy')}</h3>
         <p className="muted" style={{ margin: 0, fontSize: 13.5, lineHeight: 1.6 }}>
-          Да. Сервер говорит на языке OpenAI API: любой клиент (в том числе веб-консоль самого Basalt — кнопка
-          «🌐 Открыть веб-консоль» на вкладке «Сервер») может подключаться к http://127.0.0.1:8080.
-        </p>
-      </div>
-
-      <div className="card">
-        <h3>Приватность</h3>
-        <p className="muted" style={{ margin: 0, fontSize: 13.5, lineHeight: 1.6 }}>
-          Все вычисления идут на вашем компьютере. Сообщения, файлы и история диалогов никуда не отправляются —
-          интернет нужен только при скачивании движка и моделей.
+          {t('help.privacyText')}
         </p>
       </div>
     </div>

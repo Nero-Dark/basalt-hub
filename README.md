@@ -7,7 +7,7 @@
 A desktop app for [Basalt](https://github.com/jesdga95/basalt), the local LLM inference engine.
 The goal is a frictionless experience for non-technical users: **download → click "Install" → pick a model → chat**. Everything else is handled by the app.
 
-> The app UI is currently in Russian. Contributions for i18n are welcome.
+The app ships with a full **English / Russian** UI (English by default) — switch anytime from the sidebar or Settings.
 
 ## Screenshots
 

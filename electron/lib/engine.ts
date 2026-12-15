@@ -6,6 +6,7 @@ import os from 'node:os';
 import extractZip from 'extract-zip';
 import { loadSettings } from './store';
 import { downloadFile, AbortError } from './http';
+import { tMain } from './i18n';
 
 const GITHUB_LATEST = 'https://api.github.com/repos/jesdga95/basalt/releases/latest';
 const UV_LATEST = 'https://api.github.com/repos/astral-sh/uv/releases/latest';
@@ -184,7 +185,7 @@ export function registerEngineIpc(getWin: () => BrowserWindow | null) {
   });
 
   ipcMain.handle('engine:install', async (_e, opts?: { dir?: string }) => {
-    if (installCancel) throw new Error('Установка уже идёт');
+    if (installCancel) throw new Error(tMain('engine.alreadyRunning'));
     const win = getWin();
     const settings = loadSettings();
     const engineDir = opts?.dir || settings.engineDir;
@@ -196,15 +197,15 @@ export function registerEngineIpc(getWin: () => BrowserWindow | null) {
       emit(win, 'engine:progress', { stage, detail, percent });
 
     try {
-      progress('check', 'Проверяю платформу…');
+      progress('check', tMain('engine.checkPlatform'));
       const asset = assetName();
-      if (!asset) throw new Error('Неподдерживаемая платформа: ' + process.platform + '/' + process.arch);
+      if (!asset) throw new Error(tMain('engine.platformError', process.platform, process.arch));
 
-      progress('release', 'Ищу последний релиз Basalt на GitHub…');
+      progress('release', tMain('engine.findRelease'));
       const rel = await ghLatest(GITHUB_LATEST);
       const wanted = rel.assets.find((a) => a.name.includes(asset.name) && a.name.endsWith(asset.kind === 'zip' ? '.zip' : '.tar.gz'));
-      if (!wanted) throw new Error(`В релизе ${rel.tag} нет архива для ${asset.name}`);
-      progress('release', `Найден ${rel.tag}: ${wanted.name}`, 0);
+      if (!wanted) throw new Error(tMain('engine.noAsset', rel.tag, asset.name));
+      progress('release', tMain('engine.found', rel.tag, wanted.name), 0);
 
       // 1. download engine archive
       const tmpDir = path.join(os.tmpdir(), 'basalt-hub');
@@ -216,8 +217,9 @@ export function registerEngineIpc(getWin: () => BrowserWindow | null) {
         (p) =>
           progress(
             'download',
-            `${wanted.name} — ${(p.received / 1e9).toFixed(2)} GB${p.total > 0 ? ` / ${(p.total / 1e9).toFixed(2)} GB` : ''}` +
-              (p.speed > 0 ? ` · ${(p.speed / 1e6).toFixed(1)} MB/s` : ''),
+            p.total > 0
+              ? tMain('engine.downloadDetail', wanted.name, (p.received / 1e9).toFixed(2), (p.total / 1e9).toFixed(2), (p.speed / 1e6).toFixed(1))
+              : tMain('engine.downloadDetailNoTotal', wanted.name, (p.received / 1e9).toFixed(2), (p.speed / 1e6).toFixed(1)),
             p.total > 0 ? Math.round((p.received / p.total) * 100) : undefined,
           ),
         signal,
@@ -225,20 +227,20 @@ export function registerEngineIpc(getWin: () => BrowserWindow | null) {
       if (signal.aborted) throw new AbortError();
 
       // 2. extract
-      progress('extract', 'Распаковываю архив…');
+      progress('extract', tMain('engine.extract'));
       fs.mkdirSync(engineDir, { recursive: true });
       await extractArchive(archivePath, asset.kind, engineDir);
       flattenSingleDir(engineDir);
       fs.rmSync(archivePath, { force: true });
 
       const binPath = engineBinPath(engineDir);
-      if (!binPath) throw new Error('Распаковка не дала bin/basalt — проверьте содержимое архива');
+      if (!binPath) throw new Error(tMain('engine.unpackError'));
 
       // 3. ensure uv
-      progress('uv', 'Проверяю uv (менеджер Python-окружения)…');
+      progress('uv', tMain('engine.checkUv'));
       let uv = await findUv(engineDir);
       if (!uv) {
-        progress('uv', 'uv не найден — скачиваю его…');
+        progress('uv', tMain('engine.uvMissing'));
         const uvRel = await ghLatest(UV_LATEST);
         const uvArch =
           process.platform === 'win32'
@@ -249,12 +251,12 @@ export function registerEngineIpc(getWin: () => BrowserWindow | null) {
               ? 'aarch64-unknown-linux-musl'
               : 'x86_64-unknown-linux-musl';
         const uvAsset = uvRel.assets.find((a) => a.name.includes(uvArch) && (a.name.endsWith('.zip') || a.name.endsWith('.tar.gz')) && !a.name.includes('pypi'));
-        if (!uvAsset) throw new Error('Не нашёл архив uv для вашей платформы');
+        if (!uvAsset) throw new Error(tMain('engine.uvNoAsset'));
         const uvArchive = path.join(tmpDir, uvAsset.name);
         await downloadFile(
           uvAsset.url,
           uvArchive,
-          (p) => progress('uv', `uv ${uvRel.tag} — ${(p.received / 1e6).toFixed(1)} MB`, p.total > 0 ? Math.round((p.received / p.total) * 100) : undefined),
+          (p) => progress('uv', tMain('engine.uvDownload', uvRel.tag, (p.received / 1e6).toFixed(1)), p.total > 0 ? Math.round((p.received / p.total) * 100) : undefined),
           signal,
         );
         const uvToolsDir = path.join(engineDir, '.tools', 'uv');
@@ -264,7 +266,7 @@ export function registerEngineIpc(getWin: () => BrowserWindow | null) {
         flattenSingleDir(uvExtractDir);
         const uvBinName = process.platform === 'win32' ? 'uv.exe' : 'uv';
         const found = findFile(uvExtractDir, uvBinName);
-        if (!found) throw new Error('Не нашёл исполняемый файл uv в архиве');
+        if (!found) throw new Error(tMain('engine.uvNotFound'));
         fs.copyFileSync(found, path.join(uvToolsDir, uvBinName));
         if (process.platform !== 'win32') fs.chmodSync(path.join(uvToolsDir, uvBinName), 0o755);
         fs.rmSync(uvArchive, { force: true });
@@ -274,25 +276,25 @@ export function registerEngineIpc(getWin: () => BrowserWindow | null) {
       if (signal.aborted) throw new AbortError();
 
       // 4. uv sync (python env)
-      progress('venv', 'Создаю Python-окружение (uv sync)… Это может занять несколько минут.');
+      progress('venv', tMain('engine.venv'));
       await new Promise<void>((resolve, reject) => {
         const child = spawn(uv!, ['sync'], { cwd: engineDir, windowsHide: true });
         const onData = (d: Buffer) => emit(win, 'engine:log', d.toString());
         child.stdout?.on('data', onData);
         child.stderr?.on('data', onData);
         child.on('close', (code) =>
-          code === 0 ? resolve() : reject(new Error(`uv sync завершился с кодом ${code}`)),
+          code === 0 ? resolve() : reject(new Error(tMain('engine.venvError', code ?? '?'))),
         );
         child.on('error', reject);
         signal.addEventListener('abort', () => child.kill(), { once: true });
       });
 
       versionCache = null;
-      progress('done', `Basalt ${rel.tag} установлен в ${engineDir}`, 100);
+      progress('done', tMain('engine.done', rel.tag, engineDir), 100);
       return { ok: true, tag: rel.tag, dir: engineDir };
     } catch (err) {
       if ((err as Error).name === 'AbortError') {
-        progress('cancelled', 'Установка отменена');
+        progress('cancelled', tMain('engine.cancelled'));
         return { ok: false, cancelled: true };
       }
       progress('error', (err as Error).message);
@@ -306,7 +308,7 @@ export function registerEngineIpc(getWin: () => BrowserWindow | null) {
     const win = getWin();
     const s = loadSettings();
     const binPath = engineBinPath(s.engineDir);
-    if (!binPath) return { ok: false, output: 'Движок не установлен', code: -1 };
+    if (!binPath) return { ok: false, output: tMain('engine.notInstalled'), code: -1 };
 
     return new Promise((resolve) => {
       let out = '';

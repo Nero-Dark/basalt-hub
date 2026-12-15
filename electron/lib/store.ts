@@ -23,7 +23,7 @@ const defaults: AppSettings = {
   engineDir: '',
   modelsDir: '',
   port: 8080,
-  language: 'ru',
+  language: 'en',
   activatedModels: [],
   defaultServerAutostart: false,
 };

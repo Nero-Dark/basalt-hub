@@ -129,6 +129,35 @@ button {
   text-align: center;
 }
 
+.lang-switch {
+  display: flex;
+  gap: 4px;
+  padding: 0 8px;
+}
+
+.lang-btn {
+  flex: 1;
+  padding: 5px 0;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lang-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.lang-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
 .sidebar-footer {
   margin-top: auto;
   display: flex;

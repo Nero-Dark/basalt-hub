@@ -1,13 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { useT } from '../i18n';
 import type { Settings, ServerStatus } from '../App';
-
-const STATE_BADGE: Record<ServerStatus['state'], { cls: string; text: string }> = {
-  stopped: { cls: '', text: 'Остановлен' },
-  starting: { cls: 'yellow', text: 'Запускается…' },
-  loading: { cls: 'yellow', text: 'Загрузка модели…' },
-  ready: { cls: 'green', text: 'Готов к работе' },
-  error: { cls: 'red', text: 'Ошибка' },
-};
 
 export default function ServerPage({
   settings,
@@ -18,10 +11,19 @@ export default function ServerPage({
   serverStatus: ServerStatus;
   onSettingsChanged: () => void;
 }) {
+  const t = useT();
   const [logs, setLogs] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
-  const badge = STATE_BADGE[serverStatus.state];
+
+  const badgeFor: Record<ServerStatus['state'], { cls: string; key: string }> = {
+    stopped: { cls: '', key: 'status.stopped' },
+    starting: { cls: 'yellow', key: 'status.starting' },
+    loading: { cls: 'yellow', key: 'status.loading' },
+    ready: { cls: 'green', key: 'status.ready' },
+    error: { cls: 'red', key: 'status.error' },
+  };
+  const badge = badgeFor[serverStatus.state];
 
   useEffect(() => {
     window.basalt.getServerLogs().then((l) => setLogs(l as string[]));
@@ -60,31 +62,31 @@ export default function ServerPage({
 
   return (
     <div>
-      <h1 className="page-title">Сервер</h1>
-      <p className="page-sub">Basalt запускает локальный сервер с OpenAI-совместимым API на вашем компьютере.</p>
+      <h1 className="page-title">{t('server.title')}</h1>
+      <p className="page-sub">{t('server.sub')}</p>
 
       <div className="card">
         <div className="row">
-          <h3 style={{ margin: 0 }}>Состояние</h3>
-          <span className={`badge ${badge.cls}`}>{badge.text}</span>
+          <h3 style={{ margin: 0 }}>{t('server.state')}</h3>
+          <span className={`badge ${badge.cls}`}>{t(badge.key)}</span>
           <span className="spacer" />
-          <span className="muted">порт :{settings.port}</span>
+          <span className="muted">:{settings.port}</span>
         </div>
         {serverStatus.detail && <div className="muted" style={{ marginTop: 6, fontSize: 13 }}>{serverStatus.detail}</div>}
 
         <div className="row" style={{ marginTop: 14 }}>
           {!running ? (
             <button className="btn primary" onClick={start} disabled={busy}>
-              ▶ Запустить сервер
+              {t('server.start')}
             </button>
           ) : (
             <button className="btn danger" onClick={stop} disabled={busy}>
-              ⬛ Остановить
+              {t('server.stop')}
             </button>
           )}
           {serverStatus.state === 'ready' && (
             <button className="btn" onClick={() => window.basalt.openExternal(`http://127.0.0.1:${settings.port}/`)}>
-              🌐 Открыть веб-консоль Basalt
+              {t('server.openConsole')}
             </button>
           )}
           <label className="row" style={{ gap: 8, fontSize: 13, cursor: 'pointer' }}>
@@ -94,33 +96,38 @@ export default function ServerPage({
               onChange={toggleAutostart}
               style={{ accentColor: 'var(--accent)' }}
             />
-            Запускать сервер при открытии приложения
+            {t('server.autostart')}
           </label>
         </div>
 
         {settings.activatedModels.length === 0 && (
           <div className="badge yellow" style={{ marginTop: 12 }}>
-            Ни одна модель не включена в сервер — откройте вкладку «Модели» и включите хотя бы одну.
+            {t('server.noModels')}
           </div>
         )}
         {settings.activatedModels.length > 0 && (
           <div className="muted" style={{ marginTop: 10, fontSize: 13 }}>
-            В конфиге: {settings.activatedModels.map((m) => `${m.alias} (${m.file}, контекст ${m.maxContext})`).join(' · ')}
+            {t(
+              'server.inConfig',
+              settings.activatedModels
+                .map((m) => `${m.alias} (${m.file}, ${t('models.context', m.maxContext)})`)
+                .join(' · '),
+            )}
           </div>
         )}
       </div>
 
       <div className="card">
         <div className="row">
-          <h3 style={{ margin: 0 }}>Журнал сервера</h3>
+          <h3 style={{ margin: 0 }}>{t('server.log')}</h3>
           <span className="spacer" />
           <button className="btn small" onClick={() => setLogs([])}>
-            Очистить
+            {t('server.clear')}
           </button>
         </div>
         <div className="console" ref={logRef} style={{ marginTop: 10, maxHeight: 380 }}>
           {logs.length === 0
-            ? 'Журнал пуст. Запустите сервер — здесь появятся логи загрузки модели.'
+            ? t('server.logEmpty')
             : logs.map((l) => (l.endsWith('\n') ? l : l + '\n')).join('')}
         </div>
       </div>

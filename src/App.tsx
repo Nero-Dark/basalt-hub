@@ -5,6 +5,7 @@ import ChatPage from './pages/ChatPage';
 import ServerPage from './pages/ServerPage';
 import SettingsPage from './pages/SettingsPage';
 import HelpPage from './pages/HelpPage';
+import { I18nProvider, useI18n, type Lang } from './i18n';
 
 export type PageId = 'setup' | 'models' | 'chat' | 'server' | 'settings' | 'help';
 
@@ -12,7 +13,7 @@ export interface Settings {
   engineDir: string;
   modelsDir: string;
   port: number;
-  language: 'ru' | 'en';
+  language: Lang;
   defaultServerAutostart: boolean;
   activatedModels: {
     alias: string;
@@ -29,24 +30,8 @@ export interface ServerStatus {
   port: number;
 }
 
-const NAV: { id: PageId; label: string; icon: string }[] = [
-  { id: 'setup', label: 'Установка', icon: '🧩' },
-  { id: 'models', label: 'Модели', icon: '📦' },
-  { id: 'chat', label: 'Чат', icon: '💬' },
-  { id: 'server', label: 'Сервер', icon: '🖥️' },
-  { id: 'settings', label: 'Настройки', icon: '⚙️' },
-  { id: 'help', label: 'Помощь', icon: '❓' },
-];
-
-const STATE_LABEL: Record<ServerStatus['state'], string> = {
-  stopped: 'Остановлен',
-  starting: 'Запускается…',
-  loading: 'Загрузка модели…',
-  ready: 'Готов',
-  error: 'Ошибка',
-};
-
-export default function App() {
+function AppInner() {
+  const { t, lang, setLang, syncLang } = useI18n();
   const [page, setPage] = useState<PageId>('setup');
   const [settings, setSettings] = useState<Settings | null>(null);
   const [serverStatus, setServerStatus] = useState<ServerStatus>({ state: 'stopped', detail: '', port: 8080 });
@@ -58,7 +43,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    refreshSettings();
+    refreshSettings().then((s) => syncLang(s.language));
     window.basalt.getServerStatus().then((s) => setServerStatus(s as ServerStatus));
     const off1 = window.basalt.onServerStatus((s: { state?: string; detail?: string }) =>
       setServerStatus((prev) => ({
@@ -71,11 +56,28 @@ export default function App() {
     return () => {
       off1();
     };
-  }, [refreshSettings]);
+  }, [refreshSettings, syncLang]);
 
   if (!settings) {
-    return <div className="boot">Загрузка…</div>;
+    return <div className="boot">{t('app.loading')}</div>;
   }
+
+  const nav: { id: PageId; label: string; icon: string }[] = [
+    { id: 'setup', label: t('nav.setup'), icon: '🧩' },
+    { id: 'models', label: t('nav.models'), icon: '📦' },
+    { id: 'chat', label: t('nav.chat'), icon: '💬' },
+    { id: 'server', label: t('nav.server'), icon: '🖥️' },
+    { id: 'settings', label: t('nav.settings'), icon: '⚙️' },
+    { id: 'help', label: t('nav.help'), icon: '❓' },
+  ];
+
+  const stateLabel: Record<ServerStatus['state'], string> = {
+    stopped: t('status.stopped'),
+    starting: t('status.starting'),
+    loading: t('status.loading'),
+    ready: t('status.ready'),
+    error: t('status.error'),
+  };
 
   return (
     <div className="app">
@@ -84,11 +86,11 @@ export default function App() {
           <div className="brand-mark">B</div>
           <div>
             <div className="brand-name">Basalt Hub</div>
-            <div className="brand-sub">локальный ИИ</div>
+            <div className="brand-sub">{t('brand.sub')}</div>
           </div>
         </div>
         <nav className="nav">
-          {NAV.map((n) => (
+          {nav.map((n) => (
             <button
               key={n.id}
               className={`nav-item ${page === n.id ? 'active' : ''}`}
@@ -99,22 +101,54 @@ export default function App() {
             </button>
           ))}
         </nav>
+        <div className="lang-switch">
+          {(['en', 'ru'] as Lang[]).map((l) => (
+            <button
+              key={l}
+              className={`lang-btn ${lang === l ? 'active' : ''}`}
+              onClick={() => setLang(l)}
+            >
+              {l.toUpperCase()}
+            </button>
+          ))}
+        </div>
         <div className="sidebar-footer">
           <div className={`server-dot state-${serverStatus.state}`} />
           <div className="server-label">
-            {STATE_LABEL[serverStatus.state]}
+            {stateLabel[serverStatus.state]}
             {serverStatus.state === 'ready' && <span className="muted"> :{serverStatus.port}</span>}
           </div>
         </div>
       </aside>
       <main className="content">
-        {page === 'setup' && <SetupPage settings={settings} onSettingsChanged={refreshSettings} goModels={() => setPage('models')} goHelp={() => setPage('help')} />}
-        {page === 'models' && <ModelsPage settings={settings} onSettingsChanged={refreshSettings} goSetup={() => setPage('setup')} />}
-        {page === 'chat' && <ChatPage settings={settings} serverStatus={serverStatus} goSetup={() => setPage('setup')} />}
-        {page === 'server' && <ServerPage settings={settings} serverStatus={serverStatus} onSettingsChanged={refreshSettings} />}
+        {page === 'setup' && (
+          <SetupPage
+            settings={settings}
+            onSettingsChanged={refreshSettings}
+            goModels={() => setPage('models')}
+            goHelp={() => setPage('help')}
+          />
+        )}
+        {page === 'models' && (
+          <ModelsPage settings={settings} onSettingsChanged={refreshSettings} goSetup={() => setPage('setup')} />
+        )}
+        {page === 'chat' && (
+          <ChatPage settings={settings} serverStatus={serverStatus} goSetup={() => setPage('setup')} />
+        )}
+        {page === 'server' && (
+          <ServerPage settings={settings} serverStatus={serverStatus} onSettingsChanged={refreshSettings} />
+        )}
         {page === 'settings' && <SettingsPage settings={settings} onSettingsChanged={refreshSettings} />}
         {page === 'help' && <HelpPage />}
       </main>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <I18nProvider>
+      <AppInner />
+    </I18nProvider>
   );
 }

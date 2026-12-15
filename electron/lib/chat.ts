@@ -1,5 +1,6 @@
 import { ipcMain, type BrowserWindow } from 'electron';
 import { loadSettings } from './store';
+import { tMain } from './i18n';
 
 let activeAbort: AbortController | null = null;
 let chatActive = false;
@@ -28,7 +29,7 @@ export function registerChatIpc(getWin: () => BrowserWindow | null) {
         reasoningEffort?: string;
       },
     ) => {
-      if (chatActive) return { ok: false, error: 'Дождитесь окончания текущего ответа' };
+      if (chatActive) return { ok: false, error: tMain('chat.busy') };
       const s = loadSettings();
       const abort = new AbortController();
       activeAbort = abort;

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useT } from '../i18n';
 import type { Settings } from '../App';
 
 interface EngineStatus {
@@ -30,6 +31,7 @@ export default function SetupPage({
   goModels: () => void;
   goHelp: () => void;
 }) {
+  const t = useT();
   const [status, setStatus] = useState<EngineStatus | null>(null);
   const [gpu, setGpu] = useState<GpuInfo | null>(null);
   const [stage, setStage] = useState<InstallStage>('idle');
@@ -93,13 +95,13 @@ export default function SetupPage({
 
   return (
     <div>
-      <h1 className="page-title">Установка</h1>
-      <p className="page-sub">Проверьте систему и установите движок Basalt. Всё скачается автоматически.</p>
+      <h1 className="page-title">{t('setup.title')}</h1>
+      <p className="page-sub">{t('setup.sub')}</p>
 
       <div className="card">
-        <h3>Проверка системы</h3>
+        <h3>{t('setup.system')}</h3>
         {gpu === null ? (
-          <div className="muted">Проверяю видеокарту…</div>
+          <div className="muted">{t('setup.checkingGpu')}</div>
         ) : gpu.ok ? (
           gpu.gpus.map((g, i) => {
             const parts = g.split(',').map((p) => p.trim());
@@ -107,8 +109,8 @@ export default function SetupPage({
               <div className="check-row" key={i}>
                 <span className="check-icon">✅</span>
                 <span>
-                  {parts[0]}
-                  {parts[1] && <span className="muted"> · драйвер {parts[1]}</span>}
+                  {t('setup.gpuRow')}: {parts[0]}
+                  {parts[1] && <span className="muted"> · {t('setup.driver')} {parts[1]}</span>}
                   {parts[2] && <span className="muted"> · {parts[2]}</span>}
                 </span>
               </div>
@@ -118,9 +120,9 @@ export default function SetupPage({
           <div className="check-row">
             <span className="check-icon">⚠️</span>
             <div>
-              <div>Видеокарта NVIDIA не найдена или nvidia-smi недоступен.</div>
+              <div>{t('setup.noGpu')}</div>
               <div className="muted" style={{ fontSize: 13 }}>
-                Basalt работает на GPU NVIDIA Blackwell (RTX 50-й серии). Драйвер должен быть R580 или новее.
+                {t('setup.noGpuDetail')}
               </div>
             </div>
           </div>
@@ -128,32 +130,36 @@ export default function SetupPage({
         <div className="check-row">
           <span className="check-icon">{status?.installed ? '✅' : '⬜'}</span>
           <span>
-            Движок Basalt:{' '}
+            {t('setup.engine')}:{' '}
             {status?.installed
-              ? `установлен${status.version ? ` (v${status.version})` : ''}`
-              : 'не установлен'}
+              ? `${t('setup.installed')}${status.version ? ` (v${status.version})` : ''}`
+              : t('setup.notInstalled')}
           </span>
         </div>
         {status?.installed && (
           <>
             <div className="check-row">
               <span className="check-icon">{status.hasVenv ? '✅' : '⬜'}</span>
-              <span>Python-окружение: {status.hasVenv ? 'готово' : 'не создано (нужен uv sync)'}</span>
+              <span>
+                {t('setup.pyEnv')}: {status.hasVenv ? t('setup.ready') : t('setup.notCreated')}
+              </span>
             </div>
             <div className="check-row">
               <span className="check-icon">{status.uvPath ? '✅' : '⬜'}</span>
-              <span>uv: {status.uvPath ? 'найден' : 'не найден'}</span>
+              <span>
+                {t('setup.uv')}: {status.uvPath ? t('setup.uvFound') : t('setup.uvMissing')}
+              </span>
             </div>
           </>
         )}
       </div>
 
       <div className="card">
-        <h3>Движок Basalt</h3>
+        <h3>{t('setup.engine')}</h3>
         {stage === 'running' ? (
           <>
             <div>
-              {progress?.detail || progress?.stage || 'Идёт установка…'}
+              {progress?.detail || progress?.stage || t('setup.running')}
               {typeof progress?.percent === 'number' && ` — ${progress.percent}%`}
             </div>
             {typeof progress?.percent === 'number' && (
@@ -163,24 +169,24 @@ export default function SetupPage({
             )}
             <div className="row" style={{ marginTop: 10 }}>
               <button className="btn small" onClick={() => setShowLogs((v) => !v)}>
-                {showLogs ? 'Скрыть журнал' : 'Показать журнал'}
+                {showLogs ? t('setup.hideLog') : t('setup.showLog')}
               </button>
               <button className="btn small danger" onClick={cancel}>
-                Отменить
+                {t('setup.cancelInstall')}
               </button>
             </div>
           </>
         ) : status?.installed ? (
           <>
             <div className="muted" style={{ marginBottom: 12 }}>
-              Папка: {status.dir}
+              {status.dir}
             </div>
             <div className="row">
               <button className="btn primary" onClick={runDoctor}>
-                🔍 Проверить готовность (doctor)
+                {t('setup.doctor')}
               </button>
               <button className="btn" onClick={() => window.basalt.openPath(status.dir)}>
-                Открыть папку
+                {t('setup.openFolder')}
               </button>
               <button
                 className="btn"
@@ -191,32 +197,31 @@ export default function SetupPage({
                   await refresh();
                 }}
               >
-                Переустановить / обновить
+                {t('setup.reinstall')}
               </button>
               <button className="btn" onClick={goModels}>
-                Далее: выбрать модель →
+                {t('setup.next')}
               </button>
             </div>
           </>
         ) : (
           <>
             <p className="muted" style={{ marginTop: 0 }}>
-              Скачается последний релиз с GitHub (~80 MB), распакуется в папку приложения, затем создаётся
-              Python-окружение. Это займёт несколько минут.
+              {t('setup.installDesc')}
             </p>
             {stage === 'done' && (
               <div className="badge green" style={{ marginBottom: 10 }}>
-                Установлено успешно
+                {t('setup.done')}
               </div>
             )}
             {stage === 'error' && (
               <div className="badge red" style={{ marginBottom: 10 }}>
-                Ошибка: {progress?.detail}
+                {t('setup.failed')}: {progress?.detail}
               </div>
             )}
             <div className="row">
               <button className="btn primary" onClick={install}>
-                ⬇ Установить Basalt
+                {t('setup.installBtn')}
               </button>
             </div>
           </>
@@ -230,16 +235,16 @@ export default function SetupPage({
       </div>
 
       <div className="card">
-        <h3>Что дальше</h3>
+        <h3>{t('setup.whatNext')}</h3>
         <ol className="muted" style={{ margin: 0, paddingLeft: 20, lineHeight: 1.8, fontSize: 14 }}>
-          <li>Установите движок (кнопка выше).</li>
-          <li>Откройте «Модели», скачайте одну из них — проще всего начать с Qwen4-35B-A3B.</li>
-          <li>Включите модель для сервера и запустите сервер.</li>
-          <li>Общайтесь в «Чате» — всё локально, данные никуда не уходят.</li>
+          <li>{t('setup.step1')}</li>
+          <li>{t('setup.step2')}</li>
+          <li>{t('setup.step3')}</li>
+          <li>{t('setup.step4')}</li>
         </ol>
         <div className="row" style={{ marginTop: 12 }}>
           <button className="btn small" onClick={goHelp}>
-            ❓ Подробная инструкция — вкладка «Помощь»
+            {t('setup.helpLink')}
           </button>
         </div>
       </div>

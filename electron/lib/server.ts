@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadSettings } from './store';
 import { engineBinPath } from './engine';
+import { tMain } from './i18n';
 
 export type ServerState = 'stopped' | 'starting' | 'loading' | 'ready' | 'error';
 
@@ -89,7 +90,7 @@ function startHealthPolling(getWin: () => BrowserWindow | null) {
     try {
       const res = await fetch(`http://127.0.0.1:${s.port}/health`, { signal: AbortSignal.timeout(4000) });
       if (res.status === 503) {
-        if (state !== 'loading') setState(getWin, 'loading', 'Модель загружается…');
+        if (state !== 'loading') setState(getWin, 'loading', tMain('server.loadingModel'));
         return;
       }
       if (res.ok && state !== 'ready') {
@@ -105,9 +106,9 @@ async function doStart(getWin: () => BrowserWindow | null) {
   if (child) return { ok: true, already: true };
   const s = loadSettings();
   const bin = engineBinPath(s.engineDir);
-  if (!bin) return { ok: false, error: 'Движок не установлен' };
+  if (!bin) return { ok: false, error: tMain('engine.notInstalled') };
   if (s.activatedModels.length === 0)
-    return { ok: false, error: 'Не выбрана ни одна модель. Откройте «Модели» и включите нужную для сервера.' };
+    return { ok: false, error: tMain('server.noModels') };
 
   writeConfigFile();
 
@@ -129,7 +130,7 @@ async function doStart(getWin: () => BrowserWindow | null) {
   child.on('close', (code) => {
     child = null;
     stopHealthPolling();
-    if (state !== 'error') setState(getWin, 'stopped', code === 0 ? '' : `Процесс завершился с кодом ${code ?? '?'}`);
+    if (state !== 'error') setState(getWin, 'stopped', code === 0 ? '' : tMain('server.exited', code ?? '?'));
   });
   child.on('error', (err) => {
     child = null;

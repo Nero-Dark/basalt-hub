@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useT, useI18n, type Lang } from '../i18n';
 import type { Settings } from '../App';
 
 export default function SettingsPage({
@@ -8,6 +9,8 @@ export default function SettingsPage({
   settings: Settings;
   onSettingsChanged: () => void;
 }) {
+  const t = useT();
+  const { lang, setLang } = useI18n();
   const [port, setPort] = useState(String(settings.port));
   const [engineDir, setEngineDir] = useState(settings.engineDir);
   const [modelsDir, setModelsDir] = useState(settings.modelsDir);
@@ -23,7 +26,7 @@ export default function SettingsPage({
   const save = async () => {
     const portNum = parseInt(port, 10);
     if (!portNum || portNum < 1 || portNum > 65535) {
-      alert('Некорректный порт');
+      alert(t('settings.portError'));
       return;
     }
     await window.basalt.saveSettings({ port: portNum, engineDir, modelsDir });
@@ -34,14 +37,14 @@ export default function SettingsPage({
 
   return (
     <div>
-      <h1 className="page-title">Настройки</h1>
-      <p className="page-sub">Папки, порт и поведение приложения.</p>
+      <h1 className="page-title">{t('settings.title')}</h1>
+      <p className="page-sub">{t('settings.sub')}</p>
 
       <div className="settings-grid">
         <div className="card">
-          <h3>Папки</h3>
+          <h3>{t('settings.folders')}</h3>
           <div className="field">
-            <label>Папка движка Basalt (исполняемый файл, конфиг, Python-окружение)</label>
+            <label>{t('settings.engineDir')}</label>
             <div className="row">
               <input className="input" style={{ flex: 1 }} value={engineDir} onChange={(e) => setEngineDir(e.target.value)} />
               <button className="btn small" onClick={() => pick('engine')}>
@@ -53,7 +56,7 @@ export default function SettingsPage({
             </div>
           </div>
           <div className="field">
-            <label>Папка моделей (файлы .basalt, десятки гигабайт — выбирайте диск с запасом места)</label>
+            <label>{t('settings.modelsDir')}</label>
             <div className="row">
               <input className="input" style={{ flex: 1 }} value={modelsDir} onChange={(e) => setModelsDir(e.target.value)} />
               <button className="btn small" onClick={() => pick('models')}>
@@ -67,45 +70,50 @@ export default function SettingsPage({
         </div>
 
         <div className="card">
-          <h3>Сервер</h3>
+          <h3>{t('lang.label')}</h3>
+          <div className="row">
+            {(['en', 'ru'] as Lang[]).map((l) => (
+              <button
+                key={l}
+                className={`btn ${lang === l ? 'primary' : ''}`}
+                onClick={() => {
+                  setLang(l);
+                  onSettingsChanged();
+                }}
+              >
+                {l === 'en' ? 'English' : 'Русский'}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="card">
+          <h3>{t('settings.serverSection')}</h3>
           <div className="field">
-            <label>Порт (http://127.0.0.1:ПОРТ)</label>
+            <label>{t('settings.port')}</label>
             <input className="input" style={{ width: 120 }} value={port} onChange={(e) => setPort(e.target.value)} />
           </div>
           <p className="muted" style={{ fontSize: 13 }}>
-            Если сервер уже запущен, измените порт, затем перезапустите сервер на вкладке «Сервер».
+            {t('settings.portNote')}
           </p>
         </div>
 
         <div className="card">
           <div className="row">
             <button className="btn primary" onClick={save}>
-              Сохранить
+              {t('settings.save')}
             </button>
-            {saved && <span className="badge green">Сохранено</span>}
+            {saved && <span className="badge green">{t('settings.saved')}</span>}
           </div>
         </div>
 
         <div className="card">
-          <h3>О приложении</h3>
-          <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.6, margin: 0 }}>
-            <b>Basalt Hub</b> — независимая оболочка для движка локального вывода{' '}
-            <a
-              href="https://github.com/jesdga95/basalt"
-              onClick={(e) => {
-                e.preventDefault();
-                window.basalt.openExternal('https://github.com/jesdga95/basalt');
-              }}
-            >
-              Basalt
-            </a>{' '}
-            (MIT). Приложение не аффилировано с авторами движка; название используется для описания
-            совместимости. Движок и модели скачиваются с официальных источников (GitHub, Hugging Face) и
-            подпадают под их лицензии.
-            <br />
-            Движок требует видеокарту NVIDIA Blackwell (RTX 50-й серии) и драйвер R580+.
-            Всё общение идёт напрямую с вашим компьютером.
-          </p>
+          <h3>{t('settings.about')}</h3>
+          <p
+            className="muted"
+            style={{ fontSize: 13.5, lineHeight: 1.6, margin: 0 }}
+            dangerouslySetInnerHTML={{ __html: t('settings.aboutText') }}
+          />
         </div>
       </div>
     </div>
