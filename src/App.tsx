@@ -25,6 +25,8 @@ export interface Settings {
     maxContext: number;
     vision?: 'off' | 'dynamic' | 'gpu0' | 'cpu';
   }[];
+  /** closing the window hides the app into the system tray instead of quitting */
+  minimizeToTray: boolean;
 }
 
 export interface ServerStatus {
@@ -242,7 +244,6 @@ function AppInner() {
           <ServerPage
             settings={settings}
             serverStatus={serverStatus}
-            onSettingsChanged={refreshSettings}
             goSettings={() => setPage('settings')}
             goModels={() => setPage('models')}
             goSetup={() => setPage('setup')}

@@ -87,6 +87,7 @@ const api = {
     ipcRenderer.invoke('app:save-file', req),
   getLoginItem: () => ipcRenderer.invoke('app:get-login-item'),
   setLoginItem: (open: boolean) => ipcRenderer.invoke('app:set-login-item', open),
+  setMinimizeTray: (open: boolean) => ipcRenderer.invoke('app:set-minimize-tray', open),
 
   // integrations
   applyOpencode: () => ipcRenderer.invoke('integrations:apply-opencode'),

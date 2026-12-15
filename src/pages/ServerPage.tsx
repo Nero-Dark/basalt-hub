@@ -16,14 +16,12 @@ function classifyError(detail: string, logs: string[]): ErrorKind {
 export default function ServerPage({
   settings,
   serverStatus,
-  onSettingsChanged,
   goSettings,
   goModels,
   goSetup,
 }: {
   settings: Settings;
   serverStatus: ServerStatus;
-  onSettingsChanged: () => void;
   goSettings: () => void;
   goModels: () => void;
   goSetup: () => void;
@@ -93,11 +91,6 @@ export default function ServerPage({
     setBusy(true);
     await window.basalt.stopServer();
     setBusy(false);
-  };
-
-  const toggleAutostart = async () => {
-    await window.basalt.saveSettings({ defaultServerAutostart: !settings.defaultServerAutostart });
-    onSettingsChanged();
   };
 
   const running = serverStatus.state !== 'stopped' && serverStatus.state !== 'error';
@@ -184,15 +177,6 @@ export default function ServerPage({
               {t('server.openConsole')}
             </button>
           )}
-          <label className="row" style={{ gap: 8, fontSize: 13, cursor: 'pointer' }}>
-            <input
-              type="checkbox"
-              checked={settings.defaultServerAutostart}
-              onChange={toggleAutostart}
-              style={{ accentColor: 'var(--accent)' }}
-            />
-            {t('server.autostart')}
-          </label>
         </div>
 
         {startError && (

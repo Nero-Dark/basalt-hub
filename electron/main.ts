@@ -13,13 +13,23 @@ import { registerChecksIpc } from './lib/checks';
 import { registerUpdaterIpc, autoCheckAndNotify } from './lib/updater';
 import { appIcon } from './lib/icon';
 import { tMain } from './lib/i18n';
+import { loadSettings, saveSettings } from './lib/store';
 
 let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let isQuitting = false;
 
+function destroyTray() {
+  if (tray) {
+    tray.destroy();
+    tray = null;
+  }
+}
+
+/** Create the tray only when the user enabled "minimize to tray". */
 function createTray() {
   if (tray) return;
+  if (!loadSettings().minimizeToTray) return;
   try {
     tray = new Tray(appIcon());
   } catch {
@@ -159,6 +169,14 @@ app.whenReady().then(() => {
       /* best effort */
     }
     return app.getLoginItemSettings().openAtLogin;
+  });
+
+  // minimize-to-tray toggle: persist the setting and apply it right away
+  ipcMain.handle('app:set-minimize-tray', (_e, open: boolean) => {
+    saveSettings({ minimizeToTray: open });
+    if (open) createTray();
+    else destroyTray();
+    return loadSettings().minimizeToTray;
   });
 
   createWindow();

@@ -9,6 +9,8 @@ export interface AppSettings {
   language: 'ru' | 'en';
   activatedModels: ActivatedModel[];
   defaultServerAutostart: boolean;
+  /** closing the window hides the app into the system tray instead of quitting */
+  minimizeToTray: boolean;
 }
 
 export interface ActivatedModel {
@@ -28,6 +30,7 @@ const defaults: AppSettings = {
   language: 'en',
   activatedModels: [],
   defaultServerAutostart: false,
+  minimizeToTray: true,
 };
 
 function settingsPath(): string {

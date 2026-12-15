@@ -32,6 +32,19 @@ export default function SettingsPage({
     setOpenAtLogin(Boolean(next));
   };
 
+  // server autostart lives in settings (moved from the Server page)
+  const toggleServerAutostart = async () => {
+    await window.basalt.saveSettings({ defaultServerAutostart: !settings.defaultServerAutostart });
+    onSettingsChanged();
+  };
+
+  const toggleMinimizeTray = async () => {
+    const next = await window.basalt.setMinimizeTray(!settings.minimizeToTray);
+    onSettingsChanged();
+    // settings.minimizeToTray follows via onSettingsChanged -> refreshSettings
+    void next;
+  };
+
   useEffect(() => {
     const off = window.basalt.onUpdateProgress((p) => {
       if (typeof p.percent === 'number') setUpdatePercent(p.percent);
@@ -182,15 +195,35 @@ export default function SettingsPage({
           <label className="row" style={{ gap: 8, fontSize: 13.5, cursor: 'pointer' }}>
             <input
               type="checkbox"
+              checked={settings.defaultServerAutostart}
+              onChange={toggleServerAutostart}
+              style={{ accentColor: 'var(--accent)' }}
+            />
+            {t('settings.autostartServer')}
+          </label>
+          <label className="row" style={{ gap: 8, fontSize: 13.5, cursor: 'pointer', marginTop: 10 }}>
+            <input
+              type="checkbox"
+              checked={settings.minimizeToTray}
+              onChange={toggleMinimizeTray}
+              style={{ accentColor: 'var(--accent)' }}
+            />
+            {t('settings.minimizeTray')}
+          </label>
+          {settings.minimizeToTray && (
+            <p className="muted" style={{ fontSize: 13, margin: '10px 0 0' }}>
+              {t('settings.trayHint')}
+            </p>
+          )}
+          <label className="row" style={{ gap: 8, fontSize: 13.5, cursor: 'pointer', marginTop: 10 }}>
+            <input
+              type="checkbox"
               checked={openAtLogin}
               onChange={toggleLoginItem}
               style={{ accentColor: 'var(--accent)' }}
             />
             {t('settings.autostartApp')}
           </label>
-          <p className="muted" style={{ fontSize: 13, margin: '10px 0 0' }}>
-            {t('settings.trayHint')}
-          </p>
         </div>
 
         <div className="card">

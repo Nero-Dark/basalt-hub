@@ -193,7 +193,6 @@ const D: Record<string, Entry> = {
   'server.start': ['▶ Start server', '▶ Запустить сервер'],
   'server.stop': ['⬛ Stop', '⬛ Остановить'],
   'server.openConsole': ['🌐 Open the Basalt web console', '🌐 Открыть веб-консоль Basalt'],
-  'server.autostart': ['Start the server when the app opens', 'Запускать сервер при открытии приложения'],
   'server.noModels': [
     'No model is enabled for the server — open the "Models" tab and enable at least one.',
     'Ни одна модель не включена в сервер — откройте вкладку «Модели» и включите хотя бы одну.',
@@ -478,13 +477,21 @@ const D: Record<string, Entry> = {
 
   // settings: behaviour
   'settings.behaviour': ['App behaviour', 'Поведение приложения'],
+  'settings.autostartServer': [
+    'Start the server when the app opens',
+    'Запускать сервер при открытии приложения',
+  ],
+  'settings.minimizeTray': [
+    'Minimize to the tray when the window is closed',
+    'Сворачивать в трей при закрытии окна',
+  ],
   'settings.autostartApp': [
     'Start the app at system startup',
     'Запускать приложение при старте системы',
   ],
   'settings.trayHint': [
-    'Closing the window hides the app to the tray — the server keeps running in the background.',
-    'При закрытии окна приложение сворачивается в трей — сервер продолжает работать в фоне.',
+    'The app keeps running in the background — the server stays up. Left-click the tray icon to show the window.',
+    'Приложение продолжает работать в фоне — сервер остаётся запущен. Клик по иконке в трее покажет окно.',
   ],
 };
 
