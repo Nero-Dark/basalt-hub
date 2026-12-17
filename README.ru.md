@@ -3,6 +3,8 @@
 [![Release](https://github.com/Nero-Dark/basalt-hub/actions/workflows/release.yml/badge.svg)](https://github.com/Nero-Dark/basalt-hub/actions/workflows/release.yml)
 [![CI](https://github.com/Nero-Dark/basalt-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/Nero-Dark/basalt-hub/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Последний релиз](https://img.shields.io/github/v/release/Nero-Dark/basalt-hub?display_name=tag&sort=semver)](https://github.com/Nero-Dark/basalt-hub/releases)
+[![Звёзды на GitHub](https://img.shields.io/github/stars/Nero-Dark/basalt-hub?style=social)](https://github.com/Nero-Dark/basalt-hub/stargazers)
 [![English](https://img.shields.io/badge/docs-English-lightgrey.svg)](README.md)
 
 **От установки до чата — в одном приложении.** Basalt Hub — десктопный компаньон для [Basalt](https://github.com/jesdga95/basalt), локального LLM-движка для GPU NVIDIA Blackwell: установка движка в один клик, скачивание моделей с проверкой, влезут ли они в ваше железо, управление сервером, нативный чат со стримингом и автоматическим сжатием контекста, готовые конфиги для Cline, Continue и Cursor — на Windows и Linux.
@@ -22,7 +24,7 @@
 | ![Чат](assets/screenshots/app-chat.png) | ![Помощь](assets/screenshots/app-help.png) |
 | **Чат со стримингом**: диалоги, параметры, статистика токенов | **Встроенная помощь**: пошаговая инструкция прямо в приложении |
 
-Ещё: [управление сервером](assets/screenshots/app-server.png) · в приложении есть вкладка «Помощь» (❓) с объяснением каждого шага простым языком.
+Ещё: [управление сервером](assets/screenshots/app-server.png) с мастером настройки и доступом по локальной сети, плюс вкладка «Помощь» (❓) с объяснением каждого шага простым языком.
 
 ## Установка
 

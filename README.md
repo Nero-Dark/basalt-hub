@@ -3,6 +3,8 @@
 [![Release](https://github.com/Nero-Dark/basalt-hub/actions/workflows/release.yml/badge.svg)](https://github.com/Nero-Dark/basalt-hub/actions/workflows/release.yml)
 [![CI](https://github.com/Nero-Dark/basalt-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/Nero-Dark/basalt-hub/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/Nero-Dark/basalt-hub?display_name=tag&sort=semver)](https://github.com/Nero-Dark/basalt-hub/releases)
+[![GitHub stars](https://img.shields.io/github/stars/Nero-Dark/basalt-hub?style=social)](https://github.com/Nero-Dark/basalt-hub/stargazers)
 [![Русский](https://img.shields.io/badge/docs-Русский-lightgrey.svg)](README.ru.md)
 
 **From install to chat in one app.** Basalt Hub is the desktop companion for [Basalt](https://github.com/jesdga95/basalt), the local LLM engine for NVIDIA Blackwell GPUs: one-click engine install, model downloads with fit checks for your hardware, server control, a native streaming chat with automatic context compaction, and copy-ready configs for Cline, Continue and Cursor — on Windows and Linux.
@@ -22,7 +24,7 @@ The app ships with a full **English / Russian / Spanish / Chinese** UI (English 
 | ![Chat](assets/screenshots/app-chat.png) | ![Help](assets/screenshots/app-help.png) |
 | **Streaming chat** with conversations, parameters and token stats | **Built-in help**: step-by-step guide right inside the app |
 
-More: [server control](assets/screenshots/app-server.png) · the app also has a built-in help tab (❓) explaining every step in plain language.
+More: [server control](assets/screenshots/app-server.png) with the tuning wizard and LAN sharing, plus a built-in help tab (❓) explaining every step in plain language.
 
 ## Install
 
