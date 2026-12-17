@@ -14,7 +14,7 @@ export interface AppSettings {
   port: number;
   /** engine --max-running: how many requests run at once (1..64, engine default 1) */
   maxRunning: number;
-  language: 'ru' | 'en';
+  language: 'ru' | 'en' | 'es' | 'zh';
   /** saved system-prompt presets managed on the chat page */
   prompts: PromptPreset[];
   activatedModels: ActivatedModel[];
