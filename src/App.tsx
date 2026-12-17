@@ -150,6 +150,99 @@ function UpdateBanner() {
   );
 }
 
+interface EngineUpdate {
+  installed: boolean;
+  version: string | null;
+  latest: string | null;
+  updateAvailable: boolean;
+}
+
+/** Shown on every page while the installed Basalt engine has a newer release on GitHub.
+ *  The action reuses the engine install flow of the Setup wizard (engine:install IPC). */
+function EngineUpdateBanner() {
+  const { t } = useI18n();
+  const [info, setInfo] = useState<EngineUpdate | null>(null);
+  const [dismissed, setDismissed] = useState(false);
+  const [stage, setStage] = useState<'idle' | 'running' | 'error'>('idle');
+  const [prog, setProg] = useState<{ stage: string; detail?: string; percent?: number } | null>(null);
+  const [error, setError] = useState('');
+
+  const check = useCallback(() => {
+    window.basalt
+      .checkEngineUpdate()
+      .then((u) => setInfo(u as EngineUpdate))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    // once per app start — the main process caches the GitHub check for an hour
+    check();
+    const off = window.basalt.onEngineProgress((p) => {
+      setProg(p);
+      if (p.stage === 'done') {
+        setStage('idle');
+        setInfo(null); // the update is in — confirm with a fresh check
+        check();
+      } else if (p.stage === 'error') {
+        setStage('error');
+        setError(p.detail ?? '');
+      } else if (p.stage === 'cancelled') {
+        setStage('idle');
+      }
+    });
+    return off;
+  }, [check]);
+
+  if (!info?.updateAvailable || !info.latest || !info.version || dismissed) return null;
+
+  const startUpdate = async () => {
+    setStage('running');
+    setError('');
+    setProg(null);
+    try {
+      const res = (await window.basalt.installEngine()) as { ok: boolean; cancelled?: boolean; error?: string };
+      // the outcome normally arrives through the engine:progress events above
+      if (!res.ok && !res.cancelled) {
+        setStage('error');
+        setError(res.error ?? '');
+      }
+    } catch {
+      setStage('error');
+    }
+  };
+
+  return (
+    <div className="update-banner">
+      <div style={{ flex: 1 }}>
+        <b>🧩 {t('engineUpdate.avail', info.latest, info.version)}</b>
+        {stage === 'running' && (
+          <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>
+            {prog?.detail || prog?.stage || t('engineUpdate.updating')}
+            {typeof prog?.percent === 'number' && ` — ${prog.percent}%`}
+          </div>
+        )}
+        {stage === 'error' && (
+          <div className="badge red" style={{ marginTop: 6 }}>{t('engineUpdate.failed', error)}</div>
+        )}
+      </div>
+      {stage === 'running' ? (
+        <button className="btn small danger" onClick={() => window.basalt.cancelEngineInstall()}>
+          {t('engineUpdate.cancel')}
+        </button>
+      ) : (
+        <>
+          <button className="btn primary small" onClick={startUpdate}>
+            {stage === 'error' ? t('engineUpdate.retry') : t('engineUpdate.btn')}
+          </button>
+          <button className="btn small" onClick={() => setDismissed(true)}>
+            {t('engineUpdate.later')}
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
 /** Shown on every page while the engine is down after repeated crashes. */
 function CrashBanner({ status, onGoServer }: { status: ServerStatus; onGoServer: () => void }) {
   const { t } = useI18n();
@@ -339,6 +432,7 @@ function AppInner() {
       </aside>
       <main className="content">
         <UpdateBanner />
+        <EngineUpdateBanner />
         <CrashBanner status={serverStatus} onGoServer={() => setPage('server')} />
         {page === 'setup' && (
           <SetupPage

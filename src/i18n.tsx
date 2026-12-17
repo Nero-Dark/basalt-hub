@@ -434,6 +434,15 @@ const D: Record<string, Entry> = {
     'Приложение само закроется и откроется окно установщика — просто следуй его шагам. Настройки и диалоги сохранятся.',
   ],
 
+  // engine update banner (a newer Basalt engine release exists)
+  'engineUpdate.avail': ['Basalt engine v{0} is available — you have v{1}.', 'Доступен движок Basalt v{0} — у вас v{1}.'],
+  'engineUpdate.btn': ['⬇ Update engine', '⬇ Обновить движок'],
+  'engineUpdate.updating': ['Updating engine…', 'Обновляю движок…'],
+  'engineUpdate.failed': ['Update failed: {0}', 'Не удалось обновить: {0}'],
+  'engineUpdate.retry': ['Retry', 'Повторить'],
+  'engineUpdate.cancel': ['Cancel', 'Отменить'],
+  'engineUpdate.later': ['Later', 'Позже'],
+
   // chat: conversation list (search, pin, rename, export)
   'chat.searchConvs': ['Search conversations…', 'Поиск по диалогам…'],
   'chat.noSearchResults': ['Nothing found', 'Ничего не найдено'],
