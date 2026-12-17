@@ -10,6 +10,7 @@ import HelpPage from './pages/HelpPage';
 import IntegrationsPage from './pages/IntegrationsPage';
 import ConsolePage from './pages/ConsolePage';
 import { I18nProvider, useI18n, LANGS, LANG_LABELS, type Lang } from './i18n';
+import { findChangelog } from './changelog';
 
 export type PageId = 'setup' | 'models' | 'chat' | 'server' | 'console' | 'integrations' | 'settings' | 'help';
 
@@ -265,16 +266,22 @@ function renderReleaseNotes(text: string): string {
 }
 
 /**
- * Shown once after the app itself was updated: fetches the latest GitHub
- * release of basalt-hub and renders its notes. Never blocks the user — when
- * the fetch fails (offline / rate-limited) the version is marked as seen and
- * the modal is skipped; the parent keeps a session flag so it never nags.
+ * Shown once after the app itself was updated. Prefers the bundled localized
+ * notes for the exact running version (instant, correct language, works
+ * offline); only versions without a bundled entry fall back to fetching the
+ * latest GitHub release of basalt-hub. Never blocks the user — when the
+ * fetch fails (offline / rate-limited) the version is marked as seen and the
+ * modal is skipped; the parent keeps a session flag so it never nags.
  */
 function WhatsNewModal({ appVersion, onDismiss }: { appVersion: string; onDismiss: () => void }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [release, setRelease] = useState<{ tag: string; body: string } | null>(null);
 
+  // bundled notes for this exact version — recomputed on every language switch
+  const bundled = findChangelog(appVersion, lang);
+
   useEffect(() => {
+    if (bundled) return; // nothing to fetch, the notes are already here
     let alive = true;
     fetch(RELEASES_API, { headers: { Accept: 'application/vnd.github+json' } })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`GitHub API: HTTP ${r.status}`))))
@@ -290,7 +297,7 @@ function WhatsNewModal({ appVersion, onDismiss }: { appVersion: string; onDismis
     return () => {
       alive = false;
     };
-  }, [appVersion, onDismiss]);
+  }, [appVersion, onDismiss, bundled]);
 
   const gotIt = () => {
     window.basalt.saveSettings({ lastSeenVersion: appVersion });
@@ -302,10 +309,12 @@ function WhatsNewModal({ appVersion, onDismiss }: { appVersion: string; onDismis
       <div className="modal-card">
         <h2 className="modal-title">
           {t('whatsnew.title')}
-          {release?.tag ? <span className="badge blue">{release.tag}</span> : null}
+          <span className="badge blue">{release?.tag ?? `v${appVersion}`}</span>
         </h2>
         <div className="modal-body markdown-body">
-          {release ? (
+          {bundled ? (
+            <div dangerouslySetInnerHTML={{ __html: renderReleaseNotes(bundled) }} />
+          ) : release ? (
             <div dangerouslySetInnerHTML={{ __html: renderReleaseNotes(release.body) }} />
           ) : (
             <div className="muted">{t('whatsnew.loading')}</div>
