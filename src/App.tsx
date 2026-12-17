@@ -9,7 +9,7 @@ import SettingsPage from './pages/SettingsPage';
 import HelpPage from './pages/HelpPage';
 import IntegrationsPage from './pages/IntegrationsPage';
 import ConsolePage from './pages/ConsolePage';
-import { I18nProvider, useI18n, type Lang } from './i18n';
+import { I18nProvider, useI18n, LANGS, LANG_LABELS, type Lang } from './i18n';
 
 export type PageId = 'setup' | 'models' | 'chat' | 'server' | 'console' | 'integrations' | 'settings' | 'help';
 
@@ -482,13 +482,13 @@ function AppInner() {
           ))}
         </nav>
         <div className="lang-switch">
-          {(['en', 'ru'] as Lang[]).map((l) => (
+          {LANGS.map((l) => (
             <button
               key={l}
               className={`lang-btn ${lang === l ? 'active' : ''}`}
               onClick={() => setLang(l)}
             >
-              {l.toUpperCase()}
+              {LANG_LABELS[l]}
             </button>
           ))}
         </div>
