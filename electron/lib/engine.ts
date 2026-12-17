@@ -174,30 +174,7 @@ async function extractArchive(file: string, kind: 'zip' | 'targz', destDir: stri
   });
 }
 
-/**
- * Merge the contents of src into dest. When src holds exactly one directory —
- * the single top-level folder every Basalt archive ships — that directory is
- * treated as the payload root. Same-name entries in dest are replaced;
- * everything else in dest (models, basalt_config.json, .venv) survives.
- * The caller extracts into src first, so both live on the same volume and
- * plain renames are safe.
- */
-export function mergeDir(src: string, dest: string): void {
-  const entries = fs.readdirSync(src);
-  let root = src;
-  if (entries.length === 1) {
-    const only = path.join(src, entries[0]);
-    if (fs.statSync(only).isDirectory()) root = only;
-  }
-  for (const e of fs.readdirSync(root)) {
-    const target = path.join(dest, e);
-    fs.rmSync(target, { recursive: true, force: true });
-    fs.renameSync(path.join(root, e), target);
-  }
-}
-
-/** If extraction produced a single top-level directory, flatten it into destDir
- * (used for the uv archive, which lands in a fresh empty temp dir). */
+/** If extraction produced a single top-level directory, flatten it into destDir. */
 function flattenSingleDir(destDir: string): void {
   const entries = fs.readdirSync(destDir);
   if (entries.length !== 1) return;
@@ -209,33 +186,7 @@ function flattenSingleDir(destDir: string): void {
   fs.rmSync(only, { recursive: true, force: true });
 }
 
-/** Remove .staging-* leftovers from an install that crashed mid-extract. */
-function cleanupStagingDirs(engineDir: string): void {
-  for (const e of fs.readdirSync(engineDir)) {
-    if (e.startsWith('.staging-')) fs.rmSync(path.join(engineDir, e), { recursive: true, force: true });
-  }
-}
-
-/** Remove leftover nested version folders (basalt-vX.Y.Z-platform-arch) from
- * update attempts made before the staging-merge fix — archives used to be
- * extracted straight into engineDir and stayed nested, because flattening
- * needs an empty directory. */
-export function cleanupStaleVersionDirs(engineDir: string): void {
-  for (const e of fs.readdirSync(engineDir, { withFileTypes: true })) {
-    if (e.isDirectory() && /^basalt-v\d+\.\d+\.\d+-(windows|linux)-(x64|arm64)$/.test(e.name)) {
-      fs.rmSync(path.join(engineDir, e.name), { recursive: true, force: true });
-    }
-  }
-}
-
-export interface EngineHooks {
-  /** Stop the running server before its files get replaced. Returns true when it was running. */
-  stopServerForUpdate?: () => boolean;
-  /** Restart the server after a successful update, if it was running before. */
-  restartServerAfterUpdate?: () => void;
-}
-
-export function registerEngineIpc(getWin: () => BrowserWindow | null, hooks?: EngineHooks) {
+export function registerEngineIpc(getWin: () => BrowserWindow | null) {
   ipcMain.handle('engine:status', () => getEngineStatus());
   ipcMain.handle('engine:gpu', () => checkGpu());
 
@@ -310,26 +261,12 @@ export function registerEngineIpc(getWin: () => BrowserWindow | null, hooks?: En
       );
       if (signal.aborted) throw new AbortError();
 
-      // 2. extract + merge. Archives ship a single top-level folder
-      // (basalt-vX.Y.Z-...); on an update engineDir is NOT empty, so the payload
-      // cannot be flattened in place — extract into a staging dir inside engineDir
-      // (same volume: renames stay cheap) and merge its contents into the root,
-      // replacing same-name files and preserving everything else (models,
-      // configs, .venv). The running engine holds file locks, so stop it first.
-      const wasRunning = hooks?.stopServerForUpdate?.() ?? false;
-      if (wasRunning) {
-        progress('extract', tMain('engine.stoppingServer'));
-        await new Promise((r) => setTimeout(r, 1500)); // let the kill settle and handles release
-      }
+      // 2. extract
       progress('extract', tMain('engine.extract'));
       fs.mkdirSync(engineDir, { recursive: true });
-      cleanupStagingDirs(engineDir);
-      const staging = path.join(engineDir, '.staging-' + Date.now());
-      await extractArchive(archivePath, asset.kind, staging);
-      mergeDir(staging, engineDir);
-      fs.rmSync(staging, { recursive: true, force: true });
+      await extractArchive(archivePath, asset.kind, engineDir);
+      flattenSingleDir(engineDir);
       fs.rmSync(archivePath, { force: true });
-      cleanupStaleVersionDirs(engineDir);
 
       const binPath = engineBinPath(engineDir);
       if (!binPath) throw new Error(tMain('engine.unpackError'));
@@ -389,7 +326,6 @@ export function registerEngineIpc(getWin: () => BrowserWindow | null, hooks?: En
 
       versionCache = null;
       progress('done', tMain('engine.done', rel.tag, engineDir), 100);
-      if (wasRunning) hooks?.restartServerAfterUpdate?.();
       return { ok: true, tag: rel.tag, dir: engineDir };
     } catch (err) {
       if ((err as Error).name === 'AbortError') {

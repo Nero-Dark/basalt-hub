@@ -148,17 +148,7 @@ function createWindow() {
 
 app.whenReady().then(() => {
   registerStoreIpc();
-  registerEngineIpc(() => win, {
-    // an engine update replaces files the running server holds open (bin, .venv) —
-    // stop it first; the Server tab state machine already knows how
-    stopServerForUpdate: () => {
-      const st = getServerState();
-      if (st === 'stopped' || st === 'error') return false;
-      stopServerQuiet(() => win);
-      return true;
-    },
-    restartServerAfterUpdate: () => startServerFromTray(() => win),
-  });
+  registerEngineIpc(() => win);
   registerModelsIpc(() => win);
   registerServerIpc(() => win);
   registerBenchIpc(() => win);

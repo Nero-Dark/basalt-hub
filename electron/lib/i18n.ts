@@ -12,7 +12,6 @@ const DICT: Record<string, [string, string, string, string]> = {
   'engine.downloadDetail': ['{0} — {1}/{2} GB · {3} MB/s', '{0} — {1} / {2} GB · {3} MB/s', '{0} — {1}/{2} GB · {3} MB/s', '{0} — {1}/{2} GB · {3} MB/s'],
   'engine.downloadDetailNoTotal': ['{0} — {1} GB · {2} MB/s', '{0} — {1} GB · {2} MB/s', '{0} — {1} GB · {2} MB/s', '{0} — {1} GB · {2} MB/s'],
   'engine.extract': ['Unpacking the archive…', 'Распаковываю архив…', 'Descomprimiendo el archivo…', '正在解压压缩包…'],
-  'engine.stoppingServer': ['Stopping the server…', 'Останавливаю сервер…', 'Deteniendo el servidor…', '正在停止服务器…'],
   'engine.unpackError': [
     'Extraction produced no bin/basalt — check the archive contents',
     'Распаковка не дала bin/basalt — проверьте содержимое архива',
