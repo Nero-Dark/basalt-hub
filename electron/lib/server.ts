@@ -329,6 +329,12 @@ async function sampleMetrics(): Promise<Record<string, unknown> | null> {
 }
 
 export function registerServerIpc(getWin: () => BrowserWindow | null) {
+  // upgrade path: an older build could leave LAN exposure on without any key
+  // (the key feature did not exist yet). Generate it now — before the window
+  // loads — so the LAN card can show it and the console can use it right away.
+  const s = loadSettings();
+  if (s.lanExpose && !s.lanApiKey) ensureLanKey();
+
   ipcMain.handle('server:status', () => statusPayload());
   ipcMain.handle('server:logs', () => getServerLogs());
   ipcMain.handle('server:metrics', () => sampleMetrics());

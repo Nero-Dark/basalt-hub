@@ -364,7 +364,13 @@ function AppInner() {
             goSetup={() => setPage('setup')}
           />
         )}
-        {page === 'console' && <ConsolePage serverStatus={serverStatus} goServer={() => setPage('server')} />}
+        {page === 'console' && (
+          <ConsolePage
+            serverStatus={serverStatus}
+            goServer={() => setPage('server')}
+            lanApiKey={settings && settings.lanExpose ? settings.lanApiKey : ''}
+          />
+        )}
         {page === 'integrations' && <IntegrationsPage settings={settings} serverStatus={serverStatus} />}
         {page === 'settings' && <SettingsPage settings={settings} onSettingsChanged={onSettingsChanged} />}
         {page === 'help' && <HelpPage />}

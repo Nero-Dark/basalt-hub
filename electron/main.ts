@@ -84,6 +84,9 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
+      // the embedded engine console is a <webview>; its preload seeds the LAN
+      // API key into the console page before the engine's own scripts run
+      webviewTag: true,
     },
   });
 

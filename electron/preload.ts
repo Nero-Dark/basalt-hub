@@ -1,4 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 type Unsub = () => void;
 
@@ -9,6 +11,10 @@ function on(channel: string, cb: (...args: any[]) => void): Unsub {
 }
 
 const api = {
+  // file URL of the embedded-console webview preload (seeds the LAN API key
+  // into the engine console page); rendered pages use it as <webview preload>
+  consolePreloadPath: pathToFileURL(path.join(__dirname, 'console-preload.js')).href,
+
   // store
   getSettings: () => ipcRenderer.invoke('store:get-settings'),
   saveSettings: (s: Record<string, unknown>) => ipcRenderer.invoke('store:save-settings', s),

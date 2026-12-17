@@ -5,9 +5,12 @@ import type { ServerStatus } from '../App';
 export default function ConsolePage({
   serverStatus,
   goServer,
+  lanApiKey,
 }: {
   serverStatus: ServerStatus;
   goServer: () => void;
+  /** LAN API key while LAN sharing is on ('' otherwise) — auto-filled into the console */
+  lanApiKey: string;
 }) {
   const t = useT();
   const [reloadKey, setReloadKey] = useState(0);
@@ -31,26 +34,38 @@ export default function ConsolePage({
     );
   }
 
-  const src = `http://127.0.0.1:${serverStatus.port}/`;
+  const base = `http://127.0.0.1:${serverStatus.port}/`;
+  // With LAN sharing on, the engine requires the API key on /v1/* even from
+  // localhost and the console shows a key prompt. The key belongs to this app,
+  // so it travels in the URL fragment: the webview preload seeds it into the
+  // console's sessionStorage before the engine's own scripts run. A fragment
+  // is never sent to the server, so the key stays out of request logs.
+  const src = lanApiKey ? `${base}#apikey=${encodeURIComponent(lanApiKey)}` : base;
   return (
     <div className="console-page">
       <div className="console-bar">
         <span className="muted" style={{ fontSize: 12.5 }}>
-          {src}
+          {base}
         </span>
+        {lanApiKey && (
+          <span className="muted" style={{ fontSize: 12 }}>
+            🔑 {t('console.keyAuto')}
+          </span>
+        )}
         <span className="spacer" />
         <button className="btn small" title={t('console.reload')} onClick={() => setReloadKey((k) => k + 1)}>
           🔄
         </button>
-        <button className="btn small" title={t('console.openExternal')} onClick={() => window.basalt.openExternal(src)}>
+        {/* open the clean URL externally — the key fragment must not leak into browser history */}
+        <button className="btn small" title={t('console.openExternal')} onClick={() => window.basalt.openExternal(base)}>
           ↗
         </button>
       </div>
-      <iframe
-        key={`${serverStatus.port}-${reloadKey}`}
+      <webview
+        key={`${serverStatus.port}-${reloadKey}-${lanApiKey}`}
         className="console-frame"
         src={src}
-        title="Basalt console"
+        preload={window.basalt.consolePreloadPath || undefined}
       />
     </div>
   );

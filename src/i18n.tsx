@@ -20,6 +20,7 @@ const D: Record<string, Entry> = {
   'console.goServer': ['Go to the "Server" tab', 'Открыть вкладку «Сервер»'],
   'console.reload': ['Reload the console', 'Перезагрузить консоль'],
   'console.openExternal': ['Open in the external browser', 'Открыть во внешнем браузере'],
+  'console.keyAuto': ['the API key is filled in automatically', 'API-ключ подставляется автоматически'],
   'nav.integrations': ['Integrations', 'Интеграции'],
   'nav.settings': ['Settings', 'Настройки'],
   'nav.help': ['Help', 'Помощь'],
@@ -264,8 +265,8 @@ const D: Record<string, Entry> = {
   'server.lanKeyHide': ['Hide', 'Скрыть'],
   'server.lanKeyNew': ['New key', 'Новый ключ'],
   'server.lanKeyNote': [
-    'Everything that calls the API (/v1/*) must send this key — phones, other PCs, and integrations on this computer (the snippets on the "Integrations" tab already include it). The web console asks for the key once and remembers it. After "New key" the old key stops working.',
-    'Всё, что ходит в API (/v1/*), должно передавать этот ключ — телефоны, другие ПК и интеграции на этом компьютере (сниппеты на вкладке «Интеграции» уже содержат его). Веб-консоль спросит ключ один раз и запомнит. После «Новый ключ» старый перестаёт действовать.',
+    'Everything that calls the API (/v1/*) must send this key — phones, other PCs, and integrations on this computer (the snippets on the "Integrations" tab already include it). The embedded console receives the key automatically; if you open the console in an external browser, paste the key there once. After "New key" the old key stops working.',
+    'Всё, что ходит в API (/v1/*), должно передавать этот ключ — телефоны, другие ПК и интеграции на этом компьютере (сниппеты на вкладке «Интеграции» уже содержат его). Встроенная консоль получает ключ автоматически; если откроешь консоль во внешнем браузере — вставишь ключ там один раз. После «Новый ключ» старый перестаёт действовать.',
   ],
 
   // settings
