@@ -973,7 +973,9 @@ export default function ChatPage({
           )}
           {visibleMessages.map(({ m, i }) => (
             <div key={i} style={{ display: 'contents' }}>
-              {i === sumDividerIdx && (
+              {/* the divider only exists when a compaction summary actually
+                  covers leading messages — sumDividerIdx 0 means "none" */}
+              {sumDividerIdx > 0 && i === sumDividerIdx && (
                 <div className="compact-divider" title={t('chat.compactHint')}>
                   {t('chat.compactDivider')}
                 </div>
