@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useT, useI18n, type Lang } from '../i18n';
+import { useT, useI18n, LANGS, LANG_FULL_LABELS } from '../i18n';
 import type { Settings } from '../App';
 
 export default function SettingsPage({
@@ -171,7 +171,7 @@ export default function SettingsPage({
         <div className="card">
           <h3>{t('lang.label')}</h3>
           <div className="row">
-            {(['en', 'ru'] as Lang[]).map((l) => (
+            {LANGS.map((l) => (
               <button
                 key={l}
                 className={`btn ${lang === l ? 'primary' : ''}`}
@@ -180,7 +180,7 @@ export default function SettingsPage({
                   onSettingsChanged();
                 }}
               >
-                {l === 'en' ? 'English' : 'Русский'}
+                {LANG_FULL_LABELS[l]}
               </button>
             ))}
           </div>
