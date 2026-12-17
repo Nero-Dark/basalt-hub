@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useT } from '../i18n';
+import { useI18n, useT } from '../i18n';
 import type { Settings } from '../App';
+
+/** Catalog strings carry English as the canonical value plus optional
+ *  per-language overrides (descriptionI18n & friends in catalog.ts). */
+type LocAlt = Partial<Record<'ru' | 'es' | 'zh', string>>;
+function locText(base: string, alt: LocAlt | undefined, lang: string): string {
+  if (!alt || lang === 'en') return base;
+  return alt[lang as 'ru' | 'es' | 'zh'] ?? base;
+}
 
 interface Pack {
   file: string;
@@ -16,13 +24,16 @@ interface CatalogModel {
   hfUrl: string;
   docsUrl: string;
   context: string;
+  contextI18n?: LocAlt;
   vision: boolean;
   video: boolean;
   moe: boolean;
   description: string;
+  descriptionI18n?: LocAlt;
   packs: Pack[];
   packsLive?: Pack[];
   manualNote?: string;
+  manualNoteI18n?: LocAlt;
 }
 
 interface DownloadState {
@@ -76,6 +87,7 @@ export default function ModelsPage({
   goSetup: () => void;
 }) {
   const t = useT();
+  const { lang } = useI18n();
   const [catalog, setCatalog] = useState<CatalogModel[] | null>(null);
   const [catalogError, setCatalogError] = useState('');
   const [selectedPack, setSelectedPack] = useState<Record<string, string>>({});
@@ -264,7 +276,7 @@ export default function ModelsPage({
                 {act && <span className="badge green">{t('models.inServer', act.alias)}</span>}
               </div>
               <div className="row" style={{ gap: 6 }}>
-                <span className="badge blue">{t('models.context', m.context)}</span>
+                <span className="badge blue">{t('models.context', locText(m.context, m.contextI18n, lang))}</span>
                 {m.vision && <span className="badge">{t('models.images')}</span>}
                 {m.video && <span className="badge">{t('models.video')}</span>}
                 {m.moe && <span className="badge">MoE</span>}
@@ -281,10 +293,10 @@ export default function ModelsPage({
                   Hugging Face ↗
                 </a>
               </div>
-              <div className="model-desc">{m.description}</div>
+              <div className="model-desc">{locText(m.description, m.descriptionI18n, lang)}</div>
 
               {m.manualNote ? (
-                <div className="badge yellow">⚠ {m.manualNote}</div>
+                <div className="badge yellow">⚠ {locText(m.manualNote, m.manualNoteI18n, lang)}</div>
               ) : (
                 <>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

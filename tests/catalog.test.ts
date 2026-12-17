@@ -54,4 +54,33 @@ describe('CATALOG data invariants', () => {
     expect(glm!.repo).toBe('');
     expect(glm!.packs).toEqual([]);
   });
+
+  it('every description exists in all four UI languages', () => {
+    // The base field is English; ru/es/zh live in descriptionI18n. A missing
+    // translation would silently show English to the user — catch it here.
+    for (const m of CATALOG) {
+      expect(m.description.length, m.id).toBeGreaterThan(0);
+      for (const lang of ['ru', 'es', 'zh'] as const) {
+        const v = m.descriptionI18n?.[lang];
+        expect(typeof v, `${m.id}/${lang}`).toBe('string');
+        expect((v ?? '').length, `${m.id}/${lang}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('localizes non-numeric context strings and manual notes', () => {
+    const numeric = /^[\d.,]+[KM]?$/;
+    for (const m of CATALOG) {
+      if (!numeric.test(m.context)) {
+        for (const lang of ['ru', 'es', 'zh'] as const) {
+          expect(m.contextI18n?.[lang], `${m.id}/context/${lang}`).toBeTruthy();
+        }
+      }
+      if (m.manualNote) {
+        for (const lang of ['ru', 'es', 'zh'] as const) {
+          expect(m.manualNoteI18n?.[lang], `${m.id}/manualNote/${lang}`).toBeTruthy();
+        }
+      }
+    }
+  });
 });
