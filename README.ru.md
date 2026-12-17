@@ -1,6 +1,7 @@
 # Basalt Hub
 
 [![Release](https://github.com/Nero-Dark/basalt-hub/actions/workflows/release.yml/badge.svg)](https://github.com/Nero-Dark/basalt-hub/actions/workflows/release.yml)
+[![CI](https://github.com/Nero-Dark/basalt-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/Nero-Dark/basalt-hub/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![English](https://img.shields.io/badge/docs-English-lightgrey.svg)](README.md)
 
