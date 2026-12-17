@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { loadSettings } from './store';
@@ -93,4 +94,14 @@ export async function runReadinessChecks(): Promise<{ ok: boolean; lines: CheckL
 
 export function registerChecksIpc() {
   ipcMain.handle('engine:checks', () => runReadinessChecks());
+  // total VRAM across GPUs + system RAM — the Models page turns these into
+  // "will this pack fit" hints, together with the activated-slot budget
+  ipcMain.handle('gpu:fit', async () => {
+    const gpu = await checkGpu();
+    return {
+      ok: gpu.ok,
+      vramMiBs: gpu.vramMiBs,
+      ramMiBs: Math.round(os.totalmem() / 1048576),
+    };
+  });
 }

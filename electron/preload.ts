@@ -44,6 +44,7 @@ const api = {
   // engine
   getEngineStatus: () => ipcRenderer.invoke('engine:status'),
   checkGpu: () => ipcRenderer.invoke('engine:gpu'),
+  gpuFit: () => ipcRenderer.invoke('gpu:fit'),
   checkEngineUpdate: () => ipcRenderer.invoke('engine:check-update'),
   installEngine: (opts?: { dir?: string }) => ipcRenderer.invoke('engine:install', opts),
   cancelEngineInstall: () => ipcRenderer.invoke('engine:cancel-install'),

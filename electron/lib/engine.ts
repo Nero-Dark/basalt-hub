@@ -117,8 +117,8 @@ export async function getEngineStatus(): Promise<EngineStatus> {
   };
 }
 
-/** Query nvidia-smi for a friendly GPU summary. */
-export async function checkGpu(): Promise<{ ok: boolean; gpus: string[]; raw?: string }> {
+/** Query nvidia-smi for a friendly GPU summary, including total VRAM per card in MiB. */
+export async function checkGpu(): Promise<{ ok: boolean; gpus: string[]; vramMiBs: number[]; raw?: string }> {
   const out = await runCapture(
     'nvidia-smi',
     ['--query-gpu=name,driver_version,memory.total', '--format=csv,noheader'],
@@ -127,13 +127,17 @@ export async function checkGpu(): Promise<{ ok: boolean; gpus: string[]; raw?: s
   );
   if (!out.trim()) {
     const out2 = await runCapture('nvidia-smi', [], os.homedir(), 15000);
-    return { ok: false, gpus: [], raw: out2.slice(0, 400) };
+    return { ok: false, gpus: [], vramMiBs: [], raw: out2.slice(0, 400) };
   }
   const gpus = out
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
-  return { ok: gpus.length > 0, gpus };
+  // third CSV field is memory.total, e.g. "16303 MiB"
+  const vramMiBs = gpus
+    .map((l) => parseFloat((l.split(',')[2] ?? '').trim()))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  return { ok: gpus.length > 0, gpus, vramMiBs };
 }
 
 function assetName(): { name: string; kind: 'zip' | 'targz' } | null {

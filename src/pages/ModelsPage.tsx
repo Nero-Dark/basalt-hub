@@ -45,6 +45,28 @@ function fmtSpeed(bps: number): string {
   return `${(bps / 1e6).toFixed(1)} MB/s`;
 }
 
+interface GpuFitInfo {
+  ok: boolean;
+  vramMiBs: number[];
+  ramMiBs: number;
+}
+
+type PackFit = 'fits' | 'part' | 'no';
+
+/**
+ * Verdict for one pack against this machine's memory: the whole pack in VRAM,
+ * partly spilled to RAM (MoE experts only — the engine caches them there), or
+ * simply too big. The 8% VRAM headroom covers the KV cache, the arena and the
+ * desktop; the RAM share leaves room for the OS.
+ */
+function packFit(size: number, vramBytes: number, ramBytes: number, moe: boolean): PackFit | null {
+  if (size <= 0 || vramBytes <= 0) return null;
+  const usable = vramBytes * 0.92;
+  if (size <= usable) return 'fits';
+  if (moe && size <= usable + ramBytes * 0.75) return 'part';
+  return 'no';
+}
+
 export default function ModelsPage({
   settings,
   onSettingsChanged,
@@ -66,6 +88,7 @@ export default function ModelsPage({
   const [visionDraft, setVisionDraft] = useState<'off' | 'dynamic' | 'gpu0' | 'cpu'>('off');
   const [formError, setFormError] = useState('');
   const [ffmpegNote, setFfmpegNote] = useState('');
+  const [gpuFit, setGpuFit] = useState<GpuFitInfo | null>(null);
 
   const eta = (received: number, total: number, speed: number): string => {
     if (total <= 0 || speed <= 0) return '';
@@ -115,6 +138,17 @@ export default function ModelsPage({
   }, []);
 
   const activated = useMemo(() => new Map(settings.activatedModels.map((m) => [m.file, m])), [settings.activatedModels]);
+
+  // memory facts for the per-pack fit hints (VRAM from nvidia-smi, RAM from the OS)
+  useEffect(() => {
+    window.basalt
+      .gpuFit()
+      .then((g) => setGpuFit(g as GpuFitInfo))
+      .catch(() => {});
+  }, []);
+
+  const vramBytes = gpuFit?.ok ? gpuFit.vramMiBs.reduce((a, b) => a + b, 0) * 1048576 : 0;
+  const ramBytes = gpuFit ? gpuFit.ramMiBs * 1048576 : 0;
 
   const startDownload = (m: CatalogModel) => {
     const file = selectedPack[m.id];
@@ -202,6 +236,12 @@ export default function ModelsPage({
       <h1 className="page-title">{t('models.title')}</h1>
       <p className="page-sub">{t('models.sub')}</p>
 
+      {gpuFit?.ok && gpuFit.vramMiBs.length > 0 && (
+        <p className="muted" style={{ fontSize: 13, marginTop: -8, marginBottom: 14 }}>
+          {t('models.memLine', Math.round(vramBytes / 1073741824), Math.round(ramBytes / 1073741824))}
+        </p>
+      )}
+
       {ffmpegNote && (
         <div className="badge yellow" style={{ marginBottom: 14 }}>
           {ffmpegNote}
@@ -248,22 +288,33 @@ export default function ModelsPage({
               ) : (
                 <>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    {packs.map((p) => (
-                      <label className={`pack-row ${selFile === p.file ? 'selected' : ''}`} key={p.file}>
-                        <input
-                          type="radio"
-                          name={`pack-${m.id}`}
-                          checked={selFile === p.file}
-                          onChange={() => setSelectedPack((prev) => ({ ...prev, [m.id]: p.file }))}
-                        />
-                        <span style={{ flex: 1 }}>{p.file}</span>
-                        <span className="muted">{p.label ?? fmtBytes(p.size)}</span>
-                        {downloaded.has(p.file) && <span className="badge green">{t('models.downloaded')}</span>}
-                        {p.recommended && !downloaded.has(p.file) && (
-                          <span className="badge blue">{t('models.recommended')}</span>
-                        )}
-                      </label>
-                    ))}
+                    {packs.map((p) => {
+                      const fit = packFit(p.size, vramBytes, ramBytes, m.moe);
+                      return (
+                        <label className={`pack-row ${selFile === p.file ? 'selected' : ''}`} key={p.file}>
+                          <input
+                            type="radio"
+                            name={`pack-${m.id}`}
+                            checked={selFile === p.file}
+                            onChange={() => setSelectedPack((prev) => ({ ...prev, [m.id]: p.file }))}
+                          />
+                          <span style={{ flex: 1 }}>{p.file}</span>
+                          <span className="muted">{p.label ?? fmtBytes(p.size)}</span>
+                          {fit && (
+                            <span
+                              className={`badge ${fit === 'fits' ? 'green' : fit === 'part' ? 'yellow' : 'red'}`}
+                              title={t('models.fitTitle')}
+                            >
+                              {fit === 'fits' ? t('models.fitFits') : fit === 'part' ? t('models.fitPart') : t('models.fitNo')}
+                            </span>
+                          )}
+                          {downloaded.has(p.file) && <span className="badge green">{t('models.downloaded')}</span>}
+                          {p.recommended && !downloaded.has(p.file) && (
+                            <span className="badge blue">{t('models.recommended')}</span>
+                          )}
+                        </label>
+                      );
+                    })}
                   </div>
 
                   {dl && !dl.error && (
