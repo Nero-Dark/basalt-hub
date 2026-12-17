@@ -603,6 +603,18 @@ const D: Record<string, Entry> = {
     '所有计算都在你的电脑上进行。消息、文件和聊天历史绝不会发送到任何地方——只有在下载引擎和模型时才需要互联网。',
   ],
 
+  // diagnostics (help page bug report)
+  'help.diagTitle': ['Diagnostics', 'Диагностика', 'Diagnóstico', '诊断'],
+  'help.diagDesc': [
+    'Collects app, system, GPU, engine and server information — without chat contents or API keys — and copies it to the clipboard. Paste it into a bug report.',
+    'Собирает сведения о приложении, системе, GPU, движке и сервере — без содержимого чатов и API-ключей — и копирует в буфер обмена. Вставьте это в баг-репорт.',
+    'Reúne información de la app, el sistema, la GPU, el motor y el servidor — sin chats ni claves de API — y la copia al portapapeles. Pégala en un informe de error.',
+    '收集应用、系统、GPU、引擎和服务器信息——不包含聊天内容和 API 密钥——并复制到剪贴板。请将其粘贴到错误报告中。',
+  ],
+  'help.diagCopy': ['Copy diagnostic report', 'Скопировать диагностический отчёт', 'Copiar el informe de diagnóstico', '复制诊断报告'],
+  'help.diagCopied': ['Copied to clipboard', 'Скопировано в буфер обмена', 'Copiado al portapapeles', '已复制到剪贴板'],
+  'help.diagFailed': ['Failed to copy the report', 'Не удалось скопировать отчёт', 'No se pudo copiar el informe', '复制报告失败'],
+
   // app updates
   'update.title': ['Update available', 'Доступно обновление', 'Actualización disponible', '有可用更新'],
   'update.desc': ['Version {0} is out — you have {1}.', 'Вышла версия {0} — у вас {1}.', 'Ya salió la versión {0} — tú tienes la {1}.', '{0} 版本已发布——你当前是 {1}。'],

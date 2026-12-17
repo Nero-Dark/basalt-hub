@@ -71,6 +71,11 @@ export function getServerState(): ServerState {
   return state;
 }
 
+/** Current state detail (error text etc.) — used by the diagnostic report. */
+export function getServerStateDetail(): string {
+  return stateDetail;
+}
+
 function setState(getWin: () => BrowserWindow | null, next: ServerState, detail = '') {
   state = next;
   stateDetail = detail;

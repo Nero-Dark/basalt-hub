@@ -12,6 +12,7 @@ import { registerConversationsIpc } from './lib/conversations';
 import { registerIntegrationsIpc } from './lib/integrations';
 import { registerFfmpegIpc } from './lib/ffmpeg';
 import { registerChecksIpc } from './lib/checks';
+import { registerDiagIpc } from './lib/diag';
 import { registerUpdaterIpc, autoCheckAndNotify } from './lib/updater';
 import { appIcon } from './lib/icon';
 import { tMain } from './lib/i18n';
@@ -158,6 +159,7 @@ app.whenReady().then(() => {
   registerIntegrationsIpc();
   registerFfmpegIpc(() => win);
   registerChecksIpc();
+  registerDiagIpc();
   registerUpdaterIpc(() => win);
 
   ipcMain.handle('app:open-external', (_e, url: string) => shell.openExternal(url));
