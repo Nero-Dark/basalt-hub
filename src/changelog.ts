@@ -17,6 +17,87 @@ export interface ChangelogEntry {
 
 const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.0.0',
+    notes: {
+      en: `### 🎉 1.0 — ready for daily use
+
+From zero to chat in one app: install the engine, download a model, talk to it, expose the API to your other devices — all through the UI, no terminal required.
+
+### 🛠 One-click repair
+
+A broken Python environment used to mean reading logs. Now the readiness check offers a **Repair** button: uv sync runs right inside the app, with progress and cancel. FFmpeg installs in one click too, and for drivers/CUDA the app opens the exact download page.
+
+### 🎛 Tuning wizard
+
+New **Tune my setup** button on the Server tab. Answer two questions — what you use the model for, and what you value more, speed or quality — and get per-model suggestions derived from your VRAM and RAM: KV quantization, context size, parallel requests, vision. Apply in one click. Vision is only ever upgraded, never silently disabled.
+
+### 🔒 LAN, but honest
+
+The Server card now shows what is really true: **0.0.0.0** when the engine is genuinely shared on your network, **127.0.0.1** when it is loopback-only. A "shared on LAN" badge, one-click-copy firewall rule — and a fail-closed key: if the key file cannot be written, the engine never goes on the network.
+
+### 🐛 Fixed
+
+Model descriptions now follow the UI language (all four), and fresh chats no longer show a fake "compacted into a summary" divider.`,
+      ru: `### 🎉 1.0 — готов к повседневной работе
+
+От нуля до чата в одном приложении: установи движок, скачай модель, общайся с ней, открой API для остальных устройств — всё через UI, без терминала.
+
+### 🛠 Починка в один клик
+
+Сломанное Python-окружение больше не заставит читать логи. Теперь проверка готовности предлагает кнопку **Repair**: uv sync запускается прямо в приложении, с прогрессом и отменой. FFmpeg ставится тоже в один клик, а для драйверов/CUDA приложение открывает нужную страницу загрузки.
+
+### 🎛 Мастер настройки
+
+Новая кнопка **Tune my setup** на вкладке Server. Ответь на два вопроса — для чего ты используешь модель и что важнее, скорость или качество — и получи предложения по каждой модели из твоих VRAM и RAM: квантование KV, размер контекста, параллельные запросы, зрение. Применить — один клик. Зрение только улучшается и никогда не выключается молча.
+
+### 🔒 LAN — но честно
+
+Карточка Server теперь показывает, что происходит на самом деле: **0.0.0.0**, когда движок реально открыт в сеть, и **127.0.0.1**, когда только локально. Бейдж «shared on LAN», правило для файрвола в один клик — и ключ в режиме fail-closed: если ключевой файл не записался, движок не выходит в сеть.
+
+### 🐛 Исправлено
+
+Описания моделей теперь следуют языку интерфейса (все четыре), и в новых чатах больше нет фальшивого разделителя «compacted into a summary».`,
+      es: `### 🎉 1.0 — listo para el uso diario
+
+De cero a chat en una sola app: instala el motor, descarga un modelo, chatea y expón la API a tus otros dispositivos — todo desde la UI, sin terminal.
+
+### 🛠 Reparación en un clic
+
+Un entorno de Python roto ya no exige leer logs. La comprobación de preparación ofrece ahora un botón **Repair**: uv sync se ejecuta dentro de la app, con progreso y cancelación. FFmpeg se instala en un clic, y para drivers/CUDA la app abre la página de descarga exacta.
+
+### 🎛 Asistente de ajuste
+
+Nuevo botón **Tune my setup** en la pestaña Server. Responde dos preguntas — para qué usas el modelo y qué valoras más, velocidad o calidad — y recibe sugerencias por modelo derivadas de tu VRAM y RAM: cuantización KV, contexto, peticiones en paralelo, visión. Se aplica en un clic. La visión solo se mejora; nunca se desactiva en silencio.
+
+### 🔒 LAN, pero honesta
+
+La tarjeta Server ahora muestra lo que es cierto: **0.0.0.0** cuando el motor realmente está compartido en tu red y **127.0.0.1** cuando solo es local. Insignia "shared on LAN", regla de firewall copiable en un clic — y una clave fail-closed: si el archivo de clave no se puede escribir, el motor nunca sale a la red.
+
+### 🐛 Corregido
+
+Las descripciones de los modelos ahora siguen el idioma de la UI (los cuatro), y los chats nuevos ya no muestran un divisor falso "compacted into a summary".`,
+      zh: `### 🎉 1.0 —— 可以放心天天用了
+
+一个应用从零到聊天：安装引擎、下载模型、直接对话、把 API 开放给其他设备——全部在 UI 里完成，不用终端。
+
+### 🛠 一键修复
+
+Python 环境坏了不用再翻日志。就绪检查现在提供 **Repair** 按钮：uv sync 直接在应用内运行，带进度和取消。FFmpeg 也是一键安装；驱动/CUDA 会打开对应的下载页面。
+
+### 🎛 调优向导
+
+Server 标签页新增 **Tune my setup** 按钮。回答两个问题——你用模型做什么、更看重速度还是质量——就能得到基于你的 VRAM 和 RAM 推导的每个模型的建议：KV 量化、上下文大小、并行请求、视觉。一键应用。视觉只会升级，绝不会悄悄关闭。
+
+### 🔒 LAN——但说实话
+
+Server 卡片现在显示真实情况：引擎真正共享到网络时是 **0.0.0.0**，仅本地时是 **127.0.0.1**。「shared on LAN」徽章、一键复制的防火墙规则——以及 fail-closed 密钥：密钥文件写不进去时，引擎绝不会进入网络。
+
+### 🐛 修复
+
+模型描述现在跟随界面语言（四种语言），新聊天不再显示假的「compacted into a summary」分隔条。`,
+    },
+  },
+  {
     version: '0.9.0',
     notes: {
       en: `### 🎯 Will it fit? Now you can tell before downloading

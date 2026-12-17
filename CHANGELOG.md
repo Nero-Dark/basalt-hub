@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Dates are the dates of the corresponding git tags.
 
+## [1.0.0] - 2026-12-17
+
+### Added
+
+- One-click repair on the readiness check: the Python environment is repaired in-app (uv sync) with progress and cancel; FFmpeg installs in one click; driver/CUDA lines link to the right download pages.
+- Tuning wizard on the Server tab: per-model KV quantization, context, parallelism and vision suggestions derived from VRAM/RAM, use case and priority. Apply saves the settings and restarts the engine; vision is only ever upgraded, never disabled.
+- LAN bind indicator: the Server card shows the real bind address (0.0.0.0 vs 127.0.0.1) with a "shared on LAN" badge, LAN URLs, a tray tooltip and a copy-ready firewall rule.
+
+### Security
+
+- LAN exposure fails closed: when the API key file cannot be written, the engine stays loopback-only instead of binding 0.0.0.0 without a key.
+- Settings IPC is whitelist-based: unknown keys (including prototype-pollution payloads) are dropped.
+
+### Fixed
+
+- Catalog model descriptions and context strings are localized in all four UI languages (they were Russian-only).
+- Chat: no bogus "compacted into a summary" divider in conversations without compaction.
+- Tuning: parallel-request tiers tolerate real nvidia-smi VRAM totals (a 16 GiB card reports 16303 MiB, not 16384).
+
 ## [0.9.0] - 2026-12-17
 
 ### Added
