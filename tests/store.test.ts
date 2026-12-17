@@ -1,0 +1,131 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import path from 'node:path';
+import fs from 'node:fs';
+
+vi.mock('electron', () => ({
+  __esModule: true,
+  app: {
+    getPath: vi.fn((key: string) => (key === 'userData' ? path.join(path.sep, 'userdata') : '')),
+  },
+}));
+
+vi.mock('node:fs', () => {
+  const fsMock = { readFileSync: vi.fn(), writeFileSync: vi.fn(), mkdirSync: vi.fn() };
+  return { __esModule: true, default: fsMock, ...fsMock };
+});
+
+const fm = vi.mocked(fs);
+const USER_DATA = path.join(path.sep, 'userdata');
+const SETTINGS_FILE = path.join(USER_DATA, 'settings.json');
+const DEFAULT_ENGINE_DIR = path.join(USER_DATA, 'engine');
+
+/**
+ * store.ts caches settings at module level — reload the module fresh
+ * for every test so no state leaks between cases.
+ */
+async function freshStore() {
+  vi.resetModules();
+  return await import('../electron/lib/store');
+}
+
+beforeEach(() => {
+  fm.readFileSync.mockReset();
+  fm.writeFileSync.mockReset();
+  fm.mkdirSync.mockReset();
+  fm.readFileSync.mockImplementation(() => {
+    throw new Error('ENOENT');
+  });
+});
+
+describe('loadSettings', () => {
+  it('falls back to defaults and derived dirs when no file exists', async () => {
+    const { loadSettings } = await freshStore();
+    const s = loadSettings();
+    expect(s.port).toBe(8080);
+    expect(s.language).toBe('en');
+    expect(s.maxRunning).toBe(1);
+    expect(s.prompts).toEqual([]);
+    expect(s.activatedModels).toEqual([]);
+    expect(s.lanExpose).toBe(false);
+    expect(s.lanApiKey).toBe('');
+    expect(s.minimizeToTray).toBe(true);
+    expect(s.defaultServerAutostart).toBe(false);
+    expect(s.engineDir).toBe(DEFAULT_ENGINE_DIR);
+    expect(s.modelsDir).toBe(path.join(DEFAULT_ENGINE_DIR, 'models'));
+  });
+
+  it('merges saved values over the defaults', async () => {
+    fm.readFileSync.mockReturnValue(JSON.stringify({ port: 9999, language: 'ru', lanExpose: true }));
+    const { loadSettings } = await freshStore();
+    const s = loadSettings();
+    expect(s.port).toBe(9999);
+    expect(s.language).toBe('ru');
+    expect(s.lanExpose).toBe(true);
+    expect(s.maxRunning).toBe(1); // default kept
+  });
+
+  it('derives modelsDir under an explicitly configured engineDir', async () => {
+    const engineDir = path.join(path.sep, 'custom', 'eng');
+    fm.readFileSync.mockReturnValue(JSON.stringify({ engineDir }));
+    const { loadSettings } = await freshStore();
+    const s = loadSettings();
+    expect(s.engineDir).toBe(engineDir);
+    expect(s.modelsDir).toBe(path.join(engineDir, 'models'));
+  });
+
+  it('treats corrupt JSON as no settings at all', async () => {
+    fm.readFileSync.mockReturnValue('{broken json');
+    const { loadSettings } = await freshStore();
+    expect(loadSettings().port).toBe(8080);
+  });
+
+  it('reads from the userData settings.json', async () => {
+    await freshStore();
+    const { loadSettings } = await freshStore();
+    loadSettings();
+    expect(fm.readFileSync).toHaveBeenCalledWith(SETTINGS_FILE, 'utf8');
+  });
+});
+
+describe('engineAuthHeaders', () => {
+  it('sends no header when LAN exposure is off', async () => {
+    const { engineAuthHeaders, saveSettings } = await freshStore();
+    saveSettings({ lanApiKey: 'K' }); // key exists but LAN is off
+    expect(engineAuthHeaders()).toEqual({});
+  });
+
+  it('sends a Bearer token when LAN is on and a key exists', async () => {
+    const { engineAuthHeaders, saveSettings } = await freshStore();
+    saveSettings({ lanExpose: true, lanApiKey: 'K' });
+    expect(engineAuthHeaders()).toEqual({ Authorization: 'Bearer K' });
+  });
+
+  it('sends no header when LAN is on but the key was never generated', async () => {
+    const { engineAuthHeaders } = await freshStore();
+    const { saveSettings } = await freshStore();
+    saveSettings({ lanExpose: true, lanApiKey: '' });
+    expect(engineAuthHeaders()).toEqual({});
+  });
+});
+
+describe('saveSettings', () => {
+  it('merges with current settings, persists to disk and updates the cache', async () => {
+    const store = await freshStore();
+    const next = store.saveSettings({ port: 1234, lanApiKey: 'K' });
+    expect(next.port).toBe(1234);
+    expect(next.lanApiKey).toBe('K');
+    expect(next.engineDir).toBe(DEFAULT_ENGINE_DIR);
+    expect(fm.mkdirSync).toHaveBeenCalledWith(USER_DATA, { recursive: true });
+    expect(fm.writeFileSync).toHaveBeenCalledTimes(1);
+    const [file, text] = fm.writeFileSync.mock.calls[0];
+    expect(file).toBe(SETTINGS_FILE);
+    expect(JSON.parse(String(text))).toMatchObject({ port: 1234, lanApiKey: 'K' });
+    // the in-memory cache is updated, not just the file
+    expect(store.loadSettings().port).toBe(1234);
+  });
+
+  it('getDataDir returns the userData dir', async () => {
+    const { getDataDir } = await freshStore();
+    expect(getDataDir()).toBe(USER_DATA);
+  });
+});
