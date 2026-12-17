@@ -91,6 +91,9 @@ const api = {
   // benchmark (soaked engine speed + GPU temperature test on the Server tab)
   benchRun: (durationSec?: number) => ipcRenderer.invoke('bench:run', durationSec),
   benchCancel: () => ipcRenderer.invoke('bench:cancel'),
+  // the test keeps running in the main process while this tab is unmounted —
+  // the UI re-attaches to its state (running / progress / last result) on mount
+  benchStatus: () => ipcRenderer.invoke('bench:status'),
   onBenchProgress: (cb: (p: {
     elapsedMs: number;
     runsDone: number;
@@ -98,6 +101,7 @@ const api = {
     gpuTemp?: number;
     gpuUtil?: number;
   }) => void) => on('bench:progress', cb),
+  onBenchDone: (cb: (r: Record<string, unknown>) => void) => on('bench:done', cb),
 
   // chat
   chatSend: (req: {

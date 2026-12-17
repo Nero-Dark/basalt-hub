@@ -57,6 +57,24 @@ const METRICS_POLL_MS = 2000;
 let benchRunning = false;
 let benchAbort = false;
 let benchAbortCtrl: AbortController | null = null;
+/**
+ * The main process owns the benchmark state: the Server tab is unmounted
+ * whenever the user switches pages, so the UI re-attaches to whatever is
+ * here instead of losing the running test or its result.
+ */
+let lastProgress: BenchProgress | null = null;
+let lastResult: BenchResult | null = null;
+
+export interface BenchStatus {
+  running: boolean;
+  progress: BenchProgress | null;
+  result: BenchResult | null;
+}
+
+/** Snapshot for the UI: is a test running, its latest progress, and the last finished result. */
+export function getBenchStatus(): BenchStatus {
+  return { running: benchRunning, progress: lastProgress, result: lastResult };
+}
 
 /** Stop a running benchmark; the in-flight run is aborted and partial results are kept. */
 export function cancelBenchmark(): void {
@@ -72,19 +90,16 @@ function emit(getWin: () => BrowserWindow | null, channel: string, payload: unkn
 export function registerBenchIpc(getWin: () => BrowserWindow | null) {
   ipcMain.handle('bench:run', async (_e, durationSec?: number): Promise<BenchResult> => {
     if (benchRunning) return { ok: false, error: tMain('bench.busy') };
-    benchRunning = true;
-    benchAbort = false;
-    try {
-      return await runBenchmark(getWin, durationSec);
-    } finally {
-      benchRunning = false;
-      benchAbortCtrl = null;
-    }
+    const result = await runBenchmark(getWin, durationSec);
+    // tell any mounted UI the test is over even if it missed the invoke reply
+    emit(getWin, 'bench:done', result);
+    return result;
   });
   ipcMain.handle('bench:cancel', () => {
     cancelBenchmark();
     return true;
   });
+  ipcMain.handle('bench:status', () => getBenchStatus());
 }
 
 /** Visible text of a stream chunk: answer content plus reasoning, if the model thinks. */
@@ -229,11 +244,33 @@ async function measureOnce(base: string, alias: string, signal: AbortSignal): Pr
 }
 
 /**
+ * Run a benchmark and remember its outcome for the UI (see getBenchStatus):
+ * progress resets when a test starts, the finished result replaces the old one.
+ */
+export async function runBenchmark(
+  getWin: () => BrowserWindow | null,
+  durationSec?: number,
+): Promise<BenchResult> {
+  benchAbort = false;
+  benchRunning = true;
+  lastProgress = null;
+  lastResult = null;
+  try {
+    const result = await measureSoak(getWin, durationSec);
+    lastResult = result;
+    return result;
+  } finally {
+    benchRunning = false;
+    benchAbortCtrl = null;
+  }
+}
+
+/**
  * Measure the local engine under sustained load: runs the same fixed workload
  * back-to-back until the duration budget is spent, polling GPU metrics the
  * whole time, then averages everything. Self-contained — no server internals.
  */
-export async function runBenchmark(
+async function measureSoak(
   getWin: () => BrowserWindow | null,
   durationSec?: number,
 ): Promise<BenchResult> {
@@ -272,13 +309,15 @@ export async function runBenchmark(
   };
   const emitProgress = () => {
     const last = gpuSamples[gpuSamples.length - 1];
-    emit(getWin, 'bench:progress', {
+    const p: BenchProgress = {
       elapsedMs: Date.now() - t0,
       runsDone: runs.length,
       lastTokPerSec,
       gpuTemp: last?.temp,
       gpuUtil: last?.util,
-    } satisfies BenchProgress);
+    };
+    lastProgress = p;
+    emit(getWin, 'bench:progress', p);
   };
 
   // baseline sample before the load starts, then poll while the test runs

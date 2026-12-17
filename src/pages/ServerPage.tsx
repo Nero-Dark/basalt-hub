@@ -32,6 +32,13 @@ interface BenchProgress {
   gpuUtil?: number;
 }
 
+/** State snapshot returned by benchStatus() when the tab re-mounts. */
+interface BenchStatusSnapshot {
+  running: boolean;
+  progress: BenchProgress | null;
+  result: BenchResult | null;
+}
+
 function classifyError(detail: string, logs: string[]): ErrorKind {
   const text = `${detail}\n${logs.slice(-40).join('\n')}`.toLowerCase();
   if (/eaddrinuse|address already in use|only one usage of each socket|port .*in use|bind/.test(text)) return 'port';
@@ -99,6 +106,37 @@ export default function ServerPage({
   useEffect(() => {
     const off = window.basalt.onBenchProgress((p) => setBenchProgress(p));
     return () => off();
+  }, []);
+
+  // The test runs in the main process and this tab is unmounted on every page
+  // switch — re-attach to its state on mount so neither a running test nor a
+  // finished result is lost, and catch the finish event if it lands while away.
+  useEffect(() => {
+    let alive = true;
+    window.basalt
+      .benchStatus()
+      .then((st) => {
+        if (!alive) return;
+        const s = st as BenchStatusSnapshot;
+        if (s.running) {
+          setBenchRunning(true);
+          if (s.progress) setBenchProgress(s.progress);
+        } else if (s.result) {
+          setBenchResult(s.result as BenchResult);
+        }
+      })
+      .catch(() => {
+        /* status is best-effort; a fresh run still works */
+      });
+    const off = window.basalt.onBenchDone((r) => {
+      setBenchRunning(false);
+      setBenchProgress(null);
+      setBenchResult(r as unknown as BenchResult);
+    });
+    return () => {
+      alive = false;
+      off();
+    };
   }, []);
 
   useEffect(() => {
