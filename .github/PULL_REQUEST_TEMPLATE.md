@@ -18,6 +18,7 @@
 
 ## Checklist
 
+- [ ] `npm test` passes
 - [ ] Tested with `npm run dev` (and `npm start` if the change affects the production build)
 - [ ] All user-visible strings added in `src/i18n.tsx` in **all 4 languages** (EN / RU / ES / ZH)
 - [ ] No engine or models bundled — the app must keep downloading them from the official Basalt releases and Hugging Face

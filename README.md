@@ -90,6 +90,7 @@ Grab the installer for your platform from the [releases page](https://github.com
 npm install
 npm run dev     # development: Vite + Electron with hot reload
 npm start       # production build and run
+npm test        # unit tests (vitest, electron/lib logic)
 npm run dist    # installer for the current OS (output in release/)
 ```
 

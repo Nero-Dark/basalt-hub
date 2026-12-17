@@ -14,6 +14,7 @@ Requirements: [Node.js](https://nodejs.org/) 22 and npm.
 npm install       # install dependencies
 npm run dev       # development: Vite + Electron with hot reload
 npm start         # production build and run locally
+npm test          # unit tests (vitest) for the electron/lib logic
 npm run dist      # build the installer for the current OS (output in release/)
 ```
 
@@ -39,7 +40,7 @@ Renderer code lives in `src/`, anything that touches the OS, the filesystem, the
 
 - **Match the existing patterns.** The codebase is TypeScript + React with plain function components; look at a neighboring page or module and follow its style rather than introducing new abstractions.
 - **All user-visible strings must be translated.** Every string a user can see has to be added to `src/i18n.tsx` in **all four languages**: English, Russian, Spanish and Chinese. Each key maps to a 4-tuple in `[en, ru, es, zh]` order. Never hardcode UI text in a component.
-- **Test before you PR.** Run `npm run dev` and exercise the change end to end (setup flow, model pages, chat, server tab, settings). A PR that was never launched is very likely to be rejected.
+- **Test before you PR.** Keep `npm test` green, and run `npm run dev` to exercise the change end to end (setup flow, model pages, chat, server tab, settings). A PR that was never launched is very likely to be rejected.
 - **Keep the app's data-local promise.** The app sends no user data to third parties and never leaks prompt contents; don't add telemetry or external calls without an explicit discussion in the issue first.
 
 ## Reporting bugs

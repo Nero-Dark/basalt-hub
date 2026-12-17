@@ -90,6 +90,7 @@
 npm install
 npm run dev     # разработка: Vite + Electron с hot-reload
 npm start       # продакшн-сборка и запуск
+npm test        # юнит-тесты (vitest, логика electron/lib)
 npm run dist    # установщики для текущей ОС (папка release/)
 ```
 
