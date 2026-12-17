@@ -240,7 +240,7 @@ export function registerChatIpc(getWin: () => BrowserWindow | null) {
 
       // tidy the raw model output into a title
       const title = res.text
-        .replace(/^[\s"«””'`]+|[\s"«””'`.,;:]+$/g, '')
+        .replace(/^[\s"«»“”'`]+|[\s"«»“”'`.,;:]+$/g, '')
         .replace(/\s+/g, ' ')
         .slice(0, 60)
         .trim();
