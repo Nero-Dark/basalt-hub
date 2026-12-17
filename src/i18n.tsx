@@ -443,6 +443,11 @@ const D: Record<string, Entry> = {
   'engineUpdate.cancel': ['Cancel', 'Отменить'],
   'engineUpdate.later': ['Later', 'Позже'],
 
+  // "what's new" modal (shown after the app itself was updated)
+  'whatsnew.title': ["What's new", 'Что нового'],
+  'whatsnew.loading': ['Loading release notes…', 'Загружаю заметки к релизу…'],
+  'whatsnew.gotIt': ['Got it', 'Понятно'],
+
   // chat: conversation list (search, pin, rename, export)
   'chat.searchConvs': ['Search conversations…', 'Поиск по диалогам…'],
   'chat.noSearchResults': ['Nothing found', 'Ничего не найдено'],

@@ -17,6 +17,8 @@ export interface AppSettings {
   lanExpose: boolean;
   /** API key required by /v1/* while LAN exposure is on ('' = not generated yet) */
   lanApiKey: string;
+  /** app version whose "what's new" release notes were already shown ('' = never) */
+  lastSeenVersion: string;
 }
 
 export interface ActivatedModel {
@@ -40,6 +42,7 @@ const defaults: AppSettings = {
   minimizeToTray: true,
   lanExpose: false,
   lanApiKey: '',
+  lastSeenVersion: '',
 };
 
 function settingsPath(): string {

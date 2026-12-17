@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { marked } from 'marked';
+import DOMPurify from 'dompurify';
 import SetupPage from './pages/SetupPage';
 import ModelsPage from './pages/ModelsPage';
 import ChatPage from './pages/ChatPage';
@@ -33,6 +35,8 @@ export interface Settings {
   lanExpose: boolean;
   /** API key required by /v1/* while LAN exposure is on ('' = not generated yet) */
   lanApiKey: string;
+  /** app version whose "what's new" release notes were already shown ('' = never) */
+  lastSeenVersion: string;
 }
 
 export interface ServerStatus {
@@ -243,6 +247,72 @@ function EngineUpdateBanner() {
   );
 }
 
+const RELEASES_API = 'https://api.github.com/repos/Nero-Dark/basalt-hub/releases/latest';
+
+marked.setOptions({ gfm: true, breaks: true });
+
+/** Release notes are untrusted HTML source: parse markdown, then sanitize before inject (same as ChatPage). */
+function renderReleaseNotes(text: string): string {
+  return DOMPurify.sanitize(marked.parse(text, { async: false }) as string);
+}
+
+/**
+ * Shown once after the app itself was updated: fetches the latest GitHub
+ * release of basalt-hub and renders its notes. Never blocks the user — when
+ * the fetch fails (offline / rate-limited) the version is marked as seen and
+ * the modal is skipped; the parent keeps a session flag so it never nags.
+ */
+function WhatsNewModal({ appVersion, onDismiss }: { appVersion: string; onDismiss: () => void }) {
+  const { t } = useI18n();
+  const [release, setRelease] = useState<{ tag: string; body: string } | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetch(RELEASES_API, { headers: { Accept: 'application/vnd.github+json' } })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`GitHub API: HTTP ${r.status}`))))
+      .then((rel: { tag_name?: string; body?: string }) => {
+        if (alive) setRelease({ tag: rel.tag_name ?? '', body: rel.body ?? '' });
+      })
+      .catch(() => {
+        if (!alive) return;
+        // offline or rate-limited: mark the version as seen so the user is never blocked
+        window.basalt.saveSettings({ lastSeenVersion: appVersion });
+        onDismiss();
+      });
+    return () => {
+      alive = false;
+    };
+  }, [appVersion, onDismiss]);
+
+  const gotIt = () => {
+    window.basalt.saveSettings({ lastSeenVersion: appVersion });
+    onDismiss();
+  };
+
+  return (
+    <div className="modal-overlay">
+      <div className="modal-card">
+        <h2 className="modal-title">
+          {t('whatsnew.title')}
+          {release?.tag ? <span className="badge blue">{release.tag}</span> : null}
+        </h2>
+        <div className="modal-body markdown-body">
+          {release ? (
+            <div dangerouslySetInnerHTML={{ __html: renderReleaseNotes(release.body) }} />
+          ) : (
+            <div className="muted">{t('whatsnew.loading')}</div>
+          )}
+        </div>
+        <div className="row" style={{ justifyContent: 'flex-end' }}>
+          <button className="btn primary" onClick={gotIt}>
+            {t('whatsnew.gotIt')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** Shown on every page while the engine is down after repeated crashes. */
 function CrashBanner({ status, onGoServer }: { status: ServerStatus; onGoServer: () => void }) {
   const { t } = useI18n();
@@ -273,6 +343,9 @@ function AppInner() {
   const [serverStatus, setServerStatus] = useState<ServerStatus>({ state: 'stopped', detail: '', port: 8080 });
   // engine installed + Python env ready + a suitable GPU → the Setup wizard is no longer needed
   const [setupDone, setSetupDone] = useState(false);
+  // session flag: the "what's new" modal appears at most once per app start
+  const [whatsNewDone, setWhatsNewDone] = useState(false);
+  const dismissWhatsNew = useCallback(() => setWhatsNewDone(true), []);
 
   const refreshSettings = useCallback(async () => {
     const s = (await window.basalt.getSettings()) as Settings;
@@ -469,6 +542,11 @@ function AppInner() {
         {page === 'settings' && <SettingsPage settings={settings} onSettingsChanged={onSettingsChanged} />}
         {page === 'help' && <HelpPage />}
       </main>
+      {!whatsNewDone &&
+        window.basalt?.appVersion &&
+        settings.lastSeenVersion !== window.basalt.appVersion && (
+          <WhatsNewModal appVersion={window.basalt.appVersion} onDismiss={dismissWhatsNew} />
+        )}
     </div>
   );
 }
