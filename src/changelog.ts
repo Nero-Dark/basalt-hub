@@ -17,6 +17,87 @@ export interface ChangelogEntry {
 
 const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.9.0',
+    notes: {
+      en: `### 🎯 Will it fit? Now you can tell before downloading
+
+The Models tab compares every pack against your machine: **fits VRAM**, **partly in RAM** (MoE experts fall back to RAM — works, but slower) or **too big**. The top line shows your VRAM + RAM totals.
+
+### 🧠 See where the model really lives
+
+New **Memory layout** card on the Server tab: VRAM used by the engine, GiB of MoE experts sitting in RAM, KV-cache quantization — with an honest verdict and a spill warning.
+
+### 🛠 Diagnostic report in one click
+
+**Help → Copy diagnostic report**: app, OS, GPU, engine, server logs and settings as a single text — perfect for bug reports. API keys stay masked and prompt contents never leave the machine.
+
+### 🔌 Connect your code editor
+
+The Integrations tab gains **Cline**, **Continue** and **Cursor**: verified setup steps and copy-ready configs for the local OpenAI-compatible endpoint.
+
+### 💬 Long chats no longer hit the context wall
+
+When a conversation approaches the model's context limit, older messages are compacted into a summary automatically. The full history stays in the chat and on disk — only what is sent to the model shrinks.`,
+      ru: `### 🎯 Влезет ли? Теперь видно до скачивания
+
+Вкладка Models сравнивает каждую упаковку с твоей машиной: **влезет в VRAM**, **частично в RAM** (MoE-эксперты уходят в RAM — работает, но медленнее) или **не хватит памяти**. Сверху — сколько у тебя VRAM + RAM.
+
+### 🧠 Видно, где реально живёт модель
+
+Новая карточка **Memory layout** на вкладке Server: сколько VRAM занято движком, сколько GiB MoE-экспертов в RAM, квантование KV-кэша — с честным вердиктом и предупреждением о spill.
+
+### 🛠 Диагностика в один клик
+
+**Help → Copy diagnostic report**: приложение, ОС, GPU, движок, логи сервера и настройки одним текстом — идеально для баг-репортов. Ключи замаскированы, содержимое промптов никуда не уходит.
+
+### 🔌 Подключи свой редактор
+
+На вкладке интеграций появились **Cline**, **Continue** и **Cursor**: проверенные шаги настройки и копируемые конфиги для локального OpenAI-совместимого эндпоинта.
+
+### 💬 Длинные чаты больше не упираются в контекст
+
+Когда диалог приближается к лимиту контекста модели, старые сообщения автоматически сворачиваются в резюме. Полная история остаётся в чате и на диске — сжимается только то, что уходит модели.`,
+      es: `### 🎯 ¿Cabrá? Ahora se sabe antes de descargar
+
+La pestaña Models compara cada paquete con tu equipo: **cabe en la VRAM**, **parcial en RAM** (los expertos MoE pasan a la RAM: funciona, pero más lento) o **no cabe**. Arriba se muestran tus totales de VRAM + RAM.
+
+### 🧠 Dónde vive realmente el modelo
+
+Nueva tarjeta **Memory layout** en la pestaña Server: VRAM usada por el motor, GiB de expertos MoE en la RAM y cuantización del KV, con un veredicto honesto y aviso de spill.
+
+### 🛠 Diagnóstico en un clic
+
+**Help → Copy diagnostic report**: app, SO, GPU, motor, logs del servidor y ajustes en un solo texto — perfecto para reportar errores. Las claves quedan enmascaradas y el contenido de los prompts nunca sale del equipo.
+
+### 🔌 Conecta tu editor de código
+
+La pestaña de integraciones añade **Cline**, **Continue** y **Cursor**: pasos verificados y configs listas para copiar del endpoint local compatible con OpenAI.
+
+### 💬 Los chats largos ya no chocan con el límite de contexto
+
+Cuando una conversación se acerca al límite de contexto del modelo, los mensajes antiguos se compactan automáticamente en un resumen. El historial completo queda en el chat y en el disco; solo se reduce lo que se envía al modelo.`,
+      zh: `### 🎯 放得下吗？下载前就知道
+
+Models 标签页会把每个安装包与你的机器对比：**显存放得下**、**部分进 RAM**（MoE 专家落入 RAM——能用，但较慢）或**放不下**。顶部显示你的显存 + 内存总量。
+
+### 🧠 模型到底住在哪里
+
+Server 标签页新增 **Memory layout** 卡片：引擎占用的显存、多少 GiB MoE 专家在 RAM、KV 缓存量化——附诚实结论和 spill 警告。
+
+### 🛠 一键诊断报告
+
+**Help → Copy diagnostic report**：应用、系统、GPU、引擎、服务器日志和设置合成一段文本——报错求助必备。密钥自动掩码，提示词内容绝不离开本机。
+
+### 🔌 连接你的代码编辑器
+
+集成标签页新增 **Cline**、**Continue** 和 **Cursor**：经文档核实的配置步骤和可复制的配置，指向本地 OpenAI 兼容端点。
+
+### 💬 长聊不再撞上下文上限
+
+当对话接近模型上下文上限时，旧消息会自动压缩为摘要。完整历史保留在聊天和磁盘里——只有发给模型的部分会缩小。`,
+    },
+  },
+  {
     version: '0.8.1',
     notes: {
       en: `### ⚡ Benchmark: now a real soak test
