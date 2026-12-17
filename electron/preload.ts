@@ -1,8 +1,27 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 type Unsub = () => void;
+
+/**
+ * The running app version. The preload's `electron` module does not expose
+ * `app` (verified with sandbox:false — the renderer-side surface has only
+ * contextBridge/ipcRenderer/webFrame/...), and app.getVersion() itself just
+ * reads the version from package.json, so read the file directly. Returns ''
+ * on any failure — the renderer treats that as "no update notes to show".
+ */
+function readAppVersion(): string {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8')) as {
+      version?: string;
+    };
+    return pkg.version ?? '';
+  } catch {
+    return '';
+  }
+}
 
 function on(channel: string, cb: (...args: any[]) => void): Unsub {
   const listener = (_e: unknown, ...args: any[]) => cb(...args);
@@ -11,6 +30,9 @@ function on(channel: string, cb: (...args: any[]) => void): Unsub {
 }
 
 const api = {
+  // running app version as a plain string (contextBridge supports plain values)
+  appVersion: readAppVersion(),
+
   // file URL of the embedded-console webview preload (seeds the LAN API key
   // into the engine console page); rendered pages use it as <webview preload>
   consolePreloadPath: pathToFileURL(path.join(__dirname, 'console-preload.js')).href,

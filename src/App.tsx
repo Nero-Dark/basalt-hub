@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { marked } from 'marked';
+import DOMPurify from 'dompurify';
 import SetupPage from './pages/SetupPage';
 import ModelsPage from './pages/ModelsPage';
 import ChatPage from './pages/ChatPage';
@@ -41,6 +43,8 @@ export interface Settings {
   lanExpose: boolean;
   /** API key required by /v1/* while LAN exposure is on ('' = not generated yet) */
   lanApiKey: string;
+  /** app version whose "what's new" release notes were already shown ('' = never) */
+  lastSeenVersion: string;
 }
 
 export interface ServerStatus {
@@ -158,6 +162,165 @@ function UpdateBanner() {
   );
 }
 
+interface EngineUpdate {
+  installed: boolean;
+  version: string | null;
+  latest: string | null;
+  updateAvailable: boolean;
+}
+
+/** Shown on every page while the installed Basalt engine has a newer release on GitHub.
+ *  The action reuses the engine install flow of the Setup wizard (engine:install IPC). */
+function EngineUpdateBanner() {
+  const { t } = useI18n();
+  const [info, setInfo] = useState<EngineUpdate | null>(null);
+  const [dismissed, setDismissed] = useState(false);
+  const [stage, setStage] = useState<'idle' | 'running' | 'error'>('idle');
+  const [prog, setProg] = useState<{ stage: string; detail?: string; percent?: number } | null>(null);
+  const [error, setError] = useState('');
+
+  const check = useCallback(() => {
+    window.basalt
+      .checkEngineUpdate()
+      .then((u) => setInfo(u as EngineUpdate))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    // once per app start — the main process caches the GitHub check for an hour
+    check();
+    const off = window.basalt.onEngineProgress((p) => {
+      setProg(p);
+      if (p.stage === 'done') {
+        setStage('idle');
+        setInfo(null); // the update is in — confirm with a fresh check
+        check();
+      } else if (p.stage === 'error') {
+        setStage('error');
+        setError(p.detail ?? '');
+      } else if (p.stage === 'cancelled') {
+        setStage('idle');
+      }
+    });
+    return off;
+  }, [check]);
+
+  if (!info?.updateAvailable || !info.latest || !info.version || dismissed) return null;
+
+  const startUpdate = async () => {
+    setStage('running');
+    setError('');
+    setProg(null);
+    try {
+      const res = (await window.basalt.installEngine()) as { ok: boolean; cancelled?: boolean; error?: string };
+      // the outcome normally arrives through the engine:progress events above
+      if (!res.ok && !res.cancelled) {
+        setStage('error');
+        setError(res.error ?? '');
+      }
+    } catch {
+      setStage('error');
+    }
+  };
+
+  return (
+    <div className="update-banner">
+      <div style={{ flex: 1 }}>
+        <b>🧩 {t('engineUpdate.avail', info.latest, info.version)}</b>
+        {stage === 'running' && (
+          <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>
+            {prog?.detail || prog?.stage || t('engineUpdate.updating')}
+            {typeof prog?.percent === 'number' && ` — ${prog.percent}%`}
+          </div>
+        )}
+        {stage === 'error' && (
+          <div className="badge red" style={{ marginTop: 6 }}>{t('engineUpdate.failed', error)}</div>
+        )}
+      </div>
+      {stage === 'running' ? (
+        <button className="btn small danger" onClick={() => window.basalt.cancelEngineInstall()}>
+          {t('engineUpdate.cancel')}
+        </button>
+      ) : (
+        <>
+          <button className="btn primary small" onClick={startUpdate}>
+            {stage === 'error' ? t('engineUpdate.retry') : t('engineUpdate.btn')}
+          </button>
+          <button className="btn small" onClick={() => setDismissed(true)}>
+            {t('engineUpdate.later')}
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+const RELEASES_API = 'https://api.github.com/repos/Nero-Dark/basalt-hub/releases/latest';
+
+marked.setOptions({ gfm: true, breaks: true });
+
+/** Release notes are untrusted HTML source: parse markdown, then sanitize before inject (same as ChatPage). */
+function renderReleaseNotes(text: string): string {
+  return DOMPurify.sanitize(marked.parse(text, { async: false }) as string);
+}
+
+/**
+ * Shown once after the app itself was updated: fetches the latest GitHub
+ * release of basalt-hub and renders its notes. Never blocks the user — when
+ * the fetch fails (offline / rate-limited) the version is marked as seen and
+ * the modal is skipped; the parent keeps a session flag so it never nags.
+ */
+function WhatsNewModal({ appVersion, onDismiss }: { appVersion: string; onDismiss: () => void }) {
+  const { t } = useI18n();
+  const [release, setRelease] = useState<{ tag: string; body: string } | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetch(RELEASES_API, { headers: { Accept: 'application/vnd.github+json' } })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`GitHub API: HTTP ${r.status}`))))
+      .then((rel: { tag_name?: string; body?: string }) => {
+        if (alive) setRelease({ tag: rel.tag_name ?? '', body: rel.body ?? '' });
+      })
+      .catch(() => {
+        if (!alive) return;
+        // offline or rate-limited: mark the version as seen so the user is never blocked
+        window.basalt.saveSettings({ lastSeenVersion: appVersion });
+        onDismiss();
+      });
+    return () => {
+      alive = false;
+    };
+  }, [appVersion, onDismiss]);
+
+  const gotIt = () => {
+    window.basalt.saveSettings({ lastSeenVersion: appVersion });
+    onDismiss();
+  };
+
+  return (
+    <div className="modal-overlay">
+      <div className="modal-card">
+        <h2 className="modal-title">
+          {t('whatsnew.title')}
+          {release?.tag ? <span className="badge blue">{release.tag}</span> : null}
+        </h2>
+        <div className="modal-body markdown-body">
+          {release ? (
+            <div dangerouslySetInnerHTML={{ __html: renderReleaseNotes(release.body) }} />
+          ) : (
+            <div className="muted">{t('whatsnew.loading')}</div>
+          )}
+        </div>
+        <div className="row" style={{ justifyContent: 'flex-end' }}>
+          <button className="btn primary" onClick={gotIt}>
+            {t('whatsnew.gotIt')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** Shown on every page while the engine is down after repeated crashes. */
 function CrashBanner({ status, onGoServer }: { status: ServerStatus; onGoServer: () => void }) {
   const { t } = useI18n();
@@ -188,6 +351,9 @@ function AppInner() {
   const [serverStatus, setServerStatus] = useState<ServerStatus>({ state: 'stopped', detail: '', port: 8080 });
   // engine installed + Python env ready + a suitable GPU → the Setup wizard is no longer needed
   const [setupDone, setSetupDone] = useState(false);
+  // session flag: the "what's new" modal appears at most once per app start
+  const [whatsNewDone, setWhatsNewDone] = useState(false);
+  const dismissWhatsNew = useCallback(() => setWhatsNewDone(true), []);
 
   const refreshSettings = useCallback(async () => {
     const s = (await window.basalt.getSettings()) as Settings;
@@ -347,6 +513,7 @@ function AppInner() {
       </aside>
       <main className="content">
         <UpdateBanner />
+        <EngineUpdateBanner />
         <CrashBanner status={serverStatus} onGoServer={() => setPage('server')} />
         {page === 'setup' && (
           <SetupPage
@@ -383,6 +550,11 @@ function AppInner() {
         {page === 'settings' && <SettingsPage settings={settings} onSettingsChanged={onSettingsChanged} />}
         {page === 'help' && <HelpPage />}
       </main>
+      {!whatsNewDone &&
+        window.basalt?.appVersion &&
+        settings.lastSeenVersion !== window.basalt.appVersion && (
+          <WhatsNewModal appVersion={window.basalt.appVersion} onDismiss={dismissWhatsNew} />
+        )}
     </div>
   );
 }
