@@ -1,0 +1,178 @@
+# Changelog
+
+All notable changes to Basalt Hub are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Dates are the dates of the corresponding git tags.
+
+## [0.9.0] - 2026-12-17
+
+### Added
+
+- Models tab: every model pack is compared against the machine's memory — fits in VRAM, partly in RAM (MoE experts fall back to RAM; works, but slower) or too big. The totals of VRAM + RAM are shown at the top.
+- Server tab: new Memory layout card — VRAM used by the engine, GiB of MoE experts sitting in RAM, and KV-cache quantization, with a verdict and a spill warning.
+- Help → Copy diagnostic report: one-click diagnostic report bundling app, OS, GPU, engine, server logs and settings into a single text for bug reports. API keys stay masked and prompt contents never leave the machine.
+- Integrations tab: cards for Cline, Continue and Cursor — verified setup steps and copy-ready configs for the local OpenAI-compatible endpoint.
+
+### Changed
+
+- Chat: when a conversation approaches the model's context limit, older messages are automatically compacted into a summary. The full history stays in the chat and on disk — only what is sent to the model shrinks.
+
+## [0.8.1] - 2026-12-17
+
+### Added
+
+- Benchmark: sustained soak test with a duration choice (30 s, 2 min default, or 5 min) under continuous load, GPU watch (temperature, peak power and throttling sampled every 2 seconds), live progress with a Stop button that keeps partial results, and a diverse long-form workload.
+- What's New modal shows bundled localized release notes (EN/RU/ES/ZH) instantly and offline; GitHub release notes are fetched only as a fallback.
+
+### Fixed
+
+- Live metrics with engine 0.8.0: the engine now protects `/metrics` with the API key; the Hub sends the key, so the live metrics on the Server tab work again.
+- Benchmark: test state is kept in the main process, so switching tabs no longer loses it.
+
+## [0.8.0] - 2026-12-17
+
+### Added
+
+- Engine benchmark on the Server tab: time to first token and generation speed.
+- What's New modal: shows release notes once after the app updates.
+- Server control in the tray menu: status line and start/stop items.
+- Spanish and Chinese translations for the renderer and main-process messages; the UI now has four languages (EN/RU/ES/ZH) with English fallback.
+
+### Changed
+
+- Chat: saved prompt presets; the context meter uses the engine's token usage.
+- The LAN API key is auto-filled into the embedded console and generated at startup.
+
+## [0.7.1] - 2026-12-16
+
+### Added
+
+- An API key is required when the server is shared on the LAN.
+
+## [0.7.0] - 2026-12-16
+
+### Added
+
+- LAN exposure: serve the engine on the local network on request.
+- Max-running setting: choose how many requests the engine runs in parallel.
+
+## [0.6.3] - 2026-12-15
+
+### Fixed
+
+- Windows self-update: launch the installer via `shell.openPath` instead of a PowerShell helper.
+
+## [0.6.2] - 2026-12-15
+
+### Added
+
+- Chat file attachments, done-notification and engine crash banner.
+
+## [0.6.1] - 2026-12-15
+
+### Changed
+
+- Reworked the Windows self-update around a pure PowerShell helper: the app waits for its own exit, then opens the installer. Dropped the silent-uninstall step that hung; the per-user NSIS installer overwrites the same directory and registry key.
+- The update log now lives in the app data dir (persistent, survives temp cleanup); a confirm dialog explains what to expect before the app quits; parameters pass via env JSON.
+
+## [0.6.0] - 2026-12-15
+
+### Added
+
+- Per-message copy button in chat.
+- Server watchdog: auto-restart up to 3 times after an unexpected engine exit.
+- Save-server-log button.
+- Live engine metrics in the sidebar: decode speed, VRAM, GPU load and temperature sampled from `/metrics`.
+- LLM-generated conversation titles after the first exchange.
+- Windowed rendering of long conversations (show N older messages).
+- Model download integrity check: a size mismatch removes the broken file.
+
+### Changed
+
+- The Setup nav item is hidden once the engine is installed and the system is suitable (GPU ok); a first launch with everything ready lands on Models instead of the wizard; the engine state is re-checked after settings changes.
+
+## [0.5.2] - 2026-12-15
+
+### Fixed
+
+- Self-update: keep the `/currentuser` flag from the registry `UninstallString` (the per-user uninstaller hung without it), call the uninstaller via `call` so a batch-in-batch cannot swallow control, wait for the app PID instead of a fixed delay, guard against double install, write `update.log`, and spawn the helper without `DETACHED_PROCESS` (it made cmd.exe show a console window despite `windowsHide`).
+
+## [0.5.1] - 2026-12-15
+
+### Changed
+
+- Moved the server autostart toggle from the Server page to Settings.
+- Minimize-to-tray is now an optional setting (the tray is created/destroyed live; closing the window quits when disabled).
+
+## [0.5.0] - 2026-12-15
+
+### Added
+
+- One-click self-update: stop the engine, uninstall the old version via registry lookup, run the installer, relaunch the app; stale installers are cleaned up on startup; the settings page runs the full flow.
+- Code-block highlighting and copy buttons; regenerate and edit messages.
+- System prompt with presets.
+- Conversation search, pin, rename and export (markdown/JSON).
+- Context usage meter.
+- Step-by-step setup wizard and engine update check.
+- Friendly server error diagnostics and port pre-check.
+- Disk space check and completion notification for downloads.
+- System tray, minimize-on-close and autostart at login.
+- Generated app icon.
+
+## [0.4.1] - 2026-12-15
+
+### Added
+
+- Chat renders markdown (marked + dompurify); clipboard paste and drag & drop for image attachments.
+
+## [0.4.0] - 2026-12-15
+
+### Added
+
+- Embedded Basalt web console: new Console tab with an iframe (reload and open-external buttons), placeholder when the server is stopped.
+- Chat image attachments (OpenAI vision parts).
+
+### Changed
+
+- The Console nav item is hidden while the server is stopped or in error.
+- Dropped macOS from the build matrix and releases: the engine needs a Blackwell GPU, which no Mac has.
+
+## [0.3.2] - 2026-12-15
+
+### Added
+
+- Built-in update check: startup GitHub releases check, in-app update banner (download installer + install), and a manual check in Settings.
+
+## [0.3.1] - 2026-12-15
+
+### Changed
+
+- Replaced the nonexistent `basalt doctor` with built-in readiness checks.
+
+### Added
+
+- Per-model vision setting.
+- FFmpeg detection and auto-download for video.
+
+## [0.3.0] - 2026-12-15
+
+### Changed
+
+- Basalt-inspired theme: ember accent, basalt surfaces, Geist type; new screenshots.
+
+## [0.2.0] - 2026-12-15
+
+### Added
+
+- Integrations page: opencode one-click apply, snippets for Continue, Cline, SillyTavern and Open WebUI.
+- EN/RU i18n with a language switcher (English as default).
+- Help page with in-app instructions.
+
+## [0.1.0] - 2026-12-15
+
+### Added
+
+- First release: desktop app for the Basalt local LLM engine (Windows, macOS, Linux).
