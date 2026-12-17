@@ -35,7 +35,7 @@ Grab the installer for your platform from the [releases page](https://github.com
 
 > Note: there are no macOS builds — the Basalt engine itself only runs on NVIDIA Blackwell GPUs (RTX 50 series), which no Mac has. On unsupported machines the app will install and run, but the built-in readiness check will report unsupported hardware.
 
-> **Windows SmartScreen:** the installer is not code-signed yet (free code signing via the [SignPath Foundation](https://signpath.org) program is in progress), so on the first run Windows may say "Windows protected your PC". Click **More info → Run anyway** — this is normal for unsigned installers from small open-source projects, and the file only comes from this repository's releases.
+> **Windows SmartScreen:** the installer is not code-signed (code signing costs money, and this is an independent open-source project), so on the first run Windows may say "Windows protected your PC". Click **More info → Run anyway** — this is normal for unsigned installers from small open-source projects, and the file only comes from this repository's releases.
 
 ## Features
 
