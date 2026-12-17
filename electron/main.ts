@@ -14,6 +14,7 @@ import { registerFfmpegIpc } from './lib/ffmpeg';
 import { registerChecksIpc } from './lib/checks';
 import { registerDiagIpc } from './lib/diag';
 import { registerUpdaterIpc, autoCheckAndNotify } from './lib/updater';
+import { suggestTuning, type TuningInput } from './lib/tuning';
 import { appIcon } from './lib/icon';
 import { tMain } from './lib/i18n';
 import { loadSettings, saveSettings } from './lib/store';
@@ -163,6 +164,9 @@ app.whenReady().then(() => {
   registerChecksIpc();
   registerDiagIpc();
   registerUpdaterIpc(() => win);
+
+  // tuning wizard: pure rules (electron/lib/tuning.ts), no side effects
+  ipcMain.handle('tuning:suggest', (_e, input: TuningInput) => suggestTuning(input));
 
   ipcMain.handle('app:open-external', (_e, url: string) => shell.openExternal(url));
   ipcMain.handle('app:open-path', (_e, p: string) => shell.openPath(p));

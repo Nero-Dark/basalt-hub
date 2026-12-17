@@ -155,6 +155,9 @@ const api = {
   // diagnostics (one-click bug report on the Help page)
   diagReport: () => ipcRenderer.invoke('diag:report'),
 
+  // tuning wizard suggestions (pure rules in electron/lib/tuning.ts)
+  tuningSuggest: (input: Record<string, unknown>) => ipcRenderer.invoke('tuning:suggest', input),
+
   // app updates
   checkUpdate: (force?: boolean) => ipcRenderer.invoke('updater:check', force),
   downloadUpdate: () => ipcRenderer.invoke('updater:download'),

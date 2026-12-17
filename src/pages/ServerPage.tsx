@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../i18n';
 import type { Settings, ServerStatus, ServerMetrics } from '../App';
+import TuningWizard from './TuningWizard';
 
 /** Result of window.basalt.gpuFit() — total VRAM per GPU + system RAM, MiB. */
 interface GpuFitInfo {
@@ -88,6 +89,7 @@ export default function ServerPage({
   const [ffState, setFfState] = useState<'idle' | 'installing' | 'done' | 'error'>('idle');
   const [ffDetail, setFfDetail] = useState<{ text?: string; percent?: number; error?: string }>({});
   const [gpuFit, setGpuFit] = useState<GpuFitInfo | null>(null);
+  const [wizardOpen, setWizardOpen] = useState(false);
 
   const badgeFor: Record<ServerStatus['state'], { cls: string; key: string }> = {
     stopped: { cls: '', key: 'status.stopped' },
@@ -369,6 +371,9 @@ export default function ServerPage({
               {t('server.openConsole')}
             </button>
           )}
+          <button className="btn" onClick={() => setWizardOpen(true)}>
+            {t('server.tuneBtn')}
+          </button>
         </div>
 
         {startError && (
@@ -708,6 +713,18 @@ export default function ServerPage({
             : logs.map((l) => (l.endsWith('\n') ? l : l + '\n')).join('')}
         </div>
       </div>
+
+      {wizardOpen && (
+        <TuningWizard
+          settings={settings}
+          gpuFit={gpuFit}
+          onClose={() => setWizardOpen(false)}
+          onApply={async () => {
+            onSettingsChanged();
+            await restartEngine();
+          }}
+        />
+      )}
     </div>
   );
 }
