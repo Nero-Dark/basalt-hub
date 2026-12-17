@@ -40,7 +40,7 @@ const DICT: Record<string, [string, string, string, string]> = {
     'LAN sharing on: the API (/v1/*) now requires a key — the app sends it automatically, the key is shown in the LAN card on this tab',
     'Открытие в локальную сеть включено: API (/v1/*) теперь требует ключ — приложение отправляет его само, ключ показан в карточке «Локальная сеть» на этой вкладке',
     'Uso en red local activado: la API (/v1/*) ahora requiere una clave — la app la envía automáticamente, la clave se muestra en la tarjeta «Red local» de esta pestaña',
-    '已开启局域网共享：API（/v1/*）现在需要密钥——应用会自动发送，密钥显示在此标签页的“本地网络”卡片中',
+    '已开启局域网共享：API（/v1/*）现在需要密钥——应用会自动发送，密钥显示在此标签页的“局域网”卡片中',
   ],
 
   // readiness checks
@@ -165,7 +165,7 @@ const DICT: Record<string, [string, string, string, string]> = {
   'server.portBusy': [
     'Port {0} is already used by another program. Change the port in Settings, then start the server again.',
     'Порт {0} уже занят другой программой. Измените порт в настройках и запустите сервер снова.',
-    'El puerto {0} ya lo está usando otro programa. Cambie el puerto en Configuración y vuelva a iniciar el servidor.',
+    'El puerto {0} ya lo está usando otro programa. Cambie el puerto en Ajustes y vuelva a iniciar el servidor.',
     '端口 {0} 已被其他程序占用。请在设置中更改端口，然后重新启动服务器。',
   ],
   'server.crashRestart': [
