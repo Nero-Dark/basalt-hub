@@ -4,39 +4,86 @@ import { tMain } from './i18n';
 
 export interface BenchResult {
   ok: boolean;
-  /** average generation speed across the runs, in tokens per second */
+  /** average decode speed across the runs, in tokens per second */
   tokPerSec?: number;
   /** average milliseconds from request start to the first generated token */
   firstTokenMs?: number;
-  /** tokens generated per run, reported by the engine or counted from the stream */
+  /** tokens generated per run (the workload always hits the max_tokens cap) */
   tokens?: number;
-  /** how many measurement runs completed (RUNS normally, less if some failed) */
+  /** how many measurement runs completed */
   runs?: number;
+  /** actual test duration in seconds */
+  durationSec?: number;
+  /** GPU name reported by the engine, when available */
+  gpuName?: string;
+  /** GPU temperature samples over the test, in °C */
+  gpuTempMin?: number;
+  gpuTempAvg?: number;
+  gpuTempMax?: number;
+  /** peak GPU power draw in watts, when reported */
+  gpuPowerMax?: number;
+  /** how many metric samples reported active throttling */
+  throttleSamples?: number;
+  /** true when the user stopped the test early */
+  cancelled?: boolean;
   error?: string;
 }
 
-// Fixed workload: repeating one sentence at temperature 0 is deterministic and
-// never finishes before max_tokens, so every run measures a full 512-token
-// window instead of ending after a few dozen tokens.
+export interface BenchProgress {
+  elapsedMs: number;
+  runsDone: number;
+  lastTokPerSec?: number;
+  gpuTemp?: number;
+  gpuUtil?: number;
+}
+
+// Fixed workload: open-ended long-form writing at temperature 0 always runs
+// past max_tokens, so every run measures a full 512-token window. Diverse
+// prose (rather than repeating one sentence) keeps speculative-decoding
+// acceptance realistic — the numbers stay comparable to real chat instead of
+// inflating on highly predictable text.
 const PROMPT =
-  'Repeat the following sentence exactly 300 times, one per line: The quick brown fox jumps over the lazy dog.';
+  'Write a very long, detailed essay about the complete history of computing, from the abacus to modern AI accelerators. Be exhaustive; do not stop or summarize early.';
 const MAX_TOKENS = 512;
-/** measurement runs; the results are averaged so one noisy run cannot skew them */
-const RUNS = 3;
+/** default test duration when the caller does not pick one */
+const DEFAULT_DURATION_SEC = 120;
+const MIN_DURATION_SEC = 5;
+const MAX_DURATION_SEC = 3600;
 /** safety net so a wedged engine cannot leave the button spinning forever */
 const FETCH_TIMEOUT_MS = 60000;
+/** how often GPU metrics are polled during the test */
+const METRICS_POLL_MS = 2000;
 
 let benchRunning = false;
+let benchAbort = false;
+let benchAbortCtrl: AbortController | null = null;
 
-export function registerBenchIpc(_getWin: () => BrowserWindow | null) {
-  ipcMain.handle('bench:run', async (): Promise<BenchResult> => {
+/** Stop a running benchmark; the in-flight run is aborted and partial results are kept. */
+export function cancelBenchmark(): void {
+  benchAbort = true;
+  benchAbortCtrl?.abort();
+}
+
+function emit(getWin: () => BrowserWindow | null, channel: string, payload: unknown) {
+  const win = getWin();
+  if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+}
+
+export function registerBenchIpc(getWin: () => BrowserWindow | null) {
+  ipcMain.handle('bench:run', async (_e, durationSec?: number): Promise<BenchResult> => {
     if (benchRunning) return { ok: false, error: tMain('bench.busy') };
     benchRunning = true;
+    benchAbort = false;
     try {
-      return await runBenchmark();
+      return await runBenchmark(getWin, durationSec);
     } finally {
       benchRunning = false;
+      benchAbortCtrl = null;
     }
+  });
+  ipcMain.handle('bench:cancel', () => {
+    cancelBenchmark();
+    return true;
   });
 }
 
@@ -51,6 +98,40 @@ function chunkText(delta: Record<string, unknown> | undefined): string {
   return s;
 }
 
+interface GpuSample {
+  temp?: number;
+  util?: number;
+  power?: number;
+  throttled?: boolean;
+  name?: string;
+}
+
+/**
+ * One /metrics poll: GPU temperature, utilization, power draw and throttle state.
+ * Engine 0.8.0 protects /metrics with the API key — always send the headers.
+ */
+async function sampleGpu(base: string): Promise<GpuSample | null> {
+  try {
+    const res = await fetch(`${base}/metrics`, {
+      headers: engineAuthHeaders(),
+      signal: AbortSignal.timeout(2000),
+    });
+    if (!res.ok) return null;
+    const j = (await res.json()) as any;
+    const g = j?.hardware?.gpus?.[0] ?? {};
+    const name = j?.hardware_static?.gpus?.[0]?.name;
+    return {
+      temp: typeof g.temp === 'number' ? g.temp : undefined,
+      util: typeof g.util === 'number' ? g.util : undefined,
+      power: typeof g.power === 'number' ? g.power : undefined,
+      throttled: typeof g.throttle === 'string' && g.throttle !== '',
+      name: typeof name === 'string' ? name : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
 interface RunMetrics {
   firstTokenMs: number;
   tokPerSec: number;
@@ -60,10 +141,10 @@ interface RunMetrics {
 /**
  * One streamed completion against the engine. Resolves with timing metrics;
  * if the stream breaks after the first token the partial measurement is kept
- * (a broken run still tells us something). Throws a localized Error when
- * nothing could be measured.
+ * (a broken run still tells us something). Throws when nothing could be
+ * measured; an external abort surfaces as an AbortError.
  */
-async function measureOnce(base: string, alias: string): Promise<RunMetrics> {
+async function measureOnce(base: string, alias: string, signal: AbortSignal): Promise<RunMetrics> {
   const t0 = performance.now();
   let res: Response;
   try {
@@ -77,9 +158,10 @@ async function measureOnce(base: string, alias: string): Promise<RunMetrics> {
         max_tokens: MAX_TOKENS,
         temperature: 0,
       }),
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      signal: AbortSignal.any([AbortSignal.timeout(FETCH_TIMEOUT_MS), signal]),
     });
-  } catch {
+  } catch (err) {
+    if ((err as Error).name === 'AbortError' && signal.aborted) throw err; // user cancel
     throw new Error(tMain('bench.engineDown'));
   }
   if (!res.ok || !res.body) {
@@ -130,10 +212,11 @@ async function measureOnce(base: string, alias: string): Promise<RunMetrics> {
       }
     }
   } catch (err) {
-    // stream broke mid-way (timeout, engine died) — keep whatever we measured
+    // stream broke mid-way (timeout, engine died, cancel) — keep what we measured
     if (firstTokenAt < 0) {
       const name = (err as Error).name;
-      if (name === 'TimeoutError' || name === 'AbortError') throw new Error(tMain('bench.engineDown'));
+      if (name === 'AbortError' && signal.aborted) throw err; // user cancel
+      if (name === 'TimeoutError') throw new Error(tMain('bench.engineDown'));
       throw new Error(String(err instanceof Error ? err.message : err));
     }
   }
@@ -146,12 +229,14 @@ async function measureOnce(base: string, alias: string): Promise<RunMetrics> {
 }
 
 /**
- * Measure the local engine: time to first token and generation speed.
- * Runs the same fixed workload RUNS times against the first activated model
- * and averages the results, so one noisy run cannot skew the picture.
- * Self-contained — no server-process internals.
+ * Measure the local engine under sustained load: runs the same fixed workload
+ * back-to-back until the duration budget is spent, polling GPU metrics the
+ * whole time, then averages everything. Self-contained — no server internals.
  */
-export async function runBenchmark(): Promise<BenchResult> {
+export async function runBenchmark(
+  getWin: () => BrowserWindow | null,
+  durationSec?: number,
+): Promise<BenchResult> {
   const s = loadSettings();
   const base = `http://127.0.0.1:${s.port}`;
 
@@ -166,21 +251,86 @@ export async function runBenchmark(): Promise<BenchResult> {
   const model = s.activatedModels[0];
   if (!model) return { ok: false, error: tMain('server.noModels') };
 
+  const dur = Math.min(MAX_DURATION_SEC, Math.max(MIN_DURATION_SEC, Math.round(durationSec ?? DEFAULT_DURATION_SEC)));
+  const durationMs = dur * 1000;
+  const t0 = Date.now();
+
   const runs: RunMetrics[] = [];
+  const gpuSamples: GpuSample[] = [];
+  let gpuName: string | undefined;
+  let lastTokPerSec: number | undefined;
+
+  const ctrl = new AbortController();
+  benchAbortCtrl = ctrl;
+
+  const collectGpu = async () => {
+    const g = await sampleGpu(base);
+    if (g) {
+      gpuSamples.push(g);
+      if (!gpuName && g.name) gpuName = g.name;
+    }
+  };
+  const emitProgress = () => {
+    const last = gpuSamples[gpuSamples.length - 1];
+    emit(getWin, 'bench:progress', {
+      elapsedMs: Date.now() - t0,
+      runsDone: runs.length,
+      lastTokPerSec,
+      gpuTemp: last?.temp,
+      gpuUtil: last?.util,
+    } satisfies BenchProgress);
+  };
+
+  // baseline sample before the load starts, then poll while the test runs
+  await collectGpu();
+  const pollTimer = setInterval(() => {
+    void collectGpu().then(emitProgress);
+  }, METRICS_POLL_MS);
+
   try {
-    for (let i = 0; i < RUNS; i++) runs.push(await measureOnce(base, model.alias));
+    while (!benchAbort && Date.now() - t0 < durationMs) {
+      const m = await measureOnce(base, model.alias, ctrl.signal);
+      runs.push(m);
+      lastTokPerSec = m.tokPerSec;
+      emitProgress();
+    }
   } catch (err) {
-    // nothing completed — fail with the engine's message; a partial failure
-    // after at least one good run is reported through the average instead
-    if (runs.length === 0) return { ok: false, error: (err as Error).message };
+    // a real failure with nothing completed is surfaced; a cancel or a partial
+    // failure after good runs falls through and reports what was measured
+    if (!benchAbort && runs.length === 0) {
+      clearInterval(pollTimer);
+      return { ok: false, error: (err as Error).message };
+    }
+  } finally {
+    clearInterval(pollTimer);
+    benchAbortCtrl = null;
   }
 
-  const avg = (pick: (r: RunMetrics) => number) => runs.reduce((a, r) => a + pick(r), 0) / runs.length;
+  const elapsedSec = Math.max(1, Math.round((Date.now() - t0) / 1000));
+  if (runs.length === 0) {
+    // cancelled before a single run finished (or the very first one failed)
+    if (benchAbort) return { ok: false, cancelled: true, durationSec: elapsedSec };
+    return { ok: false, error: tMain('bench.noTokens') };
+  }
+
+  const temps = gpuSamples.map((g) => g.temp).filter((v): v is number => typeof v === 'number');
+  const powers = gpuSamples.map((g) => g.power).filter((v): v is number => typeof v === 'number');
+  const avgNum = (arr: number[]) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : undefined);
+  const runAvg = (pick: (r: RunMetrics) => number) => runs.reduce((a, r) => a + pick(r), 0) / runs.length;
+
   return {
     ok: true,
-    tokPerSec: Math.round(avg((r) => r.tokPerSec) * 10) / 10,
-    firstTokenMs: Math.round(avg((r) => r.firstTokenMs)),
-    tokens: Math.round(avg((r) => r.tokens)),
+    tokPerSec: Math.round(runAvg((r) => r.tokPerSec) * 10) / 10,
+    firstTokenMs: Math.round(runAvg((r) => r.firstTokenMs)),
+    tokens: Math.round(runAvg((r) => r.tokens)),
     runs: runs.length,
+    durationSec: elapsedSec,
+    gpuName,
+    gpuTempMin: temps.length ? Math.round(Math.min(...temps)) : undefined,
+    gpuTempAvg: temps.length ? Math.round(avgNum(temps) as number) : undefined,
+    gpuTempMax: temps.length ? Math.round(Math.max(...temps)) : undefined,
+    gpuPowerMax: powers.length ? Math.round(Math.max(...powers)) : undefined,
+    throttleSamples: gpuSamples.filter((g) => g.throttled).length,
+    cancelled: benchAbort || undefined,
   };
 }

@@ -88,8 +88,16 @@ const api = {
     on('server:status', cb),
   onServerLog: (cb: (line: string) => void) => on('server:log', cb),
 
-  // benchmark (engine speed test on the Server tab)
-  benchRun: () => ipcRenderer.invoke('bench:run'),
+  // benchmark (soaked engine speed + GPU temperature test on the Server tab)
+  benchRun: (durationSec?: number) => ipcRenderer.invoke('bench:run', durationSec),
+  benchCancel: () => ipcRenderer.invoke('bench:cancel'),
+  onBenchProgress: (cb: (p: {
+    elapsedMs: number;
+    runsDone: number;
+    lastTokPerSec?: number;
+    gpuTemp?: number;
+    gpuUtil?: number;
+  }) => void) => on('bench:progress', cb),
 
   // chat
   chatSend: (req: {
