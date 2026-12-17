@@ -408,6 +408,45 @@ const D: Record<string, Entry> = {
     'GPU 在 {0} 次采样中降频——触及功耗或温度限制',
   ],
 
+  // server: memory layout (what lives in VRAM vs system RAM)
+  'server.memTitle': ['Memory layout', 'Раскладка памяти', 'Distribución de memoria', '内存布局'],
+  'server.memVram': [
+    'VRAM used by the engine',
+    'VRAM, занятая движком',
+    'VRAM usada por el motor',
+    '引擎占用的 VRAM',
+  ],
+  'server.memRam': [
+    'MoE experts in RAM',
+    'MoE-эксперты в RAM',
+    'Expertos MoE en la RAM',
+    'RAM 中的 MoE 专家',
+  ],
+  'server.memKv': [
+    'KV cache quantization',
+    'Квантование KV-кэша',
+    'Cuantización de la caché KV',
+    'KV 缓存量化',
+  ],
+  'server.memVerdictFull': [
+    'Model fits entirely in VRAM',
+    'Модель полностью помещается в VRAM',
+    'El modelo cabe entero en la VRAM',
+    '模型完全放得进 VRAM',
+  ],
+  'server.memVerdictPartial': [
+    '{0} GiB of model experts live in RAM — works, slower than full VRAM',
+    '{0} GiB экспертов модели живут в RAM — работает, но медленнее, чем полностью в VRAM',
+    '{0} GiB de expertos del modelo viven en la RAM: funciona, pero más lento que en VRAM completa',
+    '{0} GiB 的模型专家位于 RAM——能工作，但比完全在 VRAM 慢',
+  ],
+  'server.memSpill': [
+    'The engine reported a memory spill: {0}',
+    'Движок сообщил о выгрузке памяти: {0}',
+    'El motor informó de un derrame de memoria: {0}',
+    '引擎报告了内存溢出：{0}',
+  ],
+
   // settings
   'settings.title': ['Settings', 'Настройки', 'Ajustes', '设置'],
   'settings.sub': ['Folders, port and app behaviour.', 'Папки, порт и поведение приложения.', 'Carpetas, puerto y comportamiento de la app.', '文件夹、端口和应用行为。'],

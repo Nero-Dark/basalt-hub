@@ -60,12 +60,20 @@ export interface ServerStatus {
 }
 
 /** Live engine metrics sampled from the Basalt /metrics endpoint. */
-interface ServerMetrics {
+export interface ServerMetrics {
   tok_s?: number;
   gpu_util?: number;
   vram_used?: number;
   vram_total?: number;
   gpu_temp?: number;
+  /** MoE experts currently cached in system RAM, MiB (0 = everything fits VRAM) */
+  ram_experts_mib?: number;
+  /** free VRAM in MiB — engine usage ≈ total VRAM minus this */
+  vram_free_mib?: number;
+  /** KV cache quantization reported by the engine ('int8' / 'fp16') */
+  kv?: string;
+  /** engine spill info as reported, null when nothing spilled */
+  spill?: unknown;
 }
 
 interface UpdateInfo {
@@ -542,6 +550,7 @@ function AppInner() {
           <ServerPage
             settings={settings}
             serverStatus={serverStatus}
+            metrics={metrics}
             onSettingsChanged={onSettingsChanged}
             goSettings={() => setPage('settings')}
             goModels={() => setPage('models')}

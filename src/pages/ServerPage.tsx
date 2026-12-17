@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../i18n';
-import type { Settings, ServerStatus } from '../App';
+import type { Settings, ServerStatus, ServerMetrics } from '../App';
+
+/** Result of window.basalt.gpuFit() — total VRAM per GPU + system RAM, MiB. */
+interface GpuFitInfo {
+  ok: boolean;
+  vramMiBs: number[];
+  ramMiBs: number;
+}
 
 /** Classify a server failure into something a non-technical user can act on. */
 type ErrorKind = 'port' | 'gpu' | 'model' | 'generic';
@@ -50,6 +57,7 @@ function classifyError(detail: string, logs: string[]): ErrorKind {
 export default function ServerPage({
   settings,
   serverStatus,
+  metrics,
   onSettingsChanged,
   goSettings,
   goModels,
@@ -57,6 +65,7 @@ export default function ServerPage({
 }: {
   settings: Settings;
   serverStatus: ServerStatus;
+  metrics: ServerMetrics | null;
   onSettingsChanged: () => void;
   goSettings: () => void;
   goModels: () => void;
@@ -78,6 +87,7 @@ export default function ServerPage({
   const [ffStatus, setFfStatus] = useState<{ ok: boolean; where: string | null } | null>(null);
   const [ffState, setFfState] = useState<'idle' | 'installing' | 'done' | 'error'>('idle');
   const [ffDetail, setFfDetail] = useState<{ text?: string; percent?: number; error?: string }>({});
+  const [gpuFit, setGpuFit] = useState<GpuFitInfo | null>(null);
 
   const badgeFor: Record<ServerStatus['state'], { cls: string; key: string }> = {
     stopped: { cls: '', key: 'status.stopped' },
@@ -159,6 +169,14 @@ export default function ServerPage({
     return () => off();
   }, []);
 
+  // total VRAM for the "Memory layout" card — fetched once (nvidia-smi is slow)
+  useEffect(() => {
+    window.basalt
+      .gpuFit()
+      .then((g) => setGpuFit(g as GpuFitInfo))
+      .catch(() => {});
+  }, []);
+
   const start = async () => {
     setBusy(true);
     setStartError('');
@@ -225,6 +243,25 @@ export default function ServerPage({
   const running = serverStatus.state !== 'stopped' && serverStatus.state !== 'error';
   // watchdog exhaustion gets its own card: the generic classifier cannot see it in the text
   const errKind = serverStatus.gaveUp ? 'crash' : classifyError(serverStatus.detail, logs);
+
+  // "Memory layout" numbers — the engine reports MiB, we show GiB
+  const fmtGiB = (mib: number) => `${(mib / 1024).toFixed(1)} GiB`;
+  const vramTotalMiB = gpuFit?.ok ? gpuFit.vramMiBs.reduce((a, b) => a + b, 0) : 0;
+  const vramUsedMiB =
+    vramTotalMiB > 0 && typeof metrics?.vram_free_mib === 'number'
+      ? Math.max(0, vramTotalMiB - metrics.vram_free_mib)
+      : null;
+  const spillText =
+    metrics?.spill == null
+      ? ''
+      : typeof metrics.spill === 'string'
+        ? metrics.spill
+        : JSON.stringify(metrics.spill);
+  // the card only makes sense when the engine actually reported memory-layout fields
+  const hasMemLayout =
+    serverStatus.state === 'ready' &&
+    metrics != null &&
+    (metrics.ram_experts_mib !== undefined || metrics.vram_free_mib !== undefined || metrics.kv !== undefined);
 
   return (
     <div>
@@ -344,6 +381,42 @@ export default function ServerPage({
           </div>
         )}
       </div>
+
+      {hasMemLayout && metrics && (
+        <div className="card">
+          <div className="row">
+            <h3 style={{ margin: 0 }}>{t('server.memTitle')}</h3>
+            <span className="spacer" />
+            {typeof metrics.ram_experts_mib === 'number' &&
+              (metrics.ram_experts_mib === 0 ? (
+                <span className="badge green">{t('server.memVerdictFull')}</span>
+              ) : (
+                <span className="badge yellow">
+                  {t('server.memVerdictPartial', (metrics.ram_experts_mib / 1024).toFixed(1))}
+                </span>
+              ))}
+          </div>
+          <div style={{ marginTop: 10, fontSize: 13.5, lineHeight: 1.9 }}>
+            <div>
+              <span className="muted">{t('server.memVram')}: </span>
+              {vramUsedMiB !== null ? `${fmtGiB(vramUsedMiB)} / ${fmtGiB(vramTotalMiB)}` : '—'}
+            </div>
+            <div>
+              <span className="muted">{t('server.memRam')}: </span>
+              {typeof metrics.ram_experts_mib === 'number' ? fmtGiB(metrics.ram_experts_mib) : '—'}
+            </div>
+            <div>
+              <span className="muted">{t('server.memKv')}: </span>
+              {metrics.kv ?? '—'}
+            </div>
+          </div>
+          {metrics.spill != null && (
+            <div className="badge red" style={{ marginTop: 10 }}>
+              {t('server.memSpill', spillText)}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="card">
         <h3 style={{ margin: 0 }}>{t('server.benchTitle')}</h3>
