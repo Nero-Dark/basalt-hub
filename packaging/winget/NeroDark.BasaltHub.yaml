@@ -1,0 +1,47 @@
+# winget manifest (singleton; the installer is the NSIS setup.exe from a release).
+#
+# Usage:
+#   1. Cut a release (tag like v0.9.0) and take the setup.exe download URL.
+#   2. Update PackageVersion, InstallerUrl and InstallerSha256
+#      (PowerShell: Get-FileHash <file> -Algorithm SHA256).
+#   3. Validate locally: winget validate --manifest <this file>
+#   4. Submit to https://github.com/microsoft/winget-pkgs (fork + PR; the
+#      manifest there lives at manifests/n/nerodark/basalthub/<version>/).
+#      winget-pkgs CI may ask for small adjustments (e.g. AppsAndFeaturesEntries).
+#
+# This copy in the repo is the reference; the submitted manifest is the
+# canonical one for winget.
+ManifestVersion: 1.10.0
+PackageIdentifier: NeroDark.BasaltHub
+PackageVersion: 0.9.0
+PackageLocale: en-US
+Publisher: Nero-Dark
+PublisherUrl: https://github.com/Nero-Dark
+PublisherSupportUrl: https://github.com/Nero-Dark/basalt-hub/issues
+PackageName: Basalt Hub
+PackageUrl: https://github.com/Nero-Dark/basalt-hub
+License: MIT
+LicenseUrl: https://github.com/Nero-Dark/basalt-hub/blob/main/LICENSE
+ShortDescription: "Desktop app for the Basalt local LLM engine: install, models, chat, integrations"
+Description: >-
+  Basalt Hub wraps the Basalt inference engine end to end: one-click engine
+  install with GPU checks, a Hugging Face model catalog with resumable
+  downloads and VRAM/RAM fit verdicts, server control with live logs and a
+  benchmark, a streaming chat with automatic context compaction, and
+  copy-ready configs for Cline, Continue and Cursor. Windows and Linux.
+Moniker: basalt-hub
+Tags:
+  - basalt
+  - llm
+  - launcher
+  - inference
+  - chat
+Installers:
+  - Architecture: x64
+    InstallerType: nullsoft
+    Scope: user
+    InstallerUrl: https://github.com/Nero-Dark/basalt-hub/releases/download/v0.9.0/Basalt.Hub-0.9.0-win-x64-setup.exe
+    InstallerSha256: bc58fbf124130e38754ea989e06fa22857c2504784981b54d4116fd3d4f1628d
+    InstallSwitches:
+      Silent: /S
+ManifestType: singleton
