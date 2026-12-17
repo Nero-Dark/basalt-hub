@@ -143,6 +143,24 @@ describe('rule 3 — maxRunning', () => {
     const s2 = suggestTuning({ hardware: hw([6144, 6144]), useCase: 'batch', priority: 'balance' });
     expect(s2.maxRunning).toBe(2);
   });
+
+  it('handles real nvidia-smi totals that fall slightly under the nominal GiB', () => {
+    // nvidia-smi reports memory.total a bit below the nominal size (e.g. an
+    // RTX 5070 Ti shows 16303 MiB, not 16384) — the tier boundaries carry a
+    // 512 MiB shortfall so real cards still land in their class.
+    const cases: [number[], number][] = [
+      [[16303], 2], // RTX 5070 Ti (16 GiB class)
+      [[16303, 16303], 8], // 2× 16 GiB class sums past the 32 GiB boundary
+      [[24564], 4], // 24 GiB class reported just under nominal
+      [[8119], 1], // 8 GiB class stays single-turn
+      [[15871], 1], // one MiB below the 16 GiB-class boundary
+      [[15872], 2], // exactly at the boundary
+    ];
+    for (const [vramMiBs, expected] of cases) {
+      const s = suggestTuning({ hardware: hw(vramMiBs), useCase: 'batch', priority: 'balance' });
+      expect(s.maxRunning, vramMiBs.join('+')).toBe(expected);
+    }
+  });
 });
 
 describe('rule 4 — maxContext', () => {

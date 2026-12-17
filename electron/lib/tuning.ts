@@ -74,15 +74,23 @@ const KV_BYTES_PER_CELL_FP16 = 2112;
 const MIN_CONTEXT = CONTEXT_TIERS[0]; // 8192 — the engine minimum we offer
 const MAX_RUNNING_LIMIT = 64;
 
+/** Tier boundaries for the parallel-slot cap. nvidia-smi reports total VRAM
+ *  slightly BELOW the nominal GiB (a 16 GiB card reports 16303 MiB, not
+ *  16384), so each boundary subtracts a 512 MiB shortfall — otherwise no real
+ *  16 GiB card would ever reach the "16 GiB class" tier. */
+const TIER_16_MIB = 16384 - 512; // 15872
+const TIER_24_MIB = 24576 - 512; // 24064
+const TIER_32_MIB = 32768 - 512; // 32256
+
 /** Parallel-slot cap from TOTAL VRAM (multi-card sums up): < 16 GiB → 1,
  *  >= 16 GiB → 2, >= 24 GiB → 4, >= 32 GiB → 8. Two or more cards always get
  *  at least 2. Hard-clamped to 1..64. */
 function hardwareRunningCap(vramMiBs: number[]): number {
   const total = vramMiBs.reduce((sum, mib) => sum + mib, 0);
   let cap = 1;
-  if (total >= 32768) cap = 8;
-  else if (total >= 24576) cap = 4;
-  else if (total >= 16384) cap = 2;
+  if (total >= TIER_32_MIB) cap = 8;
+  else if (total >= TIER_24_MIB) cap = 4;
+  else if (total >= TIER_16_MIB) cap = 2;
   if (vramMiBs.length >= 2 && cap < 2) cap = 2; // multi-card floor
   return Math.min(MAX_RUNNING_LIMIT, Math.max(1, cap));
 }
