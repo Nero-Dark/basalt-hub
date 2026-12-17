@@ -83,6 +83,17 @@ const DICT: Record<string, [string, string]> = {
     'No model selected. Open "Models" and enable one for the server.',
     'Не выбрана ни одна модель. Откройте «Модели» и включите нужную для сервера.',
   ],
+
+  // engine benchmark
+  'bench.engineDown': [
+    'The engine is not running — start the server on the "Server" tab.',
+    'Движок не запущен — запустите сервер на вкладке «Сервер».',
+  ],
+  'bench.busy': ['A benchmark is already running', 'Тест производительности уже выполняется'],
+  'bench.noTokens': [
+    'The engine returned no tokens — check the server log and try again.',
+    'Движок не вернул ни одного токена — проверьте журнал сервера и попробуйте снова.',
+  ],
   'server.loadingModel': ['Loading model…', 'Модель загружается…'],
   'server.exited': ['Process exited with code {0}', 'Процесс завершился с кодом {0}'],
   'chat.busy': ['Wait for the current response to finish', 'Дождитесь окончания текущего ответа'],

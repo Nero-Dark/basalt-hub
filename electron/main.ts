@@ -5,6 +5,7 @@ import { registerStoreIpc } from './lib/store-ipc';
 import { registerEngineIpc } from './lib/engine';
 import { registerModelsIpc } from './lib/models';
 import { registerServerIpc } from './lib/server';
+import { registerBenchIpc } from './lib/bench';
 import { registerChatIpc } from './lib/chat';
 import { registerFilesIpc } from './lib/files';
 import { registerConversationsIpc } from './lib/conversations';
@@ -123,6 +124,7 @@ app.whenReady().then(() => {
   registerEngineIpc(() => win);
   registerModelsIpc(() => win);
   registerServerIpc(() => win);
+  registerBenchIpc(() => win);
   registerChatIpc(() => win);
   registerFilesIpc();
   registerConversationsIpc();
