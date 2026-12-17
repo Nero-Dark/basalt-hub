@@ -795,6 +795,18 @@ a:hover {
   font-family: var(--font-mono);
 }
 
+/* marker shown where older messages were folded into the compaction summary */
+.compact-divider {
+  align-self: center;
+  flex-shrink: 0;
+  margin: 10px 0;
+  padding: 4px 16px;
+  border: 1px dashed var(--basalt-700);
+  border-radius: 999px;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
 .chat-composer {
   position: relative; /* anchor for the saved-prompts popover */
   border-top: 1px solid var(--border-soft);

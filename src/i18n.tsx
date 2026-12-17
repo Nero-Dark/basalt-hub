@@ -739,10 +739,60 @@ const D: Record<string, Entry> = {
   'chat.ctxUsed': ['~{0} / {1} tokens ({2}%)', '~{0} / {1} токенов ({2}%)', '~{0} / {1} tokens ({2}%)', '~{0} / {1} tokens（{2}%）'],
   'chat.ctxUsedExact': ['{0} / {1} tokens ({2}%)', '{0} / {1} токенов ({2}%)', '{0} / {1} tokens ({2}%)', '{0} / {1} tokens（{2}%）'],
   'chat.ctxHint': [
-    'Context usage of this conversation. Before the first answer it is estimated (~4 characters per token); afterwards it shows the engine\'s own token count for the last request. When it approaches the limit, start a new chat or raise the max context when enabling the model.',
-    'Заполнение контекста этого диалога. До первого ответа — оценка (~4 символа на токен); после — число токенов последнего запроса, которое посчитал движок. Когда приближается к лимиту — начните новый диалог или увеличьте контекст при включении модели.',
-    'Uso de contexto de esta conversación. Antes de la primera respuesta se estima (~4 caracteres por token); después muestra el conteo de tokens del motor para la última petición. Cuando se acerque al límite, inicia un chat nuevo o sube el contexto máximo al activar el modelo.',
-    '此对话的上下文使用情况。在首次回答前为估算值（约 4 字符对应 1 token）；之后显示引擎统计的上次请求 token 数。接近上限时，请开始新对话或在启用模型时调大最大上下文。',
+    'Context usage of this conversation. Before the first answer it is estimated (~4 characters per token); afterwards it shows the engine\'s own token count for the last request. When it approaches the limit, older messages are compacted into a summary automatically and the chat keeps going.',
+    'Заполнение контекста этого диалога. До первого ответа — оценка (~4 символа на токен); после — число токенов последнего запроса, которое посчитал движок. Когда приближается к лимиту, старые сообщения автоматически сворачиваются в резюме, и диалог продолжается.',
+    'Uso de contexto de esta conversación. Antes de la primera respuesta se estima (~4 caracteres por token); después muestra el conteo de tokens del motor para la última petición. Al acercarse al límite, los mensajes antiguos se compactan en un resumen automáticamente y el chat continúa.',
+    '此对话的上下文使用情况。在首次回答前为估算值（约 4 字符对应 1 token）；之后显示引擎统计的上次请求 token 数。接近上限时，旧消息会自动压缩为摘要，对话可以继续。',
+  ],
+
+  // chat: context compaction (long conversations)
+  'chat.compactSystem': [
+    'You compact long conversations. Rewrite the transcript below as one concise summary: keep every fact, decision, file name, number, code change and open question; drop greetings and filler. Write in the same language as the conversation. The summary replaces the folded messages — the next model turn will see ONLY this summary plus the recent messages.',
+    'Ты сжимаешь длинные диалоги. Перепиши транскрипт ниже в одно краткое резюме: сохрани все факты, решения, имена файлов, числа, правки кода и открытые вопросы; убери приветствия и воду. Пиши на языке диалога. Резюме заменяет свёрнутые сообщения — следующий ход модели увидит только это резюме и свежие сообщения.',
+    'Resumes conversaciones largas. Reescribe la transcripción siguiente como un resumen conciso: conserva cada hecho, decisión, nombre de archivo, número, cambio de código y pregunta abierta; elimina saludos y relleno. Escribe en el idioma de la conversación. El resumen sustituye a los mensajes plegados: el siguiente turno verá SOLO este resumen y los mensajes recientes.',
+    '你要压缩长对话。把下面的转录改写为一段简洁摘要：保留所有事实、决定、文件名、数字、代码改动和未解决的问题；去掉寒暄和废话。用对话本身的语言写。摘要将替代被折叠的消息——下一轮模型只会看到这段摘要和最近的消息。',
+  ],
+  'chat.compactUser': [
+    'Summarize this part of the conversation:\n\n{0}',
+    'Сожми эту часть диалога:\n\n{0}',
+    'Resume esta parte de la conversación:\n\n{0}',
+    '压缩这段对话：\n\n{0}',
+  ],
+  'chat.compactPrev': [
+    'Summary of the even earlier messages:',
+    'Резюме ещё более ранней части:',
+    'Resumen de las partes aún anteriores:',
+    '更早内容的摘要：',
+  ],
+  'chat.compactDivider': [
+    '— older messages compacted into a summary —',
+    '— ранние сообщения свёрнуты в резюме —',
+    '— mensajes antiguos compactados en un resumen —',
+    '—— 较早的消息已压缩为摘要 ——',
+  ],
+  'chat.compacted': [
+    'Compacted {0} older messages into a summary',
+    '{0} старых сообщений свёрнуты в резюме',
+    '{0} mensajes antiguos resumidos en un resumen',
+    '已将 {0} 条旧消息压缩为摘要',
+  ],
+  'chat.compactFailed': [
+    'Context nearly full — auto-compaction failed',
+    'Контекст почти полон — автосжатие не удалось',
+    'Contexto casi lleno — falló la compactación automática',
+    '上下文快满了——自动压缩失败',
+  ],
+  'chat.summaryBlock': [
+    'Summary of the earlier part of this conversation (older messages were compacted):\n{0}',
+    'Резюме более ранней части этого диалога (старые сообщения свёрнуты):\n{0}',
+    'Resumen de la parte anterior de esta conversación (los mensajes antiguos fueron compactados):\n{0}',
+    '本次对话较早部分的摘要（旧消息已压缩）：\n{0}',
+  ],
+  'chat.compactHint': [
+    'The model has a context limit. When it gets close, older messages are replaced by a summary so the conversation can continue. The full history stays here — scroll up or use "Show older" to read it.',
+    'У модели есть лимит контекста. Когда приближается к нему, старые сообщения заменяются резюме, чтобы диалог мог продолжаться. Полная история остаётся здесь — прокрутите вверх или нажмите «Показать ещё».',
+    'El modelo tiene un límite de contexto. Al acercarse, los mensajes antiguos se sustituyen por un resumen para que la conversación continúe. El historial completo queda aquí: desplázate hacia arriba o usa "Mostrar anteriores".',
+    '模型有上下文限制。接近上限时，旧消息会被摘要替代，对话得以继续。完整历史仍在这里——向上滚动或点击“显示更早的消息”。',
   ],
 
   // setup wizard

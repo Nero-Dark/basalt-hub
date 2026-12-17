@@ -10,6 +10,76 @@ function emit(getWin: () => BrowserWindow | null, channel: string, payload: unkn
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }
 
+/** Aggregate an SSE completion stream into plain text; nothing is emitted to the UI. */
+async function collectStream(res: Response): Promise<string> {
+  if (!res.ok || !res.body) {
+    let detail = `HTTP ${res.status}`;
+    try {
+      const t = await res.text();
+      detail += ': ' + t.slice(0, 200);
+    } catch { /* ignore */ }
+    throw new Error(detail);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+  let text = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    let idx;
+    while ((idx = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, idx).trim();
+      buf = buf.slice(idx + 1);
+      if (!line.startsWith('data:')) continue;
+      const data = line.slice(5).trim();
+      if (data === '[DONE]') continue;
+      try {
+        const json = JSON.parse(data);
+        const delta = json.choices?.[0]?.delta;
+        if (typeof delta?.content === 'string') text += delta.content;
+      } catch {
+        /* partial json */
+      }
+    }
+  }
+  return text;
+}
+
+/**
+ * One-shot non-streaming completion against the engine. Used for conversation
+ * titles and for context-compaction summaries — small side requests the user
+ * never sees stream into the chat.
+ */
+export async function completionOnce(req: {
+  model: string;
+  messages: { role: string; content: unknown }[];
+  maxTokens?: number;
+  temperature?: number;
+}): Promise<{ ok: boolean; text?: string; error?: string }> {
+  try {
+    const s = loadSettings();
+    const res = await fetch(`http://127.0.0.1:${s.port}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...engineAuthHeaders() },
+      body: JSON.stringify({
+        model: req.model,
+        messages: req.messages,
+        stream: true,
+        ...(req.maxTokens ? { max_tokens: req.maxTokens } : {}),
+        ...(typeof req.temperature === 'number' ? { temperature: req.temperature } : {}),
+      }),
+      signal: AbortSignal.timeout(120000),
+    });
+    const text = await collectStream(res);
+    if (!text.trim()) return { ok: false, error: 'empty completion' };
+    return { ok: true, text };
+  } catch (err) {
+    return { ok: false, error: String(err instanceof Error ? err.message : err) };
+  }
+}
+
 export function registerChatIpc(getWin: () => BrowserWindow | null) {
   ipcMain.handle('chat:stop', () => {
     activeAbort?.abort();
@@ -142,69 +212,40 @@ export function registerChatIpc(getWin: () => BrowserWindow | null) {
     },
   );
 
-  // one-shot non-streaming completion used to name a conversation;
-  // chunks are aggregated here and never emitted to the chat UI
+  // one-shot non-streaming completions for side requests: conversation titles
+  // and context-compaction summaries. Chunks are aggregated here and never
+  // emitted to the chat UI.
+  ipcMain.handle(
+    'chat:complete',
+    async (_e, req: { model: string; messages: { role: string; content: unknown }[]; maxTokens?: number; temperature?: number }) =>
+      completionOnce(req),
+  );
+
   ipcMain.handle(
     'chat:title',
     async (_e, req: { model: string; userText: string; replyText: string }): Promise<{ ok: boolean; title?: string; error?: string }> => {
-      try {
-        const s = loadSettings();
-        const res = await fetch(`http://127.0.0.1:${s.port}/v1/chat/completions`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...engineAuthHeaders() },
-          body: JSON.stringify({
-            model: req.model,
-            stream: true,
-            max_tokens: 32,
-            temperature: 0.3,
-            messages: [
-              { role: 'system', content: tMain('chat.titleSystem') },
-              {
-                role: 'user',
-                content: tMain('chat.titleUser', req.userText.slice(0, 400), req.replyText.slice(0, 400)),
-              },
-            ],
-          }),
-          signal: AbortSignal.timeout(30000),
-        });
-        if (!res.ok || !res.body) return { ok: false, error: `HTTP ${res.status}` };
+      const res = await completionOnce({
+        model: req.model,
+        maxTokens: 32,
+        temperature: 0.3,
+        messages: [
+          { role: 'system', content: tMain('chat.titleSystem') },
+          {
+            role: 'user',
+            content: tMain('chat.titleUser', req.userText.slice(0, 400), req.replyText.slice(0, 400)),
+          },
+        ],
+      });
+      if (!res.ok || !res.text) return { ok: false, error: res.error ?? 'empty title' };
 
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buf = '';
-        let text = '';
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buf += decoder.decode(value, { stream: true });
-          let idx;
-          while ((idx = buf.indexOf('\n')) >= 0) {
-            const line = buf.slice(0, idx).trim();
-            buf = buf.slice(idx + 1);
-            if (!line.startsWith('data:')) continue;
-            const data = line.slice(5).trim();
-            if (data === '[DONE]') continue;
-            try {
-              const json = JSON.parse(data);
-              const delta = json.choices?.[0]?.delta;
-              if (typeof delta?.content === 'string') text += delta.content;
-            } catch {
-              /* partial json */
-            }
-          }
-        }
-
-        // tidy the raw model output into a title
-        const title = text
-          .replace(/^[\s"«””'`]+|[\s"«””'`.,;:]+$/g, '')
-          .replace(/\s+/g, ' ')
-          .slice(0, 60)
-          .trim();
-        if (!title) return { ok: false, error: 'empty title' };
-        return { ok: true, title };
-      } catch (err) {
-        return { ok: false, error: String(err instanceof Error ? err.message : err) };
-      }
+      // tidy the raw model output into a title
+      const title = res.text
+        .replace(/^[\s"«””'`]+|[\s"«””'`.,;:]+$/g, '')
+        .replace(/\s+/g, ' ')
+        .slice(0, 60)
+        .trim();
+      if (!title) return { ok: false, error: 'empty title' };
+      return { ok: true, title };
     },
   );
 }

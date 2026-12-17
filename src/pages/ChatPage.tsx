@@ -31,6 +31,10 @@ interface Conversation {
   updatedAt: number;
   pinned?: boolean;
   systemPrompt?: string;
+  /** running summary of the messages before `summaryUpTo` (context compaction) */
+  summary?: string;
+  /** number of leading messages covered by `summary` */
+  summaryUpTo?: number;
 }
 
 const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -116,6 +120,8 @@ export default function ChatPage({
   const [query, setQuery] = useState('');
   const [customTitles, setCustomTitles] = useState<Set<string>>(new Set());
   const [exportMsg, setExportMsg] = useState('');
+  // transient note about context compaction (green = done, red = failed)
+  const [compactNote, setCompactNote] = useState<{ text: string; kind: 'ok' | 'err' } | null>(null);
   // editing / regenerating
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const [editText, setEditText] = useState('');
@@ -146,6 +152,10 @@ export default function ChatPage({
   // smart conversation titles: never retitle the same conversation twice
   const titledRef = useRef<Set<string>>(new Set());
   const maybeTitleRef = useRef<(msgs: ChatMessage[]) => void>(() => {});
+  // context compaction: event handlers reach the latest logic through refs,
+  // and a guard keeps summaries from overlapping each other
+  const compactRef = useRef<(promptTokens: number) => void>(() => {});
+  const compactingRef = useRef(false);
 
   messagesRef.current = messages;
   streamingRef.current = streaming;
@@ -160,6 +170,13 @@ export default function ChatPage({
     const id = setTimeout(() => setFileErr(''), 6000);
     return () => clearTimeout(id);
   }, [fileErr]);
+
+  // the compaction note fades out the same way
+  useEffect(() => {
+    if (!compactNote) return;
+    const id = setTimeout(() => setCompactNote(null), 6000);
+    return () => clearTimeout(id);
+  }, [compactNote]);
 
   // the active preset survives conversation/model switches (and tab switches) — remember it
   useEffect(() => {
@@ -238,6 +255,8 @@ export default function ChatPage({
       if (typeof info.promptTokens === 'number' && info.promptTokens > 0) {
         const id = currentIdRef.current;
         if (id) setConvUsage((prev) => ({ ...prev, [id]: info.promptTokens as number }));
+        // the engine's real token count is also the compaction trigger
+        compactRef.current(info.promptTokens);
       }
       const stats =
         info.tokensPerSec !== undefined ? t('chat.stats', info.totalTokens ?? '?', info.tokensPerSec) : undefined;
@@ -297,9 +316,22 @@ export default function ChatPage({
       updatedAt: Date.now(),
       pinned: existing?.pinned ?? false,
       systemPrompt: systemPrompt.trim() || undefined,
+      // compaction state lives on the conversation and survives every persist
+      summary: existing?.summary,
+      summaryUpTo: existing?.summaryUpTo,
     };
     await window.basalt.saveConversation(conv as never);
-    setConversations((prev) => sortByPinned([conv, ...prev.filter((c) => c.id !== id)]));
+    setConversations((prev) => {
+      // compaction may have written summary fields while this save was in
+      // flight — keep the freshest values instead of the stale snapshot
+      const cur = prev.find((c) => c.id === id);
+      const merged: Conversation = {
+        ...conv,
+        summary: cur?.summary ?? conv.summary,
+        summaryUpTo: cur?.summaryUpTo ?? conv.summaryUpTo,
+      };
+      return sortByPinned([merged, ...prev.filter((c) => c.id !== id)]);
+    });
   };
   persistRef.current = persistCurrent;
 
@@ -324,6 +356,83 @@ export default function ChatPage({
         });
       })
       .catch(() => {});
+  };
+
+  /**
+   * Context compaction. When the engine reports the prompt has grown past ~75%
+   * of the model's context limit, fold the older messages into a short summary:
+   * the full history stays in the chat view and on disk, but only the summary
+   * plus a recent tail (user-aligned, under ~35% of the context) go to the
+   * engine on the next turns.
+   */
+  compactRef.current = (promptTokens: number) => {
+    const id = currentId;
+    if (!id || !model || compactingRef.current) return;
+    const sm = models.find((m) => m.id === model);
+    const max =
+      sm?.contextLength ?? settings.activatedModels.find((a) => a.alias === model)?.maxContext ?? 0;
+    if (max <= 0 || promptTokens < max * 0.75) return;
+    const msgs = messagesRef.current;
+    const conv = conversations.find((c) => c.id === id);
+    const upTo = conv?.summaryUpTo ?? 0;
+    if (msgs.length - upTo < 4) return; // too few unfolded messages to be worth it
+
+    // keep a recent tail under ~35% of the context (≈4 chars per token);
+    // the tail must start at a user message so request/reply pairs stay intact
+    const budget = max * 0.35 * 4;
+    let chars = 0;
+    let tailStart = -1;
+    for (let i = msgs.length - 1; i >= upTo; i--) {
+      const m = msgs[i];
+      chars += m.content.length + (m.files?.reduce((a, f) => a + f.text.length, 0) ?? 0);
+      if (m.role === 'user') {
+        tailStart = i;
+        if (chars > budget) break;
+      }
+    }
+    if (tailStart <= upTo || tailStart - upTo < 2) return; // nothing sensible to fold
+
+    // transcript of the messages being folded; attachments are clipped so the
+    // summary request itself stays small
+    const clip = (m: ChatMessage) => {
+      const fileText = m.files?.map((f) => `[${f.name}]\n${f.text.slice(0, 2000)}`).join('\n') ?? '';
+      return `${m.content.slice(0, 4000)}${fileText ? `\n${fileText}` : ''}`.trim();
+    };
+    let transcript = msgs
+      .slice(upTo, tailStart)
+      .map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${clip(m)}`)
+      .join('\n\n');
+    if (conv?.summary) transcript = `${t('chat.compactPrev')}\n${conv.summary}\n\n${transcript}`;
+
+    compactingRef.current = true;
+    window.basalt
+      .chatComplete({
+        model,
+        messages: [
+          { role: 'system', content: t('chat.compactSystem') },
+          { role: 'user', content: t('chat.compactUser', transcript) },
+        ],
+        maxTokens: 768,
+        temperature: 0.3,
+      })
+      .then((r) => {
+        const res = r as { ok: boolean; text?: string; error?: string };
+        if (!res.ok || !res.text?.trim()) throw new Error(res.error ?? 'empty summary');
+        const summary = res.text.trim();
+        setConversations((prev) => {
+          const updated = prev.map((c) => (c.id === id ? { ...c, summary, summaryUpTo: tailStart } : c));
+          const target = updated.find((c) => c.id === id);
+          if (target) window.basalt.saveConversation(target as never);
+          return updated;
+        });
+        setCompactNote({ text: t('chat.compacted', tailStart - upTo), kind: 'ok' });
+      })
+      .catch(() => {
+        setCompactNote({ text: t('chat.compactFailed'), kind: 'err' });
+      })
+      .finally(() => {
+        compactingRef.current = false;
+      });
   };
 
   const openConversation = (c: Conversation) => {
@@ -385,7 +494,15 @@ export default function ChatPage({
   };
 
   const buildApiMessages = (history: ChatMessage[]) => {
-    const list: { role: string; content: unknown }[] = history
+    // when this conversation has a compaction summary, send only the recent
+    // tail (the summary covers everything before it); the full history never
+    // leaves the machine, it just stops being re-sent to the engine
+    const conv = conversations.find((c) => c.id === currentIdRef.current);
+    const sumUpTo = conv?.summaryUpTo ?? 0;
+    const sumText = conv?.summary;
+    const useSummary = !!sumText && sumUpTo > 0 && history.length > sumUpTo;
+    const tail = useSummary ? history.slice(sumUpTo) : history;
+    const list: { role: string; content: unknown }[] = tail
       .filter(
         (m) =>
           m.content.trim().length > 0 ||
@@ -415,7 +532,14 @@ export default function ChatPage({
     // it is sent to the engine only — never stored in the conversation nor rendered
     const activePreset = prompts.find((p) => p.id === activePresetId);
     const sysText = activePreset ? activePreset.text.trim() : systemPrompt.trim();
-    if (sysText) list.unshift({ role: 'system', content: sysText });
+    if (useSummary) {
+      list.unshift({
+        role: 'system',
+        content: [sysText, t('chat.summaryBlock', sumText as string)].filter(Boolean).join('\n\n'),
+      });
+    } else if (sysText) {
+      list.unshift({ role: 'system', content: sysText });
+    }
     return list;
   };
 
@@ -631,6 +755,10 @@ export default function ChatPage({
   const startIdx = Math.max(0, messages.length - visibleCount);
   const visibleMessages = messages.slice(startIdx).map((m, j) => ({ m, i: startIdx + j }));
 
+  // compaction state of the open conversation, for the "summarized" divider
+  const curConv = conversations.find((c) => c.id === currentId);
+  const sumDividerIdx = curConv?.summary && curConv.summaryUpTo ? curConv.summaryUpTo : 0;
+
   return (
     <div className="chat-layout">
       <div className="chat-sidebar">
@@ -731,6 +859,15 @@ export default function ChatPage({
           )}
           <span className="spacer" />
           {exportMsg && <span className="badge green" style={{ fontSize: 12 }}>{exportMsg}</span>}
+          {compactNote && (
+            <span
+              className={`badge ${compactNote.kind === 'ok' ? 'green' : 'red'}`}
+              style={{ fontSize: 12 }}
+              title={t('chat.compactHint')}
+            >
+              {compactNote.text}
+            </span>
+          )}
           <button className="btn small" title={t('chat.promptTitle')} onClick={() => setShowPrompt((v) => !v)}>
             🎭 {t('chat.promptBtn')}
             {systemPrompt.trim() && !showPrompt && <span className="prompt-dot" />}
@@ -836,6 +973,11 @@ export default function ChatPage({
           )}
           {visibleMessages.map(({ m, i }) => (
             <div key={i} style={{ display: 'contents' }}>
+              {i === sumDividerIdx && (
+                <div className="compact-divider" title={t('chat.compactHint')}>
+                  {t('chat.compactDivider')}
+                </div>
+              )}
               {m.reasoning && (
                 <details className="reasoning-box">
                   <summary>{t('chat.thinking', m.reasoning.length)}</summary>

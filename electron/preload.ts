@@ -113,6 +113,12 @@ const api = {
     reasoningEffort?: string;
   }) => ipcRenderer.invoke('chat:send', req),
   chatStop: () => ipcRenderer.invoke('chat:stop'),
+  chatComplete: (req: {
+    model: string;
+    messages: { role: string; content: unknown }[];
+    maxTokens?: number;
+    temperature?: number;
+  }) => ipcRenderer.invoke('chat:complete', req),
   readFile: (req: { name: string; bytes: ArrayBuffer }) => ipcRenderer.invoke('files:read', req),
   generateTitle: (req: { model: string; userText: string; replyText: string }) =>
     ipcRenderer.invoke('chat:title', req),
