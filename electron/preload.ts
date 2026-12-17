@@ -49,6 +49,9 @@ const api = {
   installEngine: (opts?: { dir?: string }) => ipcRenderer.invoke('engine:install', opts),
   cancelEngineInstall: () => ipcRenderer.invoke('engine:cancel-install'),
   runChecks: () => ipcRenderer.invoke('engine:checks'),
+  // one-click repair of the Python environment (ensure uv + uv sync), used by
+  // the fix buttons next to failing readiness checks
+  repairEnv: () => ipcRenderer.invoke('engine:repair-env'),
   onEngineProgress: (cb: (p: { stage: string; detail?: string; percent?: number }) => void) =>
     on('engine:progress', cb),
   onEngineLog: (cb: (line: string) => void) => on('engine:log', cb),

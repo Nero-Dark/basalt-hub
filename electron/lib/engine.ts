@@ -190,6 +190,66 @@ function flattenSingleDir(destDir: string): void {
   fs.rmSync(only, { recursive: true, force: true });
 }
 
+type ProgressFn = (stage: string, detail?: string, percent?: number) => void;
+
+/** Ensure uv is available for the engine: use the bundled/PATH one, else download and
+ *  install it into <engineDir>/.tools/uv. Returns the uv executable path.
+ *  Shared by the install flow and the one-click environment repair. */
+async function ensureUv(engineDir: string, signal: AbortSignal, progress: ProgressFn): Promise<string> {
+  const existing = await findUv(engineDir);
+  if (existing) return existing;
+
+  progress('uv', tMain('engine.uvMissing'));
+  const tmpDir = path.join(os.tmpdir(), 'basalt-hub');
+  fs.mkdirSync(tmpDir, { recursive: true });
+  const uvRel = await ghLatest(UV_LATEST);
+  const uvArch =
+    process.platform === 'win32'
+      ? process.arch === 'arm64'
+        ? 'aarch64-pc-windows-msvc'
+        : 'x86_64-pc-windows-msvc'
+      : process.arch === 'arm64'
+        ? 'aarch64-unknown-linux-musl'
+        : 'x86_64-unknown-linux-musl';
+  const uvAsset = uvRel.assets.find((a) => a.name.includes(uvArch) && (a.name.endsWith('.zip') || a.name.endsWith('.tar.gz')) && !a.name.includes('pypi'));
+  if (!uvAsset) throw new Error(tMain('engine.uvNoAsset'));
+  const uvArchive = path.join(tmpDir, uvAsset.name);
+  await downloadFile(
+    uvAsset.url,
+    uvArchive,
+    (p) => progress('uv', tMain('engine.uvDownload', uvRel.tag, (p.received / 1e6).toFixed(1)), p.total > 0 ? Math.round((p.received / p.total) * 100) : undefined),
+    signal,
+  );
+  const uvToolsDir = path.join(engineDir, '.tools', 'uv');
+  fs.mkdirSync(uvToolsDir, { recursive: true });
+  const uvExtractDir = path.join(tmpDir, 'uv-extract');
+  await extractArchive(uvArchive, uvAsset.name.endsWith('.zip') ? 'zip' : 'targz', uvExtractDir);
+  flattenSingleDir(uvExtractDir);
+  const uvBinName = process.platform === 'win32' ? 'uv.exe' : 'uv';
+  const found = findFile(uvExtractDir, uvBinName);
+  if (!found) throw new Error(tMain('engine.uvNotFound'));
+  fs.copyFileSync(found, path.join(uvToolsDir, uvBinName));
+  if (process.platform !== 'win32') fs.chmodSync(path.join(uvToolsDir, uvBinName), 0o755);
+  fs.rmSync(uvArchive, { force: true });
+  fs.rmSync(uvExtractDir, { recursive: true, force: true });
+  return path.join(uvToolsDir, uvBinName);
+}
+
+/** Run `uv sync` in the engine dir, streaming its output to the engine:log channel. */
+async function runUvSync(engineDir: string, win: BrowserWindow | null, signal: AbortSignal, uv: string): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn(uv, ['sync'], { cwd: engineDir, windowsHide: true });
+    const onData = (d: Buffer) => emit(win, 'engine:log', d.toString());
+    child.stdout?.on('data', onData);
+    child.stderr?.on('data', onData);
+    child.on('close', (code) =>
+      code === 0 ? resolve() : reject(new Error(tMain('engine.venvError', code ?? '?'))),
+    );
+    child.on('error', reject);
+    signal.addEventListener('abort', () => child.kill(), { once: true });
+  });
+}
+
 export function registerEngineIpc(getWin: () => BrowserWindow | null) {
   ipcMain.handle('engine:status', () => getEngineStatus());
   ipcMain.handle('engine:gpu', () => checkGpu());
@@ -277,56 +337,12 @@ export function registerEngineIpc(getWin: () => BrowserWindow | null) {
 
       // 3. ensure uv
       progress('uv', tMain('engine.checkUv'));
-      let uv = await findUv(engineDir);
-      if (!uv) {
-        progress('uv', tMain('engine.uvMissing'));
-        const uvRel = await ghLatest(UV_LATEST);
-        const uvArch =
-          process.platform === 'win32'
-            ? process.arch === 'arm64'
-              ? 'aarch64-pc-windows-msvc'
-              : 'x86_64-pc-windows-msvc'
-            : process.arch === 'arm64'
-              ? 'aarch64-unknown-linux-musl'
-              : 'x86_64-unknown-linux-musl';
-        const uvAsset = uvRel.assets.find((a) => a.name.includes(uvArch) && (a.name.endsWith('.zip') || a.name.endsWith('.tar.gz')) && !a.name.includes('pypi'));
-        if (!uvAsset) throw new Error(tMain('engine.uvNoAsset'));
-        const uvArchive = path.join(tmpDir, uvAsset.name);
-        await downloadFile(
-          uvAsset.url,
-          uvArchive,
-          (p) => progress('uv', tMain('engine.uvDownload', uvRel.tag, (p.received / 1e6).toFixed(1)), p.total > 0 ? Math.round((p.received / p.total) * 100) : undefined),
-          signal,
-        );
-        const uvToolsDir = path.join(engineDir, '.tools', 'uv');
-        fs.mkdirSync(uvToolsDir, { recursive: true });
-        const uvExtractDir = path.join(tmpDir, 'uv-extract');
-        await extractArchive(uvArchive, uvAsset.name.endsWith('.zip') ? 'zip' : 'targz', uvExtractDir);
-        flattenSingleDir(uvExtractDir);
-        const uvBinName = process.platform === 'win32' ? 'uv.exe' : 'uv';
-        const found = findFile(uvExtractDir, uvBinName);
-        if (!found) throw new Error(tMain('engine.uvNotFound'));
-        fs.copyFileSync(found, path.join(uvToolsDir, uvBinName));
-        if (process.platform !== 'win32') fs.chmodSync(path.join(uvToolsDir, uvBinName), 0o755);
-        fs.rmSync(uvArchive, { force: true });
-        fs.rmSync(uvExtractDir, { recursive: true, force: true });
-        uv = path.join(uvToolsDir, uvBinName);
-      }
+      const uv = await ensureUv(engineDir, signal, progress);
       if (signal.aborted) throw new AbortError();
 
       // 4. uv sync (python env)
       progress('venv', tMain('engine.venv'));
-      await new Promise<void>((resolve, reject) => {
-        const child = spawn(uv!, ['sync'], { cwd: engineDir, windowsHide: true });
-        const onData = (d: Buffer) => emit(win, 'engine:log', d.toString());
-        child.stdout?.on('data', onData);
-        child.stderr?.on('data', onData);
-        child.on('close', (code) =>
-          code === 0 ? resolve() : reject(new Error(tMain('engine.venvError', code ?? '?'))),
-        );
-        child.on('error', reject);
-        signal.addEventListener('abort', () => child.kill(), { once: true });
-      });
+      await runUvSync(engineDir, win, signal, uv);
 
       versionCache = null;
       progress('done', tMain('engine.done', rel.tag, engineDir), 100);
@@ -334,6 +350,39 @@ export function registerEngineIpc(getWin: () => BrowserWindow | null) {
     } catch (err) {
       if ((err as Error).name === 'AbortError') {
         progress('cancelled', tMain('engine.cancelled'));
+        return { ok: false, cancelled: true };
+      }
+      progress('error', (err as Error).message);
+      return { ok: false, error: (err as Error).message };
+    } finally {
+      installCancel = null;
+    }
+  });
+
+  // one-click repair from the readiness checks: make sure uv exists, then rebuild
+  // the Python environment (uv sync). Reuses the install cancellation slot so the
+  // same Cancel button works while repairing.
+  ipcMain.handle('engine:repair-env', async () => {
+    if (installCancel) return { ok: false, error: tMain('engine.alreadyRunning') };
+    const win = getWin();
+    const s = loadSettings();
+    if (!engineBinPath(s.engineDir)) return { ok: false, error: tMain('engine.notInstalled') };
+    const abort = new AbortController();
+    installCancel = abort;
+    const progress: ProgressFn = (stage, detail, percent) =>
+      emit(win, 'engine:progress', { stage, detail, percent });
+    try {
+      progress('uv', tMain('engine.checkUv'));
+      const uv = await ensureUv(s.engineDir, abort.signal, progress);
+      if (abort.signal.aborted) throw new AbortError();
+      progress('venv', tMain('engine.venv'));
+      await runUvSync(s.engineDir, win, abort.signal, uv);
+      versionCache = null;
+      progress('done', tMain('engine.repairDone'), 100);
+      return { ok: true };
+    } catch (err) {
+      if ((err as Error).name === 'AbortError') {
+        progress('cancelled', tMain('engine.repairCancelled'));
         return { ok: false, cancelled: true };
       }
       progress('error', (err as Error).message);

@@ -34,6 +34,8 @@ const DICT: Record<string, [string, string, string, string]> = {
   'engine.cancelled': ['Installation cancelled', 'Установка отменена', 'Instalación cancelada', '安装已取消'],
   'engine.alreadyRunning': ['Installation is already in progress', 'Установка уже идёт', 'La instalación ya está en curso', '安装正在进行中'],
   'engine.notInstalled': ['Engine is not installed', 'Движок не установлен', 'El motor no está instalado', '引擎未安装'],
+  'engine.repairDone': ['Environment repaired', 'Окружение починено', 'Entorno reparado', '环境已修复'],
+  'engine.repairCancelled': ['Repair cancelled', 'Починка отменена', 'Reparación cancelada', '修复已取消'],
   'server.readyDetail': ['Server ready', 'Сервер готов', 'Servidor listo', '服务器就绪'],
   'server.starting': ['Starting basalt serve…', 'Запускаю basalt serve…', 'Iniciando basalt serve…', '正在启动 basalt serve…'],
   'server.lanKeyOn': [

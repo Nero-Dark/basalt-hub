@@ -27,6 +27,15 @@ interface EngineUpdate {
 
 type InstallStage = 'idle' | 'running' | 'done' | 'error' | 'cancelled';
 
+/** Mirror of CheckFix in electron/lib/checks.ts — ids of the repair actions
+ *  the readiness checks attach to failing lines. */
+type CheckFix = 'engine' | 'env' | 'ffmpeg' | 'driver' | 'cuda';
+interface CheckLine {
+  icon: 'ok' | 'warn' | 'fail';
+  text: string;
+  fix?: CheckFix;
+}
+
 const STEP_COUNT = 4;
 
 export default function SetupPage({
@@ -48,8 +57,10 @@ export default function SetupPage({
   const [logs, setLogs] = useState<string[]>([]);
   const [showLogs, setShowLogs] = useState(false);
   const logEnd = useRef<HTMLDivElement>(null);
-  const [checks, setChecks] = useState<{ ok: boolean; lines: { icon: 'ok' | 'warn' | 'fail'; text: string }[] } | null>(null);
+  const [checks, setChecks] = useState<{ ok: boolean; lines: CheckLine[] } | null>(null);
   const [checking, setChecking] = useState(false);
+  const [repairing, setRepairing] = useState(false);
+  const [fixError, setFixError] = useState<string | null>(null);
   const [engineUpdate, setEngineUpdate] = useState<EngineUpdate | null>(null);
   // wizard step
   const [step, setStep] = useState(0);
@@ -106,9 +117,28 @@ export default function SetupPage({
   const runChecks = async () => {
     setChecking(true);
     setChecks(null);
-    const res = (await window.basalt.runChecks()) as { ok: boolean; lines: { icon: 'ok' | 'warn' | 'fail'; text: string }[] };
+    const res = (await window.basalt.runChecks()) as { ok: boolean; lines: CheckLine[] };
     setChecks(res);
     setChecking(false);
+  };
+
+  // one-click repairs behind the fix buttons on failing check lines
+  const repairEnv = async () => {
+    setRepairing(true);
+    setFixError(null);
+    const res = (await window.basalt.repairEnv()) as { ok: boolean; error?: string };
+    setRepairing(false);
+    if (!res.ok && res.error) setFixError(res.error);
+    await runChecks();
+  };
+
+  const fixFfmpeg = async () => {
+    setRepairing(true);
+    setFixError(null);
+    const res = (await window.basalt.installFfmpeg()) as { ok: boolean; error?: string };
+    setRepairing(false);
+    if (!res.ok && res.error) setFixError(res.error);
+    await runChecks();
   };
 
   const pickDir = async (target: 'engineDir' | 'modelsDir') => {
@@ -138,6 +168,40 @@ export default function SetupPage({
   const goto = (i: number) => {
     setStepTouched(true);
     setStep(Math.max(0, Math.min(STEP_COUNT - 1, i)));
+  };
+
+  // fix button for a failing readiness line: runs the matching in-app repair,
+  // or opens the right download page for things the app cannot install itself
+  const fixButton = (fix: CheckFix) => {
+    const label =
+      fix === 'engine'
+        ? t('setup.fixInstall')
+        : fix === 'env'
+          ? t('setup.fixEnv')
+          : fix === 'ffmpeg'
+            ? t('setup.fixFfmpeg')
+            : fix === 'driver'
+              ? t('setup.fixDriver')
+              : t('setup.fixCuda');
+    const onClick = () => {
+      if (fix === 'engine') {
+        goto(1);
+        void install();
+      } else if (fix === 'env') {
+        void repairEnv();
+      } else if (fix === 'ffmpeg') {
+        void fixFfmpeg();
+      } else if (fix === 'driver') {
+        void window.basalt.openExternal('https://www.nvidia.com/drivers/');
+      } else {
+        void window.basalt.openExternal('https://developer.nvidia.com/cuda-downloads');
+      }
+    };
+    return (
+      <button className="btn small" style={{ marginLeft: 'auto', flexShrink: 0 }} onClick={onClick} disabled={repairing}>
+        {label}
+      </button>
+    );
   };
 
   return (
@@ -329,8 +393,22 @@ export default function SetupPage({
                 <div className="check-row" key={i}>
                   <span className="check-icon">{l.icon === 'ok' ? '✅' : l.icon === 'warn' ? '⚠️' : '❌'}</span>
                   <span>{l.text}</span>
+                  {l.fix && l.icon !== 'ok' && fixButton(l.fix)}
                 </div>
               ))}
+              {repairing && (
+                <div className="row" style={{ marginTop: 10, gap: 10 }}>
+                  <span className="muted">{progress?.detail || t('setup.repairRunning')}</span>
+                  <button className="btn small danger" onClick={() => window.basalt.cancelEngineInstall()}>
+                    {t('setup.cancelInstall')}
+                  </button>
+                </div>
+              )}
+              {fixError && (
+                <div className="badge red" style={{ marginTop: 10 }}>
+                  {fixError}
+                </div>
+              )}
             </>
           )}
         </div>
