@@ -149,6 +149,9 @@ const api = {
   applyOpencode: () => ipcRenderer.invoke('integrations:apply-opencode'),
   opencodePath: () => ipcRenderer.invoke('integrations:opencode-path'),
 
+  // diagnostics (one-click bug report on the Help page)
+  diagReport: () => ipcRenderer.invoke('diag:report'),
+
   // app updates
   checkUpdate: (force?: boolean) => ipcRenderer.invoke('updater:check', force),
   downloadUpdate: () => ipcRenderer.invoke('updater:download'),

@@ -1,7 +1,27 @@
+import { useState } from 'react';
 import { useT } from '../i18n';
 
 export default function HelpPage() {
   const t = useT();
+  // diagnostic report: busy flag while collecting, transient success/fail badge
+  const [diagBusy, setDiagBusy] = useState(false);
+  const [diagBadge, setDiagBadge] = useState<'ok' | 'fail' | null>(null);
+
+  const copyDiagReport = async () => {
+    if (diagBusy) return;
+    setDiagBusy(true);
+    setDiagBadge(null);
+    try {
+      const text = (await window.basalt.diagReport()) as string;
+      await window.basalt.copyText(text);
+      setDiagBadge('ok');
+    } catch {
+      setDiagBadge('fail');
+    } finally {
+      setDiagBusy(false);
+    }
+    setTimeout(() => setDiagBadge((b) => (b === 'ok' || b === 'fail' ? null : b)), 3000);
+  };
 
   const faq = (titleKey: string, textKey: string) => (
     <>
@@ -61,6 +81,23 @@ export default function HelpPage() {
         <p className="muted" style={{ margin: 0, fontSize: 13.5, lineHeight: 1.6 }}>
           {t('help.privacyText')}
         </p>
+      </div>
+
+      <div className="card">
+        <h3>{t('help.diagTitle')}</h3>
+        <p className="muted" style={{ margin: '0 0 12px', fontSize: 13.5, lineHeight: 1.6 }}>
+          {t('help.diagDesc')}
+        </p>
+        <div className="row">
+          <button className="btn" onClick={copyDiagReport} disabled={diagBusy}>
+            {t('help.diagCopy')}
+          </button>
+          {diagBadge && (
+            <span className={`badge ${diagBadge === 'ok' ? 'green' : 'red'}`}>
+              {t(diagBadge === 'ok' ? 'help.diagCopied' : 'help.diagFailed')}
+            </span>
+          )}
+        </div>
       </div>
     </div>
   );
