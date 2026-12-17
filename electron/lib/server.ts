@@ -337,8 +337,10 @@ export function startServerFromTray(getWin: () => BrowserWindow | null): void {
 
 /**
  * Snapshot of live engine metrics from Basalt's /metrics endpoint
- * (decode speed, GPU utilization, VRAM, temperature). Returns null when
- * the server does not answer in time — the UI keeps the previous sample.
+ * (decode speed, GPU utilization, VRAM, temperature, memory layout:
+ * MoE experts in RAM, free VRAM, KV quantization, spill info).
+ * Returns null when the server does not answer in time — the UI keeps
+ * the previous sample.
  */
 async function sampleMetrics(): Promise<Record<string, unknown> | null> {
   const s = loadSettings();
@@ -353,12 +355,18 @@ async function sampleMetrics(): Promise<Record<string, unknown> | null> {
     const j = (await res.json()) as any;
     const gpu = j?.hardware?.gpus?.[0] ?? {};
     const live = j?.live ?? {};
+    const engine = j?.engine ?? {};
     return {
       tok_s: typeof live.tok_s === 'number' ? live.tok_s : undefined,
       gpu_util: gpu.util,
       vram_used: gpu.mem_used,
       vram_total: gpu.mem_total,
       gpu_temp: gpu.temp,
+      // memory layout facts for the "Memory layout" card (Server tab)
+      ram_experts_mib: typeof engine.ram_experts_mib === 'number' ? engine.ram_experts_mib : undefined,
+      vram_free_mib: typeof engine.vram_free_mib === 'number' ? engine.vram_free_mib : undefined,
+      kv: typeof engine.kv === 'string' ? engine.kv : undefined,
+      spill: engine.spill ?? null,
     };
   } catch {
     return null;
