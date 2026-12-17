@@ -19,11 +19,57 @@ export default function IntegrationsPage({
   // with LAN sharing the engine requires a real API key on /v1/* (localhost included)
   const apiKey = settings.lanExpose && settings.lanApiKey ? settings.lanApiKey : 'basalt';
 
+  // first activated model — the value shown in the editor cards
+  const model = aliases[0] ?? '';
+  const firstContext = settings.activatedModels[0]?.maxContext;
+  // engine API key: exists only while LAN sharing is on (generated on server start)
+  const engineKey = settings.lanExpose ? settings.lanApiKey : '';
+  const maskedKey = engineKey ? `${engineKey.slice(0, 4)}••••${engineKey.slice(-4)}` : '';
+
   const copy = async (key: string, text: string) => {
     await window.basalt.copyText(text);
     setCopied(key);
     setTimeout(() => setCopied((c) => (c === key ? null : c)), 1500);
   };
+
+  /** Numbered setup steps, same look as the setup page. */
+  const steps = (items: string[]) => (
+    <ol className="muted" style={{ margin: '8px 0 0', paddingLeft: 20, lineHeight: 1.7, fontSize: 13.5 }}>
+      {items.map((s, i) => (
+        <li key={i}>{s}</li>
+      ))}
+    </ol>
+  );
+
+  /** Label + monospace value + copy button. */
+  const valueRow = (rowKey: string, label: string, value: string) => (
+    <div className="row" style={{ gap: 8, marginTop: 6 }}>
+      <span className="muted" style={{ minWidth: 64, fontSize: 13 }}>{label}</span>
+      <code className="url-code">{value}</code>
+      <button className="btn small" onClick={() => copy(rowKey, value)}>
+        {copied === rowKey ? '✓' : t('integrations.copy')}
+      </button>
+    </div>
+  );
+
+  /** Engine API key row: masked value — the real key is copied only on click. */
+  const keyRow = (rowKey: string) => (
+    <div className="row" style={{ gap: 8, marginTop: 6 }}>
+      <span className="muted" style={{ minWidth: 64, fontSize: 13 }}>API Key</span>
+      {engineKey ? (
+        <>
+          <code className="url-code">{maskedKey}</code>
+          <button className="btn small" onClick={() => copy(rowKey, engineKey)}>
+            {copied === rowKey ? t('intg.copied') : t('intg.copyKey')}
+          </button>
+        </>
+      ) : (
+        <span className="muted" style={{ fontSize: 13 }}>
+          {settings.lanExpose ? t('intg.keyPending') : t('intg.keyNotNeeded')}
+        </span>
+      )}
+    </div>
+  );
 
   const opencodeConfig = JSON.stringify(
     {
@@ -41,19 +87,24 @@ export default function IntegrationsPage({
     2,
   );
 
-  const continueConfig = JSON.stringify(
-    {
-      models: modelList.map((a) => ({
-        title: `${a} (Basalt local)`,
-        provider: 'openai',
-        model: a,
-        apiBase: baseUrl,
-        apiKey,
-      })),
-    },
-    null,
-    2,
-  );
+  // Continue config — current config.yaml format (docs.continue.dev/reference)
+  const continueYaml = model
+    ? [
+        'name: Basalt (local)',
+        'version: 1.0.0',
+        'schema: v1',
+        'models:',
+        `  - name: "${model} (Basalt local)"`,
+        '    provider: openai',
+        `    model: "${model}"`,
+        `    apiBase: "${baseUrl}"`,
+        `    apiKey: "${apiKey}"`,
+        '    roles:',
+        '      - chat',
+        '      - edit',
+        ...(firstContext ? ['    defaultCompletionOptions:', `      contextLength: ${firstContext}`] : []),
+      ].join('\n')
+    : '';
 
   const applyOpencode = async () => {
     setApplyResult(null);
@@ -88,6 +139,7 @@ export default function IntegrationsPage({
         <div className="muted" style={{ marginTop: 8, fontSize: 13 }}>
           {t('integrations.modelsList', modelList.join(', '))}
         </div>
+        {keyRow('server-key')}
         {settings.lanExpose && serverReady && (serverStatus.lanUrls?.length ?? 0) > 0 && (
           <div style={{ marginTop: 10 }}>
             <div className="muted" style={{ fontSize: 13 }}>{t('integrations.lanNote')}</div>
@@ -150,28 +202,62 @@ export default function IntegrationsPage({
       </div>
 
       <div className="card">
+        <h3>Cline</h3>
+        <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.5 }}>{t('intg.cline.desc')}</p>
+        {steps([t('intg.cline.step1'), t('intg.cline.step2'), t('intg.cline.step3')])}
+        {model ? (
+          <>
+            <div className="muted" style={{ fontSize: 13, marginTop: 12 }}>{t('intg.endpoint')}</div>
+            {valueRow('cline-base', 'Base URL', baseUrl)}
+            {keyRow('cline-key')}
+            {valueRow('cline-model', 'Model ID', model)}
+          </>
+        ) : (
+          <div className="badge yellow" style={{ marginTop: 10 }}>{t('integrations.noModels')}</div>
+        )}
+        <p className="muted" style={{ fontSize: 13, margin: '10px 0 0' }}>{t('intg.cline.roo')}</p>
+      </div>
+
+      <div className="card">
         <div className="row">
           <h3 style={{ margin: 0 }}>Continue (VS Code / JetBrains)</h3>
           <span className="spacer" />
-          <button className="btn small" onClick={() => copy('continue', continueConfig)}>
-            {copied === 'continue' ? '✓' : t('integrations.copy')}
-          </button>
+          {model && (
+            <button className="btn small" onClick={() => copy('continue', continueYaml)}>
+              {copied === 'continue' ? '✓' : t('intg.copyConfig')}
+            </button>
+          )}
         </div>
-        <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.5 }}>
-          {t('integrations.continueDesc')}
-        </p>
-        <pre className="console" style={{ marginTop: 10, maxHeight: 220 }}>{continueConfig}</pre>
+        <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.5 }}>{t('intg.continue.desc')}</p>
+        {steps([t('intg.continue.step1'), t('intg.continue.step2'), t('intg.continue.step3')])}
+        <p className="muted" style={{ fontSize: 13, margin: '10px 0 0' }}>{t('intg.continue.merge')}</p>
+        {model ? (
+          <pre className="console" style={{ marginTop: 10, maxHeight: 260 }}>{continueYaml}</pre>
+        ) : (
+          <div className="badge yellow" style={{ marginTop: 10 }}>{t('integrations.noModels')}</div>
+        )}
+      </div>
+
+      <div className="card">
+        <h3>Cursor</h3>
+        <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.5 }}>{t('intg.cursor.desc')}</p>
+        {steps([t('intg.cursor.step1'), t('intg.cursor.step2'), t('intg.cursor.step3')])}
+        {model ? (
+          <>
+            <div className="muted" style={{ fontSize: 13, marginTop: 12 }}>{t('intg.endpoint')}</div>
+            {valueRow('cursor-base', 'Base URL', baseUrl)}
+            {keyRow('cursor-key')}
+            {valueRow('cursor-model', 'Model', model)}
+          </>
+        ) : (
+          <div className="badge yellow" style={{ marginTop: 10 }}>{t('integrations.noModels')}</div>
+        )}
+        <p className="muted" style={{ fontSize: 13, margin: '10px 0 0' }}>{t('intg.cursor.note')}</p>
       </div>
 
       <div className="card">
         <h3>{t('integrations.others')}</h3>
-        <p style={{ fontSize: 14, margin: '6px 0 4px' }}>
-          <b>Cline / Roo Code (VS Code)</b>
-        </p>
-        <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.5, margin: '0 0 12px' }}>
-          {t('integrations.clineDesc', baseUrl, modelList[0])}
-        </p>
-        <p style={{ fontSize: 14, margin: '6px 0 4px' }}>
+        <p style={{ fontSize: 14, margin: '0 0 4px' }}>
           <b>SillyTavern</b>
         </p>
         <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.5, margin: '0 0 12px' }}>
