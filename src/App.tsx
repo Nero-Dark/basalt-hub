@@ -57,6 +57,9 @@ export interface ServerStatus {
   crashCount?: number;
   /** http://<lan-ip>:<port> addresses while LAN exposure is on */
   lanUrls?: string[];
+  /** the engine really listens on 0.0.0.0 right now (LAN on AND key file written;
+   *  false when LAN exposure was downgraded to loopback-only) */
+  lanBound?: boolean;
 }
 
 /** Live engine metrics sampled from the Basalt /metrics endpoint. */
@@ -430,7 +433,7 @@ function AppInner() {
       if (done) setPage((p) => (p === 'setup' ? 'models' : p));
     });
     window.basalt.getServerStatus().then((s) => setServerStatus(s as ServerStatus));
-    const off1 = window.basalt.onServerStatus((s: { state?: string; detail?: string; gaveUp?: boolean; crashCount?: number; port?: number; lanUrls?: string[] }) =>
+    const off1 = window.basalt.onServerStatus((s: { state?: string; detail?: string; gaveUp?: boolean; crashCount?: number; port?: number; lanUrls?: string[]; lanBound?: boolean }) =>
       setServerStatus((prev) => ({
         ...prev,
         state: (s.state as ServerStatus['state']) ?? prev.state,
@@ -439,6 +442,7 @@ function AppInner() {
         crashCount: s.crashCount ?? prev.crashCount,
         port: s.port ?? prev.port,
         lanUrls: s.lanUrls ?? prev.lanUrls,
+        lanBound: s.lanBound ?? prev.lanBound,
       })),
     );
     window.basalt.maybeAutostart();

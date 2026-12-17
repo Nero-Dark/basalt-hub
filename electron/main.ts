@@ -72,6 +72,8 @@ function buildTrayMenu(): Menu {
 function rebuildTrayMenu() {
   if (!tray) return;
   tray.setContextMenu(buildTrayMenu());
+  // exposure at a glance: the tooltip mentions LAN sharing while it is on
+  tray.setToolTip(loadSettings().lanExpose ? tMain('tray.tipLan') : 'Basalt Hub');
 }
 
 /** Create the tray only when the user enabled "minimize to tray". */
@@ -86,7 +88,7 @@ function createTray() {
     tray = null;
     return;
   }
-  tray.setToolTip('Basalt Hub');
+  tray.setToolTip(loadSettings().lanExpose ? tMain('tray.tipLan') : 'Basalt Hub');
   tray.setContextMenu(buildTrayMenu());
   // left click toggles the window
   tray.on('click', () => {

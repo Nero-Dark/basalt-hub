@@ -44,6 +44,12 @@ const DICT: Record<string, [string, string, string, string]> = {
     'Uso en red local activado: la API (/v1/*) ahora requiere una clave — la app la envía automáticamente, la clave se muestra en la tarjeta «Red local» de esta pestaña',
     '已开启局域网共享：API（/v1/*）现在需要密钥——应用会自动发送，密钥显示在此标签页的“局域网”卡片中',
   ],
+  'server.lanKeyFail': [
+    'LAN sharing could not write the API key file — starting local-only (127.0.0.1) instead of exposing the server without a key',
+    'Не удалось записать файл API-ключа для локальной сети — запускаю только локально (127.0.0.1) вместо открытия сервера без ключа',
+    'No se pudo escribir el archivo de clave API para la red local — se inicia solo en local (127.0.0.1) en lugar de exponer el servidor sin clave',
+    '无法为局域网共享写入 API 密钥文件——将仅以本地模式（127.0.0.1）启动，而不是在无密钥的情况下开放服务器',
+  ],
 
   // readiness checks
   'checks.engine': ['Engine: {0}', 'Движок: {0}', 'Motor: {0}', '引擎：{0}'],
@@ -136,6 +142,7 @@ const DICT: Record<string, [string, string, string, string]> = {
   'tray.serverStatus.loading': ['Server: loading model…', 'Сервер: загружает модель…', 'Servidor: cargando el modelo…', '服务器：正在加载模型…'],
   'tray.serverStatus.ready': ['Server: running', 'Сервер: работает', 'Servidor: en ejecución', '服务器：运行中'],
   'tray.serverStatus.error': ['Server: error', 'Сервер: ошибка', 'Servidor: error', '服务器：错误'],
+  'tray.tipLan': ['Basalt Hub — server shared on LAN', 'Basalt Hub — сервер открыт в LAN', 'Basalt Hub — servidor compartido en LAN', 'Basalt Hub — 服务器已共享到局域网'],
 
   // notifications
   'notify.downloadTitle': ['Basalt Hub', 'Basalt Hub', 'Basalt Hub', 'Basalt Hub'],

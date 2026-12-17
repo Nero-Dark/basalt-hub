@@ -244,6 +244,12 @@ export default function ServerPage({
   // watchdog exhaustion gets its own card: the generic classifier cannot see it in the text
   const errKind = serverStatus.gaveUp ? 'crash' : classifyError(serverStatus.detail, logs);
 
+  // firewall helper command for the LAN card: one copy-paste rule per platform
+  const isWindows = /Windows/i.test(navigator.userAgent);
+  const fwCommand = isWindows
+    ? `netsh advfirewall firewall add rule name="Basalt Hub" dir=in action=allow protocol=TCP localport=${settings.port} profile=private`
+    : `sudo ufw allow ${settings.port}/tcp`;
+
   // "Memory layout" numbers — the engine reports MiB, we show GiB
   const fmtGiB = (mib: number) => `${(mib / 1024).toFixed(1)} GiB`;
   const vramTotalMiB = gpuFit?.ok ? gpuFit.vramMiBs.reduce((a, b) => a + b, 0) : 0;
@@ -333,7 +339,18 @@ export default function ServerPage({
           <h3 style={{ margin: 0 }}>{t('server.state')}</h3>
           <span className={`badge ${badge.cls}`}>{t(badge.key)}</span>
           <span className="spacer" />
-          <span className="muted">:{settings.port}</span>
+          <span className="muted">
+            {running
+              ? serverStatus.lanBound
+                ? `0.0.0.0:${settings.port}`
+                : `127.0.0.1:${settings.port}`
+              : `:${settings.port}`}
+          </span>
+          {running && serverStatus.lanBound && (
+            <span className="badge yellow" title={t('server.lanSharedHint')}>
+              {t('server.lanShared')}
+            </span>
+          )}
         </div>
         {serverStatus.detail && <div className="muted" style={{ marginTop: 6, fontSize: 13 }}>{serverStatus.detail}</div>}
 
@@ -586,6 +603,24 @@ export default function ServerPage({
           <div className="muted" style={{ marginTop: 10, fontSize: 13 }}>
             {t('server.lanNeedReady')}
           </div>
+        )}
+        {settings.lanExpose && (
+          <details style={{ marginTop: 12 }}>
+            <summary className="muted" style={{ fontSize: 13, cursor: 'pointer' }}>
+              {t('server.lanFirewallHint')}
+            </summary>
+            <p className="muted" style={{ fontSize: 13, lineHeight: 1.5, margin: '8px 0 6px' }}>
+              {t('server.lanFirewallDesc')}
+            </p>
+            <div className="row" style={{ gap: 8 }}>
+              <code className="url-code" style={{ flex: 1, overflowX: 'auto', whiteSpace: 'nowrap' }}>
+                {fwCommand}
+              </code>
+              <button className="btn small" onClick={() => copyUrl(fwCommand)}>
+                {copiedUrl === fwCommand ? '✓' : t('integrations.copy')}
+              </button>
+            </div>
+          </details>
         )}
       </div>
 

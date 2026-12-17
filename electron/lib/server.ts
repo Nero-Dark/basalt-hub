@@ -23,6 +23,10 @@ let restartAttempts = 0;
 const MAX_AUTO_RESTARTS = 3;
 // the budget ran out — the UI shows a dedicated crash card instead of a generic error
 let gaveUp = false;
+// actual bind state of the running engine: true only while it runs on 0.0.0.0
+// with an API key; false when stopped or when LAN exposure was downgraded to
+// loopback-only (key file write failed — fail closed, never expose keyless)
+let lanBound = false;
 
 function emit(getWin: () => BrowserWindow | null, channel: string, payload: unknown) {
   const win = getWin();
@@ -38,6 +42,8 @@ function statusPayload() {
     crashCount: restartAttempts,
     port: s.port,
     lanExpose: s.lanExpose,
+    /** the engine really listens on 0.0.0.0 right now (LAN on AND key file written) */
+    lanBound,
     lanUrls: s.lanExpose ? lanUrls(s.port) : [],
   };
 }
@@ -55,6 +61,16 @@ function lanIPv4s(): string[] {
 
 function lanUrls(port: number): string[] {
   return lanIPv4s().map((ip) => `http://${ip}:${port}`);
+}
+
+/**
+ * LAN binding args. Security invariant: bind 0.0.0.0 only when the API key
+ * file exists — never expose the server without a key (fail closed to
+ * loopback-only). Exported for unit tests.
+ */
+export function lanBindArgs(lanExpose: boolean, lanKeyFile: string | null): string[] {
+  if (!lanExpose || !lanKeyFile) return [];
+  return ['--host', '0.0.0.0', '--api-key-file', lanKeyFile];
 }
 
 // listener for state changes outside the renderer (the tray menu rebuilds itself);
@@ -157,6 +173,7 @@ function isPortFree(port: number): Promise<boolean> {
 export function stopServerQuiet(getWin: () => BrowserWindow | null) {
   stopRequested = true;
   gaveUp = false;
+  lanBound = false;
   stopHealthPolling();
   if (child) {
     const pid = child.pid;
@@ -217,12 +234,17 @@ function spawnEngine(getWin: () => BrowserWindow | null): boolean {
     return false;
   }
   let lanKeyFile: string | null = null;
+  let lanDowngraded = false;
   if (s.lanExpose) {
     lanKeyFile = lanKeyFilePath();
     try {
       fs.writeFileSync(lanKeyFile, ensureLanKey() + '\n', 'utf8');
     } catch {
-      lanKeyFile = null; // engine will start keyless; better than failing to start
+      // fail closed: a 0.0.0.0 bind without a key is exactly the "no api key,
+      // open to the network" state this feature exists to avoid — start
+      // loopback-only instead and tell the user in the log
+      lanKeyFile = null;
+      lanDowngraded = true;
     }
   } else {
     // LAN off: drop the key file from an earlier run so the secret does not linger
@@ -234,21 +256,21 @@ function spawnEngine(getWin: () => BrowserWindow | null): boolean {
   }
 
   setState(getWin, 'starting', tMain('server.starting'));
+  lanBound = false;
   try {
     const args = ['serve', '--config', 'basalt_config.json'];
     // parallelism: how many requests the engine runs at once (engine accepts 1..64)
     const maxRunning = Math.min(64, Math.max(1, Math.round(s.maxRunning) || 1));
     args.push('--max-running', String(maxRunning));
-    // opt-in LAN exposure: bind on all interfaces so other devices can reach the server
-    if (s.lanExpose) {
-      args.push('--host', '0.0.0.0');
-      if (lanKeyFile) args.push('--api-key-file', lanKeyFile);
-    }
+    // opt-in LAN exposure: bind on all interfaces — only with a key file present
+    const lanArgs = lanBindArgs(s.lanExpose, lanKeyFile);
+    args.push(...lanArgs);
     child = spawn(bin, args, {
       cwd: s.engineDir,
       windowsHide: true,
       detached: process.platform !== 'win32',
     }) as ChildProcessWithoutNullStreams;
+    lanBound = lanArgs.length > 0;
   } catch (err) {
     setState(getWin, 'error', String(err));
     return false;
@@ -259,6 +281,7 @@ function spawnEngine(getWin: () => BrowserWindow | null): boolean {
   child.stderr.on('data', onData);
   child.on('close', (code) => {
     child = null;
+    lanBound = false;
     stopHealthPolling();
     // user/updater asked to stop — that is not a crash
     if (stopRequested) {
@@ -284,11 +307,13 @@ function spawnEngine(getWin: () => BrowserWindow | null): boolean {
   });
   child.on('error', (err) => {
     child = null;
+    lanBound = false;
     stopHealthPolling();
     setState(getWin, 'error', String(err));
   });
 
   if (lanKeyFile) pushLog(getWin, tMain('server.lanKeyOn'));
+  else if (lanDowngraded) pushLog(getWin, tMain('server.lanKeyFail'));
   startHealthPolling(getWin);
   return true;
 }

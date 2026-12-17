@@ -264,11 +264,12 @@ export default function IntegrationsPage({
           {t('integrations.sillyDesc', baseUrl)}
         </p>
         <p style={{ fontSize: 14, margin: '6px 0 4px' }}>
-          <b>Open WebUI / любой OpenAI-совместимый клиент</b>
+          <b>{t('integrations.othersWebui')}</b>
         </p>
         <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.5, margin: 0 }}>
           {t('integrations.genericDesc', baseUrl)}
         </p>
+        {keyRow('others-key')}
       </div>
     </div>
   );
