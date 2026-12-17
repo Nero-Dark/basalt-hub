@@ -1,0 +1,78 @@
+name: Bug report
+description: Report something that is broken or behaves unexpectedly in Basalt Hub
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug!
+
+        The fastest way to get help: open the app, go to **Help → Copy diagnostic report** and paste the result into the last field below. It bundles app versions, OS, GPU info, engine status and recent server logs — API keys are masked automatically and prompt contents never leave your machine.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: A clear and concise description of the problem.
+      placeholder: Describe what went wrong...
+    validations:
+      required: true
+  - type: textarea
+    id: steps-to-reproduce
+    attributes:
+      label: Steps to reproduce
+      description: How can we reproduce the behavior?
+      value: |
+        1. Go to '...'
+        2. Click on '...'
+        3. See error
+    validations:
+      required: true
+  - type: textarea
+    id: expected-actual
+    attributes:
+      label: Expected vs actual behavior
+      description: What did you expect to happen, and what happened instead?
+      placeholder: |
+        Expected: ...
+        Actual: ...
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      description: e.g. Windows 11 24H2, Ubuntu 24.04
+      placeholder: Windows 11 / Linux ...
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU model
+      description: The NVIDIA GPU in your machine (the engine requires a Blackwell / RTX 50 series GPU)
+      placeholder: e.g. NVIDIA RTX 5090
+    validations:
+      required: true
+  - type: input
+    id: engine-version
+    attributes:
+      label: Basalt engine version
+      description: Shown on the Setup page; if the engine is not installed, write "not installed"
+      placeholder: e.g. 0.4.2
+    validations:
+      required: true
+  - type: input
+    id: hub-version
+    attributes:
+      label: Basalt Hub version
+      description: Shown in Settings and in the diagnostic report
+      placeholder: e.g. 0.9.0
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostic-report
+    attributes:
+      label: Diagnostic report (optional)
+      description: Help → **Copy diagnostic report**, then paste it here. This is the most useful thing you can attach, but skip it if the app does not start at all.
+      placeholder: Paste the diagnostic report here...
+      render: text

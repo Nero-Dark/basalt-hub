@@ -1,0 +1,31 @@
+# Security Policy
+
+## Supported versions
+
+Only the **latest released version** of Basalt Hub receives security fixes. Please make sure you are on the newest release before reporting — the issue may already be fixed.
+
+## Reporting a vulnerability
+
+**Please do not report security vulnerabilities through public GitHub issues.**
+
+Use GitHub's private vulnerability reporting for this repository instead:
+
+1. Go to the [Security tab](https://github.com/Nero-Dark/basalt-hub/security) of this repo.
+2. Click **"Report a vulnerability"** to open a private draft advisory that only maintainers can see.
+
+If that option is not available, contact the maintainer listed in `package.json` privately instead of filing a public issue.
+
+## What to include
+
+To help us triage quickly, please include:
+
+- A description of the vulnerability and its potential impact.
+- Steps to reproduce, ideally with a minimal proof of concept.
+- The affected version(s) of Basalt Hub, and — if relevant — the Basalt engine version and OS/GPU setup.
+- Any suggested fix, if you have one.
+
+Note: the app itself never bundles the engine or models and stores all data locally, so issues involving the Basalt engine itself or the models you download should be reported to their respective upstream projects.
+
+## Response expectation
+
+This is a small open-source project maintained in spare time. We aim to acknowledge a report within a few days and will keep you updated on progress. Please give us a reasonable chance to ship a fix before any public disclosure.
