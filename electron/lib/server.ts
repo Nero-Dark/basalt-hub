@@ -57,10 +57,25 @@ function lanUrls(port: number): string[] {
   return lanIPv4s().map((ip) => `http://${ip}:${port}`);
 }
 
+// listener for state changes outside the renderer (the tray menu rebuilds itself);
+// main.ts registers it — server.ts stays free of any UI dependency
+let stateListener: ((state: ServerState) => void) | null = null;
+
+/** Register a callback fired on every server state change. Pass null to remove. */
+export function setServerStateListener(cb: ((state: ServerState) => void) | null) {
+  stateListener = cb;
+}
+
+/** Current server state — used by the tray menu to pick labels and enabled flags. */
+export function getServerState(): ServerState {
+  return state;
+}
+
 function setState(getWin: () => BrowserWindow | null, next: ServerState, detail = '') {
   state = next;
   stateDetail = detail;
   emit(getWin, 'server:status', statusPayload());
+  stateListener?.(state);
 }
 
 function pushLog(getWin: () => BrowserWindow | null, line: string) {
@@ -301,6 +316,18 @@ async function doStart(getWin: () => BrowserWindow | null) {
   gaveUp = false;
   if (!spawnEngine(getWin)) return { ok: false, error: stateDetail };
   return { ok: true };
+}
+
+/**
+ * Start the server from the tray menu. Every failure mode doStart knows about
+ * is already reflected in the state machine (error state + detail, visible in
+ * the UI), so this only swallows the rare unexpected throw (e.g. the config
+ * write failing) — the tray must never crash the app.
+ */
+export function startServerFromTray(getWin: () => BrowserWindow | null): void {
+  doStart(getWin).catch(() => {
+    /* best effort: the state machine has usually already recorded the failure */
+  });
 }
 
 /**

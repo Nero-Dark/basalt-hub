@@ -94,6 +94,13 @@ const DICT: Record<string, [string, string]> = {
   // tray
   'tray.show': ['Show Basalt Hub', 'Показать Basalt Hub'],
   'tray.quit': ['Quit', 'Выход'],
+  'tray.startServer': ['Start server', 'Запустить сервер'],
+  'tray.stopServer': ['Stop server', 'Остановить сервер'],
+  'tray.serverStatus.stopped': ['Server: stopped', 'Сервер: остановлен'],
+  'tray.serverStatus.starting': ['Server: starting…', 'Сервер: запускается…'],
+  'tray.serverStatus.loading': ['Server: loading model…', 'Сервер: загружает модель…'],
+  'tray.serverStatus.ready': ['Server: running', 'Сервер: работает'],
+  'tray.serverStatus.error': ['Server: error', 'Сервер: ошибка'],
 
   // notifications
   'notify.downloadTitle': ['Basalt Hub', 'Basalt Hub'],

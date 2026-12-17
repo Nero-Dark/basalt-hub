@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { registerStoreIpc } from './lib/store-ipc';
 import { registerEngineIpc } from './lib/engine';
 import { registerModelsIpc } from './lib/models';
-import { registerServerIpc } from './lib/server';
+import { registerServerIpc, setServerStateListener, getServerState, startServerFromTray, stopServerQuiet } from './lib/server';
 import { registerChatIpc } from './lib/chat';
 import { registerFilesIpc } from './lib/files';
 import { registerConversationsIpc } from './lib/conversations';
@@ -20,11 +20,56 @@ let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let isQuitting = false;
 
+/** Destroy the tray (used when "minimize to tray" is turned off). */
 function destroyTray() {
   if (tray) {
     tray.destroy();
     tray = null;
   }
+}
+
+/**
+ * Tray context menu: server status line + start/stop control, then Show and
+ * Quit. Built from the current server state; rebuilt on every state change.
+ */
+function buildTrayMenu(): Menu {
+  const state = getServerState();
+  return Menu.buildFromTemplate([
+    { label: tMain(`tray.serverStatus.${state}`), enabled: false },
+    { type: 'separator' },
+    {
+      label: tMain('tray.startServer'),
+      enabled: state === 'stopped' || state === 'error',
+      click: () => startServerFromTray(() => win),
+    },
+    {
+      label: tMain('tray.stopServer'),
+      enabled: state === 'starting' || state === 'loading' || state === 'ready',
+      click: () => stopServerQuiet(() => win),
+    },
+    { type: 'separator' },
+    {
+      label: tMain('tray.show'),
+      click: () => {
+        win?.show();
+        win?.focus();
+      },
+    },
+    { type: 'separator' },
+    {
+      label: tMain('tray.quit'),
+      click: () => {
+        isQuitting = true;
+        app.quit();
+      },
+    },
+  ]);
+}
+
+/** Rebuild the tray menu after a server state change — no-op without a tray. */
+function rebuildTrayMenu() {
+  if (!tray) return;
+  tray.setContextMenu(buildTrayMenu());
 }
 
 /** Create the tray only when the user enabled "minimize to tray". */
@@ -40,25 +85,7 @@ function createTray() {
     return;
   }
   tray.setToolTip('Basalt Hub');
-  tray.setContextMenu(
-    Menu.buildFromTemplate([
-      {
-        label: tMain('tray.show'),
-        click: () => {
-          win?.show();
-          win?.focus();
-        },
-      },
-      { type: 'separator' },
-      {
-        label: tMain('tray.quit'),
-        click: () => {
-          isQuitting = true;
-          app.quit();
-        },
-      },
-    ]),
-  );
+  tray.setContextMenu(buildTrayMenu());
   // left click toggles the window
   tray.on('click', () => {
     if (!win) return;
@@ -183,6 +210,9 @@ app.whenReady().then(() => {
     else destroyTray();
     return loadSettings().minimizeToTray;
   });
+
+  // the tray menu reflects the server state — rebuild it on every change
+  setServerStateListener(rebuildTrayMenu);
 
   createWindow();
   createTray();
