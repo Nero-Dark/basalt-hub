@@ -269,6 +269,18 @@ const D: Record<string, Entry> = {
     'Всё, что ходит в API (/v1/*), должно передавать этот ключ — телефоны, другие ПК и интеграции на этом компьютере (сниппеты на вкладке «Интеграции» уже содержат его). Встроенная консоль получает ключ автоматически; если откроешь консоль во внешнем браузере — вставишь ключ там один раз. После «Новый ключ» старый перестаёт действовать.',
   ],
 
+  // engine benchmark
+  'server.benchTitle': ['Benchmark', 'Тест скорости'],
+  'server.benchDesc': [
+    'Sends a fixed prompt to the local engine and measures how fast it answers: time to the first token and generation speed.',
+    'Отправляет движку фиксированный запрос и измеряет скорость ответа: время до первого токена и скорость генерации.',
+  ],
+  'server.benchRun': ['⚡ Run benchmark', '⚡ Запустить тест'],
+  'server.benchRunning': ['Running…', 'Выполняется…'],
+  'server.benchSpeed': ['tokens per second', 'токенов в секунду'],
+  'server.benchFirstToken': ['time to first token', 'время до первого токена'],
+  'server.benchTokens': ['{0} tokens generated', 'сгенерировано токенов: {0}'],
+
   // settings
   'settings.title': ['Settings', 'Настройки'],
   'settings.sub': ['Folders, port and app behaviour.', 'Папки, порт и поведение приложения.'],

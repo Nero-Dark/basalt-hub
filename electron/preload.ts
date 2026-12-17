@@ -66,6 +66,9 @@ const api = {
     on('server:status', cb),
   onServerLog: (cb: (line: string) => void) => on('server:log', cb),
 
+  // benchmark (engine speed test on the Server tab)
+  benchRun: () => ipcRenderer.invoke('bench:run'),
+
   // chat
   chatSend: (req: {
     model: string;

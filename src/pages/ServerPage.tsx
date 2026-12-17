@@ -5,6 +5,15 @@ import type { Settings, ServerStatus } from '../App';
 /** Classify a server failure into something a non-technical user can act on. */
 type ErrorKind = 'port' | 'gpu' | 'model' | 'generic';
 
+/** Result of the engine benchmark (electron/lib/bench.ts). */
+interface BenchResult {
+  ok: boolean;
+  tokPerSec?: number;
+  firstTokenMs?: number;
+  tokens?: number;
+  error?: string;
+}
+
 function classifyError(detail: string, logs: string[]): ErrorKind {
   const text = `${detail}\n${logs.slice(-40).join('\n')}`.toLowerCase();
   if (/eaddrinuse|address already in use|only one usage of each socket|port .*in use|bind/.test(text)) return 'port';
@@ -36,6 +45,8 @@ export default function ServerPage({
   const [lanRestarting, setLanRestarting] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
   const [showKey, setShowKey] = useState(false);
+  const [benchRunning, setBenchRunning] = useState(false);
+  const [benchResult, setBenchResult] = useState<BenchResult | null>(null);
   const logRef = useRef<HTMLDivElement>(null);
   const [ffStatus, setFfStatus] = useState<{ ok: boolean; where: string | null } | null>(null);
   const [ffState, setFfState] = useState<'idle' | 'installing' | 'done' | 'error'>('idle');
@@ -130,6 +141,16 @@ export default function ServerPage({
     await window.basalt.copyText(url);
     setCopiedUrl(url);
     setTimeout(() => setCopiedUrl((c) => (c === url ? null : c)), 1500);
+  };
+
+  const runBench = async () => {
+    setBenchRunning(true);
+    setBenchResult(null);
+    try {
+      setBenchResult((await window.basalt.benchRun()) as BenchResult);
+    } finally {
+      setBenchRunning(false);
+    }
   };
 
   const running = serverStatus.state !== 'stopped' && serverStatus.state !== 'error';
@@ -251,6 +272,46 @@ export default function ServerPage({
                 )
                 .join(' · '),
             )}
+          </div>
+        )}
+      </div>
+
+      <div className="card">
+        <h3 style={{ margin: 0 }}>{t('server.benchTitle')}</h3>
+        <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.5, margin: '8px 0 12px' }}>
+          {t('server.benchDesc')}
+        </p>
+        <button className="btn primary small" onClick={runBench} disabled={benchRunning}>
+          {benchRunning ? t('server.benchRunning') : t('server.benchRun')}
+        </button>
+        {benchResult && !benchResult.ok && (
+          <div className="badge red" style={{ marginTop: 10 }}>
+            {benchResult.error}
+          </div>
+        )}
+        {benchResult?.ok && (
+          <div className="row" style={{ gap: 26, marginTop: 14, alignItems: 'flex-start' }}>
+            <div>
+              <div style={{ font: '600 26px/1.1 var(--font-mono)', color: 'var(--accent)' }}>
+                {benchResult.tokPerSec?.toFixed(1)}
+                <span className="muted" style={{ font: '400 13px/1 var(--font-mono)', marginLeft: 6 }}>
+                  tok/s
+                </span>
+              </div>
+              <div className="muted" style={{ fontSize: 12.5, marginTop: 4 }}>{t('server.benchSpeed')}</div>
+            </div>
+            <div>
+              <div style={{ font: '600 26px/1.1 var(--font-mono)', color: 'var(--accent)' }}>
+                {benchResult.firstTokenMs}
+                <span className="muted" style={{ font: '400 13px/1 var(--font-mono)', marginLeft: 6 }}>
+                  ms
+                </span>
+              </div>
+              <div className="muted" style={{ fontSize: 12.5, marginTop: 4 }}>{t('server.benchFirstToken')}</div>
+            </div>
+            <div className="muted" style={{ fontSize: 12.5, alignSelf: 'flex-end', paddingBottom: 2 }}>
+              {t('server.benchTokens', benchResult.tokens ?? 0)}
+            </div>
           </div>
         )}
       </div>
