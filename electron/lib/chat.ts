@@ -50,6 +50,8 @@ export function registerChatIpc(getWin: () => BrowserWindow | null) {
         const t0 = Date.now();
         let firstTokenAt = 0;
         let totalChars = 0;
+        // the engine reports real token usage on the final stream chunk (when present)
+        let promptTokens: number | undefined;
         try {
           const res = await fetch(`http://127.0.0.1:${s.port}/v1/chat/completions`, {
             method: 'POST',
@@ -82,6 +84,9 @@ export function registerChatIpc(getWin: () => BrowserWindow | null) {
               if (data === '[DONE]') continue;
               try {
                 const json = JSON.parse(data);
+                // usage rides along on the last chunk (alongside the final delta)
+                const usage = json.usage as { prompt_tokens?: unknown } | undefined;
+                if (usage && typeof usage.prompt_tokens === 'number') promptTokens = usage.prompt_tokens;
                 const delta = json.choices?.[0]?.delta;
                 if (!delta) continue;
                 if (typeof delta.content === 'string' && delta.content.length > 0) {
@@ -109,6 +114,7 @@ export function registerChatIpc(getWin: () => BrowserWindow | null) {
           emit(getWin, 'chat:done', {
             tokensPerSec: genTime > 0 ? Math.round(estTokens / genTime) : undefined,
             totalTokens: estTokens,
+            promptTokens,
           });
           // long answers deserve a ping when the user has switched away
           const win = getWin();

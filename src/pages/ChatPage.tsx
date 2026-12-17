@@ -4,7 +4,7 @@ import DOMPurify from 'dompurify';
 import hljs from 'highlight.js';
 import 'highlight.js/styles/github-dark.css';
 import { useT } from '../i18n';
-import type { Settings, ServerStatus } from '../App';
+import type { Settings, ServerStatus, PromptPreset } from '../App';
 
 marked.setOptions({ gfm: true, breaks: true });
 
@@ -127,10 +127,19 @@ export default function ChatPage({
   const [showPrompt, setShowPrompt] = useState(false);
   const [systemPrompt, setSystemPrompt] = useState('');
   const [presetSel, setPresetSel] = useState('');
+  // saved prompt presets (persisted in app settings) + which one is active
+  const [prompts, setPrompts] = useState<PromptPreset[]>(settings.prompts ?? []);
+  const [activePresetId, setActivePresetId] = useState(() => localStorage.getItem('chat-active-preset') ?? '');
+  const [showPrompts, setShowPrompts] = useState(false);
+  // add/edit form for a preset; id null = creating a new one
+  const [presetForm, setPresetForm] = useState<{ id: string | null; name: string; text: string } | null>(null);
+  // engine-reported prompt token counts per conversation (context meter), latest known wins
+  const [convUsage, setConvUsage] = useState<Record<string, number>>({});
   const fileRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef<ChatMessage[]>([]);
   const streamingRef = useRef(false);
+  const currentIdRef = useRef<string | null>(null);
   // event handlers registered once must always reach the LATEST persist logic
   // (a plain closure would keep the mount-time state: currentId, prompt, pins…)
   const persistRef = useRef<(msgs: ChatMessage[], convId?: string) => Promise<void>>(async () => {});
@@ -140,6 +149,7 @@ export default function ChatPage({
 
   messagesRef.current = messages;
   streamingRef.current = streaming;
+  currentIdRef.current = currentId;
   // async file reading appends one chip at a time; keep a mirror to count against
   const docsRef = useRef<{ name: string; size: number; text: string; truncated: boolean }[]>([]);
   docsRef.current = docs;
@@ -150,6 +160,48 @@ export default function ChatPage({
     const id = setTimeout(() => setFileErr(''), 6000);
     return () => clearTimeout(id);
   }, [fileErr]);
+
+  // the active preset survives conversation/model switches (and tab switches) — remember it
+  useEffect(() => {
+    if (activePresetId) localStorage.setItem('chat-active-preset', activePresetId);
+    else localStorage.removeItem('chat-active-preset');
+  }, [activePresetId]);
+
+  // the settings prop can be stale (this page has no onSettingsChanged callback):
+  // re-read the preset list from the main process on mount
+  useEffect(() => {
+    let alive = true;
+    window.basalt.getSettings().then((s) => {
+      if (alive) setPrompts(((s as Settings).prompts ?? []));
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const savePrompts = (next: PromptPreset[]) => {
+    setPrompts(next);
+    void window.basalt.saveSettings({ prompts: next });
+  };
+
+  const savePresetForm = () => {
+    if (!presetForm) return;
+    const name = presetForm.name.trim();
+    const text = presetForm.text.trim();
+    if (!name || !text) return;
+    if (presetForm.id) {
+      savePrompts(prompts.map((p) => (p.id === presetForm.id ? { ...p, name, text } : p)));
+    } else {
+      savePrompts([...prompts, { id: uid(), name, text }]);
+    }
+    setPresetForm(null);
+  };
+
+  const deletePreset = (id: string) => {
+    savePrompts(prompts.filter((p) => p.id !== id));
+    if (activePresetId === id) setActivePresetId('');
+    setPresetForm((f) => (f && f.id === id ? null : f));
+  };
 
   const presetText = (key: string): string => {
     if (key === 'coder') return t('chat.presetCoder');
@@ -182,6 +234,11 @@ export default function ChatPage({
     });
     const offDone = window.basalt.onChatDone((info) => {
       setStreaming(false);
+      // remember the engine's own prompt-token count for this conversation (context meter)
+      if (typeof info.promptTokens === 'number' && info.promptTokens > 0) {
+        const id = currentIdRef.current;
+        if (id) setConvUsage((prev) => ({ ...prev, [id]: info.promptTokens as number }));
+      }
       const stats =
         info.tokensPerSec !== undefined ? t('chat.stats', info.totalTokens ?? '?', info.tokensPerSec) : undefined;
       setMessages((prev) => {
@@ -295,6 +352,11 @@ export default function ChatPage({
   const deleteConversation = async (id: string) => {
     await window.basalt.deleteConversation(id);
     setConversations((prev) => prev.filter((c) => c.id !== id));
+    setConvUsage((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
     if (currentId === id) {
       setCurrentId(null);
       setMessages([]);
@@ -349,7 +411,11 @@ export default function ChatPage({
         }
         return { role: m.role, content: m.content };
       });
-    if (systemPrompt.trim()) list.unshift({ role: 'system', content: systemPrompt.trim() });
+    // an active saved preset takes precedence over the per-conversation prompt;
+    // it is sent to the engine only — never stored in the conversation nor rendered
+    const activePreset = prompts.find((p) => p.id === activePresetId);
+    const sysText = activePreset ? activePreset.text.trim() : systemPrompt.trim();
+    if (sysText) list.unshift({ role: 'system', content: sysText });
     return list;
   };
 
@@ -529,19 +595,27 @@ export default function ChatPage({
   const serverReady = serverStatus.state === 'ready';
   const modelOptions = models.length > 0 ? models.map((m) => m.id) : settings.activatedModels.map((m) => m.alias);
 
-  // approximate context usage: ~4 chars per token, against the model's limit
+  // context usage against the model's limit: the engine's own prompt_tokens once
+  // known for this conversation, otherwise an honest ~4-chars-per-token estimate
   const ctx = useMemo(() => {
-    const chars = messages.reduce(
-      (acc, m) => acc + m.content.length + (m.files?.reduce((a, f) => a + f.text.length, 0) ?? 0),
-      0,
-    );
-    const est = Math.round(chars / 4);
     const sm = models.find((m) => m.id === model);
     const max =
       sm?.contextLength ?? settings.activatedModels.find((a) => a.alias === model)?.maxContext ?? 0;
+    const exact = currentId ? convUsage[currentId] : undefined;
+    let est: number;
+    if (typeof exact === 'number' && exact > 0) {
+      est = exact;
+    } else {
+      const chars = messages.reduce(
+        (acc, m) => acc + m.content.length + (m.files?.reduce((a, f) => a + f.text.length, 0) ?? 0),
+        0,
+      );
+      est = Math.ceil(chars / 4);
+    }
     const pct = max > 0 ? Math.min(100, Math.round((est / max) * 100)) : 0;
-    return { est, max, pct };
-  }, [messages, models, model, settings.activatedModels]);
+    const isExact = typeof exact === 'number' && exact > 0;
+    return { est, max, pct, isExact };
+  }, [messages, models, model, settings.activatedModels, convUsage, currentId]);
 
   const filteredConvs = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -640,14 +714,19 @@ export default function ChatPage({
             </span>
           )}
           {ctx.max > 0 && messages.length > 0 && (
-            <span className="ctx-meter" title={t('chat.ctxHint')}>
+            <span
+              className={`ctx-meter ${ctx.pct >= 90 ? 'crit' : ctx.pct >= 70 ? 'warn' : ''}`}
+              title={t('chat.ctxHint')}
+            >
               <span className="ctx-bar">
                 <span
                   className={`ctx-fill ${ctx.pct >= 90 ? 'red' : ctx.pct >= 70 ? 'yellow' : ''}`}
                   style={{ width: `${ctx.pct}%` }}
                 />
               </span>
-              {t('chat.ctxUsed', fmtTokens(ctx.est), fmtTokens(ctx.max))}
+              {ctx.isExact
+                ? t('chat.ctxUsedExact', fmtTokens(ctx.est), fmtTokens(ctx.max), ctx.pct)
+                : t('chat.ctxUsed', fmtTokens(ctx.est), fmtTokens(ctx.max), ctx.pct)}
             </span>
           )}
           <span className="spacer" />
@@ -870,6 +949,92 @@ export default function ChatPage({
             routeFiles(files);
           }}
         >
+          {showPrompts && (
+            <div className="prompts-panel">
+              <div className="row" style={{ gap: 8 }}>
+                <b style={{ fontSize: 13 }}>{t('chat.promptsTitle')}</b>
+                <span className="spacer" />
+                {!presetForm && (
+                  <button
+                    className="btn small"
+                    onClick={() => setPresetForm({ id: null, name: '', text: '' })}
+                  >
+                    {t('chat.promptsAdd')}
+                  </button>
+                )}
+                <button
+                  className="conv-btn"
+                  title={t('chat.promptsClose')}
+                  onClick={() => setShowPrompts(false)}
+                >
+                  ✕
+                </button>
+              </div>
+              {activePresetId && systemPrompt.trim() && (
+                <div className="muted" style={{ fontSize: 12 }}>{t('chat.promptsOverride')}</div>
+              )}
+              {prompts.length === 0 && !presetForm && (
+                <div className="muted" style={{ fontSize: 12.5, padding: '4px 0' }}>
+                  {t('chat.promptsEmpty')}
+                </div>
+              )}
+              {prompts.map((p) => (
+                <div key={p.id} className={`prompt-item ${activePresetId === p.id ? 'active' : ''}`}>
+                  <span
+                    className="prompt-item-name"
+                    title={t('chat.promptsActivate')}
+                    onClick={() => setActivePresetId((cur) => (cur === p.id ? '' : p.id))}
+                  >
+                    {p.name}
+                    {activePresetId === p.id && <span className="prompt-item-badge">✓</span>}
+                  </span>
+                  <button
+                    className="conv-btn"
+                    title={t('chat.edit')}
+                    onClick={() => setPresetForm({ id: p.id, name: p.name, text: p.text })}
+                  >
+                    ✎
+                  </button>
+                  <button
+                    className="conv-del"
+                    title={t('chat.attachRemove')}
+                    onClick={() => deletePreset(p.id)}
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+              {presetForm && (
+                <div className="prompt-form">
+                  <input
+                    className="input"
+                    placeholder={t('chat.promptsNamePh')}
+                    value={presetForm.name}
+                    onChange={(e) => setPresetForm({ ...presetForm, name: e.target.value })}
+                  />
+                  <textarea
+                    className="input"
+                    style={{ width: '100%', minHeight: 64, resize: 'vertical' }}
+                    placeholder={t('chat.promptsTextPh')}
+                    value={presetForm.text}
+                    onChange={(e) => setPresetForm({ ...presetForm, text: e.target.value })}
+                  />
+                  <div className="row" style={{ gap: 8 }}>
+                    <button
+                      className="btn primary small"
+                      disabled={!presetForm.name.trim() || !presetForm.text.trim()}
+                      onClick={savePresetForm}
+                    >
+                      {t('chat.promptsSave')}
+                    </button>
+                    <button className="btn small" onClick={() => setPresetForm(null)}>
+                      {t('chat.cancelEdit')}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           {docsBusy && (
             <div className="muted" style={{ fontSize: 12 }}>{t('chat.fileReading')}</div>
           )}
@@ -928,6 +1093,17 @@ export default function ChatPage({
               onClick={() => fileRef.current?.click()}
             >
               📎
+            </button>
+            <button
+              className={`btn small prompts-btn ${activePresetId ? 'on' : ''}`}
+              title={t('chat.promptsBtnTitle')}
+              onClick={() => {
+                setShowPrompts((v) => !v);
+                setPresetForm(null);
+              }}
+            >
+              📋
+              {activePresetId && <span className="prompt-dot" />}
             </button>
             <textarea
               className="input"

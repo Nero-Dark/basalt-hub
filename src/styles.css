@@ -756,6 +756,7 @@ a:hover {
 }
 
 .chat-composer {
+  position: relative; /* anchor for the saved-prompts popover */
   border-top: 1px solid var(--border-soft);
   padding: 14px 26px 18px;
   display: flex;
@@ -1122,6 +1123,15 @@ a:hover {
   background: var(--red);
 }
 
+/* the whole readout shifts colour as the context fills up */
+.ctx-meter.warn {
+  color: var(--yellow);
+}
+
+.ctx-meter.crit {
+  color: var(--red);
+}
+
 /* ===== chat: system prompt panel ===== */
 .prompt-dot {
   display: inline-block;
@@ -1137,6 +1147,69 @@ a:hover {
   padding: 12px 26px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-panel);
+}
+
+/* ===== chat: saved prompt presets (popover above the composer) ===== */
+.prompts-btn.on {
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+
+.prompts-panel {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 26px;
+  width: 400px;
+  max-height: 340px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  z-index: 30;
+}
+
+.prompt-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-panel2);
+}
+
+.prompt-item.active {
+  border-color: var(--accent-line);
+  background: var(--bg-panel);
+}
+
+.prompt-item-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.prompt-item.active .prompt-item-name {
+  color: var(--accent);
+}
+
+.prompt-item-badge {
+  margin-left: 6px;
+}
+
+.prompt-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 /* ===== setup wizard steps ===== */

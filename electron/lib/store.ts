@@ -2,6 +2,12 @@ import { app } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 
+export interface PromptPreset {
+  id: string;
+  name: string;
+  text: string;
+}
+
 export interface AppSettings {
   engineDir: string;
   modelsDir: string;
@@ -9,6 +15,8 @@ export interface AppSettings {
   /** engine --max-running: how many requests run at once (1..64, engine default 1) */
   maxRunning: number;
   language: 'ru' | 'en';
+  /** saved system-prompt presets managed on the chat page */
+  prompts: PromptPreset[];
   activatedModels: ActivatedModel[];
   defaultServerAutostart: boolean;
   /** closing the window hides the app into the system tray instead of quitting */
@@ -35,6 +43,7 @@ const defaults: AppSettings = {
   port: 8080,
   maxRunning: 1,
   language: 'en',
+  prompts: [],
   activatedModels: [],
   defaultServerAutostart: false,
   minimizeToTray: true,

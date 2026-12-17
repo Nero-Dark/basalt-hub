@@ -486,11 +486,36 @@ const D: Record<string, Entry> = {
     'Объясняй как пятилетнему: простые слова, короткие предложения, живые аналогии. Без жаргона без пояснений.',
   ],
 
+  // chat: saved prompt presets
+  'chat.promptsBtnTitle': [
+    'Saved prompts — activate one as the system prompt for every chat',
+    'Сохранённые промпты — активировать как системный промпт для всех чатов',
+  ],
+  'chat.promptsTitle': ['Saved prompts', 'Сохранённые промпты'],
+  'chat.promptsAdd': ['+ New', '+ Новый'],
+  'chat.promptsClose': ['Close', 'Закрыть'],
+  'chat.promptsEmpty': [
+    'No saved prompts yet. Add one — it will be one click away in every chat.',
+    'Сохранённых промптов пока нет. Добавьте — он будет под рукой в каждом чате.',
+  ],
+  'chat.promptsActivate': [
+    'Click to use as the system prompt (click again to deactivate)',
+    'Нажмите, чтобы использовать как системный промпт (ещё раз — чтобы выключить)',
+  ],
+  'chat.promptsOverride': [
+    'The active saved prompt takes precedence over the per-conversation system prompt.',
+    'Активный сохранённый промпт важнее системного промпта диалога.',
+  ],
+  'chat.promptsNamePh': ['Name (e.g. "Programmer")', 'Название (например, «Программист»)'],
+  'chat.promptsTextPh': ['Prompt text…', 'Текст промпта…'],
+  'chat.promptsSave': ['Save', 'Сохранить'],
+
   // chat: context meter
-  'chat.ctxUsed': ['~{0} / {1} tokens', '~{0} / {1} токенов'],
+  'chat.ctxUsed': ['~{0} / {1} tokens ({2}%)', '~{0} / {1} токенов ({2}%)'],
+  'chat.ctxUsedExact': ['{0} / {1} tokens ({2}%)', '{0} / {1} токенов ({2}%)'],
   'chat.ctxHint': [
-    'Approximate context usage (characters ÷ 4). When it approaches the limit, start a new chat or raise the max context when enabling the model.',
-    'Примерное заполнение контекста (символы ÷ 4). Когда приближается к лимиту — начните новый диалог или увеличьте контекст при включении модели.',
+    'Context usage of this conversation. Before the first answer it is estimated (~4 characters per token); afterwards it shows the engine\'s own token count for the last request. When it approaches the limit, start a new chat or raise the max context when enabling the model.',
+    'Заполнение контекста этого диалога. До первого ответа — оценка (~4 символа на токен); после — число токенов последнего запроса, которое посчитал движок. Когда приближается к лимиту — начните новый диалог или увеличьте контекст при включении модели.',
   ],
 
   // setup wizard
