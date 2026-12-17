@@ -4,18 +4,25 @@ import { tMain } from './i18n';
 
 export interface BenchResult {
   ok: boolean;
-  /** generation speed in tokens per second (first token → last token) */
+  /** average generation speed across the runs, in tokens per second */
   tokPerSec?: number;
-  /** milliseconds from request start to the first generated token */
+  /** average milliseconds from request start to the first generated token */
   firstTokenMs?: number;
-  /** generated tokens reported by the engine, or counted from the stream */
+  /** tokens generated per run, reported by the engine or counted from the stream */
   tokens?: number;
+  /** how many measurement runs completed (RUNS normally, less if some failed) */
+  runs?: number;
   error?: string;
 }
 
-// fixed prompt: temperature 0 + counting gives the same workload on every run
-const PROMPT = 'Count from 1 to 50, writing each number on its own line. Nothing else.';
-const MAX_TOKENS = 96;
+// Fixed workload: repeating one sentence at temperature 0 is deterministic and
+// never finishes before max_tokens, so every run measures a full 512-token
+// window instead of ending after a few dozen tokens.
+const PROMPT =
+  'Repeat the following sentence exactly 300 times, one per line: The quick brown fox jumps over the lazy dog.';
+const MAX_TOKENS = 512;
+/** measurement runs; the results are averaged so one noisy run cannot skew them */
+const RUNS = 3;
 /** safety net so a wedged engine cannot leave the button spinning forever */
 const FETCH_TIMEOUT_MS = 60000;
 
@@ -44,26 +51,19 @@ function chunkText(delta: Record<string, unknown> | undefined): string {
   return s;
 }
 
+interface RunMetrics {
+  firstTokenMs: number;
+  tokPerSec: number;
+  tokens: number;
+}
+
 /**
- * Measure the local engine: time to first token and generation speed.
- * Sends one short streamed completion to the first activated model and
- * times the SSE chunks. Self-contained — no server-process internals.
+ * One streamed completion against the engine. Resolves with timing metrics;
+ * if the stream breaks after the first token the partial measurement is kept
+ * (a broken run still tells us something). Throws a localized Error when
+ * nothing could be measured.
  */
-export async function runBenchmark(): Promise<BenchResult> {
-  const s = loadSettings();
-  const base = `http://127.0.0.1:${s.port}`;
-
-  // is the engine up at all? (/health needs no auth and answers instantly)
-  try {
-    const h = await fetch(`${base}/health`, { signal: AbortSignal.timeout(3000) });
-    if (!h.ok) return { ok: false, error: `HTTP ${h.status}` };
-  } catch {
-    return { ok: false, error: tMain('bench.engineDown') };
-  }
-
-  const model = s.activatedModels[0];
-  if (!model) return { ok: false, error: tMain('server.noModels') };
-
+async function measureOnce(base: string, alias: string): Promise<RunMetrics> {
   const t0 = performance.now();
   let res: Response;
   try {
@@ -71,7 +71,7 @@ export async function runBenchmark(): Promise<BenchResult> {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...engineAuthHeaders() },
       body: JSON.stringify({
-        model: model.alias,
+        model: alias,
         messages: [{ role: 'user', content: PROMPT }],
         stream: true,
         max_tokens: MAX_TOKENS,
@@ -80,7 +80,7 @@ export async function runBenchmark(): Promise<BenchResult> {
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
   } catch {
-    return { ok: false, error: tMain('bench.engineDown') };
+    throw new Error(tMain('bench.engineDown'));
   }
   if (!res.ok || !res.body) {
     let detail = `HTTP ${res.status}`;
@@ -90,7 +90,7 @@ export async function runBenchmark(): Promise<BenchResult> {
     } catch {
       /* ignore */
     }
-    return { ok: false, error: detail };
+    throw new Error(detail);
   }
 
   // parse the SSE stream and time the chunks
@@ -133,19 +133,54 @@ export async function runBenchmark(): Promise<BenchResult> {
     // stream broke mid-way (timeout, engine died) — keep whatever we measured
     if (firstTokenAt < 0) {
       const name = (err as Error).name;
-      if (name === 'TimeoutError' || name === 'AbortError') return { ok: false, error: tMain('bench.engineDown') };
-      return { ok: false, error: String(err instanceof Error ? err.message : err) };
+      if (name === 'TimeoutError' || name === 'AbortError') throw new Error(tMain('bench.engineDown'));
+      throw new Error(String(err instanceof Error ? err.message : err));
     }
   }
 
-  if (firstTokenAt < 0) return { ok: false, error: tMain('bench.noTokens') };
+  if (firstTokenAt < 0) throw new Error(tMain('bench.noTokens'));
 
   const tokens = usageTokens ?? chunkCount;
   const genSec = Math.max((lastTokenAt - firstTokenAt) / 1000, 0.001);
+  return { firstTokenMs: firstTokenAt - t0, tokPerSec: tokens / genSec, tokens };
+}
+
+/**
+ * Measure the local engine: time to first token and generation speed.
+ * Runs the same fixed workload RUNS times against the first activated model
+ * and averages the results, so one noisy run cannot skew the picture.
+ * Self-contained — no server-process internals.
+ */
+export async function runBenchmark(): Promise<BenchResult> {
+  const s = loadSettings();
+  const base = `http://127.0.0.1:${s.port}`;
+
+  // is the engine up at all? (/health needs no auth and answers instantly)
+  try {
+    const h = await fetch(`${base}/health`, { signal: AbortSignal.timeout(3000) });
+    if (!h.ok) return { ok: false, error: `HTTP ${h.status}` };
+  } catch {
+    return { ok: false, error: tMain('bench.engineDown') };
+  }
+
+  const model = s.activatedModels[0];
+  if (!model) return { ok: false, error: tMain('server.noModels') };
+
+  const runs: RunMetrics[] = [];
+  try {
+    for (let i = 0; i < RUNS; i++) runs.push(await measureOnce(base, model.alias));
+  } catch (err) {
+    // nothing completed — fail with the engine's message; a partial failure
+    // after at least one good run is reported through the average instead
+    if (runs.length === 0) return { ok: false, error: (err as Error).message };
+  }
+
+  const avg = (pick: (r: RunMetrics) => number) => runs.reduce((a, r) => a + pick(r), 0) / runs.length;
   return {
     ok: true,
-    tokPerSec: Math.round((tokens / genSec) * 10) / 10,
-    firstTokenMs: Math.round(firstTokenAt - t0),
-    tokens,
+    tokPerSec: Math.round(avg((r) => r.tokPerSec) * 10) / 10,
+    firstTokenMs: Math.round(avg((r) => r.firstTokenMs)),
+    tokens: Math.round(avg((r) => r.tokens)),
+    runs: runs.length,
   };
 }

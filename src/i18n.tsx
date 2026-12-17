@@ -342,16 +342,21 @@ const D: Record<string, Entry> = {
   // engine benchmark
   'server.benchTitle': ['Benchmark', 'Тест скорости', 'Prueba de rendimiento', '基准测试'],
   'server.benchDesc': [
-    'Sends a fixed prompt to the local engine and measures how fast it answers: time to the first token and generation speed.',
-    'Отправляет движку фиксированный запрос и измеряет скорость ответа: время до первого токена и скорость генерации.',
-    'Envía un prompt fijo al motor local y mide la rapidez de la respuesta: el tiempo hasta el primer token y la velocidad de generación.',
-    '向本地引擎发送固定提示词并测量响应速度：首 token 时间和生成速度。',
+    'Sends the same fixed workload to the local engine three times and averages the results: time to the first token and generation speed.',
+    'Отправляет движку один и тот же фиксированный запрос три раза и усредняет результат: время до первого токена и скорость генерации.',
+    'Envía tres veces el mismo prompt fijo al motor local y promedia los resultados: el tiempo hasta el primer token y la velocidad de generación.',
+    '向本地引擎发送三次相同的固定任务并取平均值：首 token 时间和生成速度。',
   ],
   'server.benchRun': ['⚡ Run benchmark', '⚡ Запустить тест', '⚡ Ejecutar la prueba', '⚡ 运行基准测试'],
   'server.benchRunning': ['Running…', 'Выполняется…', 'Ejecutando…', '正在运行…'],
   'server.benchSpeed': ['tokens per second', 'токенов в секунду', 'tokens por segundo', '每秒 token 数'],
   'server.benchFirstToken': ['time to first token', 'время до первого токена', 'tiempo hasta el primer token', '首 token 时间'],
-  'server.benchTokens': ['{0} tokens generated', 'сгенерировано токенов: {0}', '{0} tokens generados', '已生成 {0} tokens'],
+  'server.benchDetail': [
+    '{0} tokens per run · runs: {1}',
+    '{0} токенов за прогон · прогонов: {1}',
+    '{0} tokens por ejecución · ejecuciones: {1}',
+    '每次运行 {0} tokens · 运行次数：{1}',
+  ],
 
   // settings
   'settings.title': ['Settings', 'Настройки', 'Ajustes', '设置'],

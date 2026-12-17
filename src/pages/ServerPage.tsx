@@ -11,6 +11,7 @@ interface BenchResult {
   tokPerSec?: number;
   firstTokenMs?: number;
   tokens?: number;
+  runs?: number;
   error?: string;
 }
 
@@ -310,7 +311,7 @@ export default function ServerPage({
               <div className="muted" style={{ fontSize: 12.5, marginTop: 4 }}>{t('server.benchFirstToken')}</div>
             </div>
             <div className="muted" style={{ fontSize: 12.5, alignSelf: 'flex-end', paddingBottom: 2 }}>
-              {t('server.benchTokens', benchResult.tokens ?? 0)}
+              {t('server.benchDetail', benchResult.tokens ?? 0, benchResult.runs ?? 1)}
             </div>
           </div>
         )}
