@@ -338,7 +338,12 @@ export function startServerFromTray(getWin: () => BrowserWindow | null): void {
 async function sampleMetrics(): Promise<Record<string, unknown> | null> {
   const s = loadSettings();
   try {
-    const res = await fetch(`http://127.0.0.1:${s.port}/metrics`, { signal: AbortSignal.timeout(4000) });
+    // engine 0.8.0 protects /metrics with the API key like the rest of the API —
+    // without the headers the poll silently returns 401 and the UI shows nothing
+    const res = await fetch(`http://127.0.0.1:${s.port}/metrics`, {
+      headers: engineAuthHeaders(),
+      signal: AbortSignal.timeout(4000),
+    });
     if (!res.ok) return null;
     const j = (await res.json()) as any;
     const gpu = j?.hardware?.gpus?.[0] ?? {};
