@@ -11,6 +11,12 @@ import { I18nProvider, useI18n, type Lang } from './i18n';
 
 export type PageId = 'setup' | 'models' | 'chat' | 'server' | 'console' | 'integrations' | 'settings' | 'help';
 
+export interface PromptPreset {
+  id: string;
+  name: string;
+  text: string;
+}
+
 export interface Settings {
   engineDir: string;
   modelsDir: string;
@@ -18,6 +24,8 @@ export interface Settings {
   /** engine --max-running: how many requests run at once (1..64) */
   maxRunning: number;
   language: Lang;
+  /** saved system-prompt presets managed on the chat page */
+  prompts: PromptPreset[];
   defaultServerAutostart: boolean;
   activatedModels: {
     alias: string;
