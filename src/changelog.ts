@@ -17,6 +17,23 @@ export interface ChangelogEntry {
 
 const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.0.3',
+    notes: {
+      en: `### 📜 Changelog you can actually catch up on
+
+The "What's new" modal now shows every release you missed, not just the latest one: skip a version and the next update greets you with all the blocks in between, newest first. And whenever you're curious, **Settings → Changelog** opens the full release history in your language — no GitHub round trip.`,
+      ru: `### 📜 Ченджлог, по которому можно догнать пропущенное
+
+Модалка «what's new» теперь показывает все пропущенные релизы, а не только последний: пропусти версию — и следующее обновление встретит тебя всеми блоками подряд, новые сверху. А когда захочется просто полистать — **Settings → Changelog**: полная история релизов на языке интерфейса, без похода на GitHub.`,
+      es: `### 📜 Un registro de cambios que permite ponerse al día
+
+El modal «what's new» ahora muestra todos los lanzamientos que te perdiste, no solo el último: si te saltas una versión, la siguiente actualización te recibirá con todos los bloques intermedios, del más nuevo al más antiguo. Y cuando quieras hojearla, **Settings → Changelog** abre el historial completo de lanzamientos en tu idioma, sin ir a GitHub.`,
+      zh: `### 📜 更新日志：可以补上看漏的版本
+
+「What's new」弹窗现在会显示你错过的所有版本，而不只是最新一个：跳过某个版本后，下次更新会用中间的所有区块迎接你，从新到旧排列。想随时翻阅的话，**Settings → Changelog** 会以你的语言打开完整的发布历史，不用去 GitHub。`,
+    },
+  },
+  {
     version: '1.0.2',
     notes: {
       en: `### 🔄 Engine update actually updates now
