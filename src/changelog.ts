@@ -17,6 +17,23 @@ export interface ChangelogEntry {
 
 const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.1.1',
+    notes: {
+      en: `### 💬 Replies no longer cut short
+
+Chat replies were capped at 2048 tokens by default — long answers stopped mid-sentence. The default is now 32768 tokens, the maximum in the picker (the old picker topped out at 8192). You can still tune it in **Parameters → Max tokens**.`,
+      ru: `### 💬 Ответы больше не обрываются
+
+Ответы чата были ограничены 2048 токенами по умолчанию — длинные ответы обрывались на полуслове. Теперь по умолчанию 32768 токенов — максимум в выпадашке (раньше потолок был 8192). По-прежнему настраивается в **Parameters → Max tokens**.`,
+      es: `### 💬 Las respuestas ya no se cortan
+
+Las respuestas del chat estaban limitadas a 2048 tokens por defecto: las respuestas largas se detenían a mitad de frase. Ahora el valor por defecto es de 32768 tokens, el máximo del selector (antes el tope era 8192). Sigues pudiendo ajustarlo en **Parameters → Max tokens**.`,
+      zh: `### 💬 回复不再被截断
+
+聊天回复默认被限制在 2048 个 token，长回答会说到一半就停。现在默认是 32768 个 token——选择器的最大值（此前上限只有 8192）。仍可在 **Parameters → Max tokens** 中调整。`,
+    },
+  },
+  {
     version: '1.1.0',
     notes: {
       en: `### 🛡 Engine downloads are verified now

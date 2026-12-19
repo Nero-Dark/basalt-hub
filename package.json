@@ -1,7 +1,7 @@
 {
   "name": "basalt-ui",
   "productName": "Basalt Hub",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Desktop app for the Basalt local LLM engine: download, install and chat",
   "author": "Nero-Dark <darknero1337@gmail.com>",
   "license": "MIT",
