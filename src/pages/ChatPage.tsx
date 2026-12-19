@@ -94,7 +94,7 @@ export default function ChatPage({
   const [model, setModel] = useState('');
   const [showParams, setShowParams] = useState(false);
   const [temperature, setTemperature] = useState(0.7);
-  const [maxTokens, setMaxTokens] = useState(2048);
+  const [maxTokens, setMaxTokens] = useState(4096);
   const [effort, setEffort] = useState('none');
   const [images, setImages] = useState<string[]>([]);
   const [docs, setDocs] = useState<{ name: string; size: number; text: string; truncated: boolean }[]>([]);
@@ -898,7 +898,7 @@ export default function ChatPage({
             <label className="row" style={{ gap: 8 }}>
               {t('chat.maxTokens')}
               <select className="select" value={maxTokens} onChange={(e) => setMaxTokens(parseInt(e.target.value, 10))}>
-                {[512, 1024, 2048, 4096, 8192].map((n) => (
+                {[512, 1024, 2048, 4096, 8192, 16384, 32768].map((n) => (
                   <option key={n} value={n}>{n}</option>
                 ))}
               </select>
