@@ -62,20 +62,49 @@ interface GpuFitInfo {
   ramMiBs: number;
 }
 
-type PackFit = 'fits' | 'part' | 'no';
+type PackFitTier = 'fits' | 'part' | 'ssd' | 'no';
+
+interface PackFit {
+  tier: PackFitTier;
+  /** Bytes of the pack that live in VRAM, in RAM and on NVMe. */
+  vram: number;
+  ram: number;
+  nvme: number;
+}
 
 /**
- * Verdict for one pack against this machine's memory: the whole pack in VRAM,
- * partly spilled to RAM (MoE experts only — the engine caches them there), or
- * simply too big. The 8% VRAM headroom covers the KV cache, the arena and the
- * desktop; the RAM share leaves room for the OS.
+ * Placement of one pack on this machine: how many bytes go to VRAM, how many
+ * to RAM and how many stay on NVMe. The engine tiers MoE experts VRAM → RAM →
+ * SSD (it works, but slower the further from VRAM); a dense pack must fit in
+ * VRAM, so anything over the line is simply too big. The 8% VRAM headroom
+ * covers the KV cache, the arena and the desktop; the RAM share leaves room
+ * for the OS.
  */
 function packFit(size: number, vramBytes: number, ramBytes: number, moe: boolean): PackFit | null {
   if (size <= 0 || vramBytes <= 0) return null;
   const usable = vramBytes * 0.92;
-  if (size <= usable) return 'fits';
-  if (moe && size <= usable + ramBytes * 0.75) return 'part';
-  return 'no';
+  const vram = Math.min(size, usable);
+  if (!moe) {
+    return size <= usable ? { tier: 'fits', vram: size, ram: 0, nvme: 0 } : { tier: 'no', vram, ram: 0, nvme: 0 };
+  }
+  const rest = size - vram;
+  const ram = Math.min(rest, ramBytes * 0.75);
+  const nvme = rest - ram;
+  const tier: PackFitTier = rest <= 0 ? 'fits' : nvme > 0 ? 'ssd' : 'part';
+  return { tier, vram, ram, nvme };
+}
+
+/** Compact "VRAM 15.7 + RAM 18.7 GB" breakdown for the fit badge. The tier
+ *  names are technical terms, so the badge needs no localization. */
+function fitBreakdown(f: PackFit): string {
+  const gb = (n: number) => {
+    const v = n / 1e9;
+    return v >= 100 ? String(Math.round(v)) : v.toFixed(1);
+  };
+  const parts = [`VRAM ${gb(f.vram)}`];
+  if (f.ram > 0) parts.push(`RAM ${gb(f.ram)}`);
+  if (f.nvme > 0) parts.push(`NVMe ${gb(f.nvme)}`);
+  return `${parts.join(' + ')} GB`;
 }
 
 export default function ModelsPage({
@@ -314,10 +343,12 @@ export default function ModelsPage({
                           <span className="muted">{p.label ?? fmtBytes(p.size)}</span>
                           {fit && (
                             <span
-                              className={`badge ${fit === 'fits' ? 'green' : fit === 'part' ? 'yellow' : 'red'}`}
+                              className={`badge ${
+                                fit.tier === 'fits' ? 'green' : fit.tier === 'part' ? 'yellow' : 'red'
+                              }`}
                               title={t('models.fitTitle')}
                             >
-                              {fit === 'fits' ? t('models.fitFits') : fit === 'part' ? t('models.fitPart') : t('models.fitNo')}
+                              {fit.tier === 'no' ? t('models.fitNo') : fitBreakdown(fit)}
                             </span>
                           )}
                           {downloaded.has(p.file) && <span className="badge green">{t('models.downloaded')}</span>}

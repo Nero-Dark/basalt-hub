@@ -595,6 +595,7 @@ a:hover {
 .pack-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 7px 10px;
   border-radius: 8px;
@@ -602,6 +603,12 @@ a:hover {
   cursor: pointer;
   font-size: 13.5px;
   transition: all 0.12s;
+}
+
+/* the fit badge stays on one line; if the row is tight it moves to the next
+   line instead of being split mid-text */
+.pack-row .badge {
+  white-space: nowrap;
 }
 
 .pack-row:hover {
