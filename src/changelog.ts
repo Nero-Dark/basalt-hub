@@ -17,6 +17,23 @@ export interface ChangelogEntry {
 
 const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.0.2',
+    notes: {
+      en: `### 🔄 Engine update actually updates now
+
+Updates used to extract the new release into a nested folder next to the old install, so the hub kept reporting an update available forever. The new release is now staged in a temp dir, flattened there and merged over the old tree entry by entry — your venv, tools and config files stay untouched. The server is stopped while the engine binary is swapped and started again right after: Windows refuses to overwrite a running executable. Release folders left behind by older buggy updates are cleaned up automatically.`,
+      ru: `### 🔄 Обновление движка теперь действительно обновляет
+
+Раньше обновление распаковывало новый релиз вложенной папкой рядом со старой установкой, и hub вечно сообщал, что обновление доступно. Теперь новый релиз распаковывается во временную папку, разворачивается там и накладывается на старое дерево по записям — твои venv, tools и конфиги не трогаются. Сервер останавливается на время подмены бинарника движка и сразу поднимается обратно: Windows не даёт перезаписать работающий exe. Вложенные папки релизов от старых багованных обновлений вычищаются сами.`,
+      es: `### 🔄 La actualización del motor ya actualiza de verdad
+
+Antes, la actualización extraía el nuevo lanzamiento en una carpeta anidada junto a la instalación antigua, y el hub informaba de una actualización disponible por siempre. Ahora el nuevo lanzamiento se prepara en un directorio temporal, se aplana allí y se combina sobre el árbol antiguo entrada por entrada: tu venv, tus tools y tu configuración no se tocan. El servidor se detiene mientras se sustituye el binario del motor y se vuelve a iniciar justo después: Windows no permite sobrescribir un ejecutable en marcha. Las carpetas de lanzamiento sobrantes de actualizaciones antiguas con error se limpian automáticamente.`,
+      zh: `### 🔄 引擎更新现在真的会更新了
+
+以前更新会把新版本解压到旧安装旁边的嵌套文件夹里，hub 会永远提示有可用更新。现在新版本先解压到临时目录、在那里展开，再逐条合并覆盖旧目录树——你的 venv、tools 和配置不会被碰。替换引擎二进制期间服务器会停止，随后立即重启：Windows 不允许覆盖正在运行的 exe。旧版有缺陷更新留下的嵌套发布文件夹会自动清理。`,
+    },
+  },
+  {
     version: '1.0.1',
     notes: {
       en: `### 📦 Where does it land? Pack badges got honest
