@@ -94,7 +94,7 @@ export default function ChatPage({
   const [model, setModel] = useState('');
   const [showParams, setShowParams] = useState(false);
   const [temperature, setTemperature] = useState(0.7);
-  const [maxTokens, setMaxTokens] = useState(4096);
+  const [maxTokens, setMaxTokens] = useState(32768);
   const [effort, setEffort] = useState('none');
   const [images, setImages] = useState<string[]>([]);
   const [docs, setDocs] = useState<{ name: string; size: number; text: string; truncated: boolean }[]>([]);
