@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../i18n';
 import type { Settings, ServerStatus, ServerMetrics } from '../App';
+import { buildShareUrl, fetchLeaderboard, topRows, type LeaderboardRow } from '../leaderboard';
 import TuningWizard from './TuningWizard';
 
 /** Result of window.basalt.gpuFit() — total VRAM per GPU + system RAM, MiB. */
@@ -47,6 +48,13 @@ interface BenchStatusSnapshot {
   result: BenchResult | null;
 }
 
+/** Cell style for the leaderboard table — the app has no global table classes. */
+const lbTd = {
+  padding: '5px 10px 5px 0',
+  borderBottom: '1px solid var(--border-soft)',
+  color: 'var(--text-2)',
+};
+
 function classifyError(detail: string, logs: string[]): ErrorKind {
   const text = `${detail}\n${logs.slice(-40).join('\n')}`.toLowerCase();
   if (/eaddrinuse|address already in use|only one usage of each socket|port .*in use|bind/.test(text)) return 'port';
@@ -84,6 +92,10 @@ export default function ServerPage({
   const [benchResult, setBenchResult] = useState<BenchResult | null>(null);
   const [benchDuration, setBenchDuration] = useState(120);
   const [benchProgress, setBenchProgress] = useState<BenchProgress | null>(null);
+  // anonymous leaderboard: opt-in sharing + the top-scores table (src/leaderboard.ts)
+  const [lbState, setLbState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [lbRows, setLbRows] = useState<LeaderboardRow[]>([]);
+  const [lbError, setLbError] = useState<'notfound' | 'network'>('network');
   const logRef = useRef<HTMLDivElement>(null);
   const [ffStatus, setFfStatus] = useState<{ ok: boolean; where: string | null } | null>(null);
   const [ffState, setFfState] = useState<'idle' | 'installing' | 'done' | 'error'>('idle');
@@ -240,6 +252,38 @@ export default function ServerPage({
 
   const cancelBench = () => {
     window.basalt.benchCancel();
+  };
+
+  const toggleLeaderboardOptIn = async () => {
+    await window.basalt.saveSettings({ leaderboardOptIn: !settings.leaderboardOptIn });
+    onSettingsChanged();
+  };
+
+  // sharing is opt-in and anonymous: open a prefilled GitHub issue in the
+  // browser. The leaderboard repo may not exist yet, so this is best-effort
+  // and never fatal — a 404 page on GitHub is the worst that can happen.
+  const shareToLeaderboard = () => {
+    if (!benchResult?.ok) return;
+    const url = buildShareUrl({
+      model: settings.activatedModels[0]?.alias ?? '',
+      gpu: benchResult.gpuName,
+      tokPerSec: benchResult.tokPerSec,
+      firstTokenMs: benchResult.firstTokenMs,
+      hubVersion: window.basalt.appVersion,
+    });
+    window.basalt.openExternal(url).catch(() => {});
+  };
+
+  const showLeaderboard = async () => {
+    setLbState('loading');
+    const res = await fetchLeaderboard();
+    if (res.ok) {
+      setLbRows(res.rows);
+      setLbState('ready');
+    } else {
+      setLbError(res.kind);
+      setLbState('error');
+    }
   };
 
   const running = serverStatus.state !== 'stopped' && serverStatus.state !== 'error';
@@ -543,6 +587,82 @@ export default function ServerPage({
             ) : null}
           </>
         )}
+
+        {/* anonymous leaderboard: opt-in sharing + top scores (src/leaderboard.ts) */}
+        <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border-soft)' }}>
+          <label className="row" style={{ gap: 8, fontSize: 13.5, cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={!!settings.leaderboardOptIn}
+              onChange={toggleLeaderboardOptIn}
+              style={{ accentColor: 'var(--accent)' }}
+            />
+            {t('leaderboard.shareToggle')}
+          </label>
+          {settings.leaderboardOptIn && (
+            <p className="muted" style={{ fontSize: 12.5, lineHeight: 1.5, margin: '6px 0 0' }}>
+              {t('leaderboard.shareNote')}
+            </p>
+          )}
+          <div className="row" style={{ gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+            {settings.leaderboardOptIn && benchResult?.ok && (
+              <button className="btn small" onClick={shareToLeaderboard}>
+                {t('leaderboard.shareBtn')}
+              </button>
+            )}
+            <button className="btn small" onClick={showLeaderboard} disabled={lbState === 'loading'}>
+              {lbState === 'loading' ? t('leaderboard.loading') : t('leaderboard.viewBtn')}
+            </button>
+          </div>
+          {lbState === 'error' && (
+            <div className="badge red" style={{ marginTop: 10 }}>
+              {lbError === 'notfound' ? t('leaderboard.errorMissing') : t('leaderboard.errorNetwork')}
+            </div>
+          )}
+          {lbState === 'ready' &&
+            (lbRows.length === 0 ? (
+              <div className="muted" style={{ marginTop: 10 }}>
+                {t('leaderboard.empty')}
+              </div>
+            ) : (
+              <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 12, fontSize: 12.5 }}>
+                <thead>
+                  <tr>
+                    {['#', t('leaderboard.colModel'), t('leaderboard.colGpu'), 'tok/s', t('leaderboard.colTtft'), t('leaderboard.colDate')].map(
+                      (h) => (
+                        <th
+                          key={h}
+                          style={{
+                            textAlign: 'left',
+                            fontWeight: 600,
+                            color: 'var(--text-dim)',
+                            padding: '4px 10px 6px 0',
+                            borderBottom: '1px solid var(--border)',
+                          }}
+                        >
+                          {h}
+                        </th>
+                      ),
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {topRows(lbRows, 10).map((r, i) => (
+                    <tr key={`${r.model}|${r.gpu}|${i}`}>
+                      <td style={lbTd}>{i + 1}</td>
+                      <td style={lbTd}>{r.model}</td>
+                      <td style={lbTd}>{r.gpu || '—'}</td>
+                      <td style={{ ...lbTd, color: 'var(--accent)', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
+                        {r.tokPerSec.toFixed(1)}
+                      </td>
+                      <td style={lbTd}>{r.firstTokenMs ?? '—'}</td>
+                      <td style={lbTd}>{r.date || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ))}
+        </div>
       </div>
 
       <div className="card">

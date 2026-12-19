@@ -27,6 +27,8 @@ export interface AppSettings {
   lanApiKey: string;
   /** app version whose "what's new" release notes were already shown ('' = never) */
   lastSeenVersion: string;
+  /** opt in to sharing anonymous benchmark scores on the public leaderboard (default off) */
+  leaderboardOptIn: boolean;
 }
 
 export interface ActivatedModel {
@@ -52,6 +54,7 @@ const defaults: AppSettings = {
   lanExpose: false,
   lanApiKey: '',
   lastSeenVersion: '',
+  leaderboardOptIn: false,
 };
 
 function settingsPath(): string {

@@ -919,14 +919,7 @@ const D: Record<string, Entry> = {
   'chat.promptsSave': ['Save', 'Сохранить', 'Guardar', '保存'],
 
   // chat: context meter
-  'chat.ctxUsed': ['~{0} / {1} tokens ({2}%)', '~{0} / {1} токенов ({2}%)', '~{0} / {1} tokens ({2}%)', '~{0} / {1} tokens（{2}%）'],
   'chat.ctxUsedExact': ['{0} / {1} tokens ({2}%)', '{0} / {1} токенов ({2}%)', '{0} / {1} tokens ({2}%)', '{0} / {1} tokens（{2}%）'],
-  'chat.ctxHint': [
-    'Context usage of this conversation. Before the first answer it is estimated (~4 characters per token); afterwards it shows the engine\'s own token count for the last request. When it approaches the limit, older messages are compacted into a summary automatically and the chat keeps going.',
-    'Заполнение контекста этого диалога. До первого ответа — оценка (~4 символа на токен); после — число токенов последнего запроса, которое посчитал движок. Когда приближается к лимиту, старые сообщения автоматически сворачиваются в резюме, и диалог продолжается.',
-    'Uso de contexto de esta conversación. Antes de la primera respuesta se estima (~4 caracteres por token); después muestra el conteo de tokens del motor para la última petición. Al acercarse al límite, los mensajes antiguos se compactan en un resumen automáticamente y el chat continúa.',
-    '此对话的上下文使用情况。在首次回答前为估算值（约 4 字符对应 1 token）；之后显示引擎统计的上次请求 token 数。接近上限时，旧消息会自动压缩为摘要，对话可以继续。',
-  ],
 
   // chat: context compaction (long conversations)
   'chat.compactSystem': [
@@ -1125,6 +1118,106 @@ const D: Record<string, Entry> = {
     'No hay modelos activados: activa uno en la pestaña «Modelos» primero.',
     '没有已启用的模型——请先在“模型”标签页启用一个。',
   ],
+  // chat: per-conversation export (file-content labels) + honest context usage
+  'chat.exportedOn': ['Exported on {0}', 'Экспортировано {0}', 'Exportado el {0}', '导出时间：{0}'],
+  'chat.exportSysPrompt': ['System prompt', 'Системный промпт', 'Prompt de sistema', '系统提示词'],
+  'chat.ctxUsageHint': [
+    'The engine\'s own prompt-token count for the last request in this conversation — the context that was actually sent to the model. Appears once the engine reports real usage; nothing is ever estimated.',
+    'Токены промпта последнего запроса в этом диалоге — их насчитал сам движок: столько контекста ушло модели. Показывается, только когда движок сообщил точное число; ничего не оценивается.',
+    'Tokens del prompt de la última petición de esta conversación — los cuenta el propio motor: tanto contexto se envió realmente al modelo. Aparece cuando el motor informa del uso real; nunca se estima nada.',
+    '本次对话最近一次请求的提示词 token 数——由引擎统计，即实际发送给模型的上下文量。仅在引擎报告真实用量后显示，绝不估算。',
+  ],
+  // models: best-for-your-machine badge + scenario presets
+  'models.bestForMachine': ['★ best for your machine', '★ лучше всего для вашей машины', '★ lo mejor para tu equipo', '★ 最适合你的机器'],
+  'presets.title': ['Scenario presets', 'Готовые сценарии', 'Presets por escenario', '场景预设'],
+  'presets.sub': [
+    'Pick a scenario — the app chooses the right model and pack for your machine, downloads it and enables it in the server.',
+    'Выберите сценарий — приложение само подберёт модель и упаковку под вашу машину, скачает их и включит в сервер.',
+    'Elige un escenario: la app elige el modelo y el paquete adecuados a tu equipo, los descarga y los activa en el servidor.',
+    '选择一个场景——应用会自动挑选适合你机器的模型和模型包，下载并在服务器中启用。',
+  ],
+  'presets.coding.name': ['💻 Coding agent', '💻 Код и агенты', '💻 Agente de código', '💻 编程智能体'],
+  'presets.coding.desc': [
+    'Reasoning-heavy work: coding agents, refactors and code review.',
+    'Работа с рассуждениями: кодинг-агенты, рефакторинг и ревью кода.',
+    'Trabajo intensivo en razonamiento: agentes de código, refactorizaciones y revisión de código.',
+    '重度推理任务：编程智能体、代码重构与代码审查。',
+  ],
+  'presets.vision.name': ['👁 Vision & video', '👁 Зрение и видео', '👁 Visión y vídeo', '👁 视觉与视频'],
+  'presets.vision.desc': [
+    'Image and video understanding on the flagship MoE — pictures, clips and long context.',
+    'Понимание картинок и видео на флагманской MoE — изображения, ролики и длинный контекст.',
+    'Comprensión de imágenes y vídeo en el modelo insignia MoE: fotos, clips y contexto largo.',
+    '旗舰 MoE 模型的图像与视频理解——图片、视频片段与长上下文。',
+  ],
+  'presets.chat.name': ['💬 Fast chat', '💬 Быстрый чат', '💬 Chat rápido', '💬 快速聊天'],
+  'presets.chat.desc': [
+    'Quick interactive chat: the lightweight, fast and efficient model.',
+    'Быстрый диалог: лёгкая, быстрая и экономичная модель.',
+    'Chat rápido e interactivo: el modelo ligero, rápido y económico.',
+    '快速交互式聊天：轻量、快速且高效的模型。',
+  ],
+  'presets.roleplay.name': ['🎭 Roleplay', '🎭 Ролевые игры', '🎭 Interpretación', '🎭 角色扮演'],
+  'presets.roleplay.desc': [
+    'Character chat and storytelling in many languages, with long context.',
+    'Ролевые диалоги и сторителлинг на многих языках, с длинным контекстом.',
+    'Chat de personajes y narrativa en muchos idiomas, con contexto largo.',
+    '多语言角色扮演与故事对话，支持长上下文。',
+  ],
+  'presets.ready': ['Ready', 'Готово', 'Listo', '就绪'],
+  'presets.activate': ['▶ Activate', '▶ Включить', '▶ Activar', '▶ 启用'],
+  'presets.download': ['⬇ Download', '⬇ Скачать', '⬇ Descargar', '⬇ 下载'],
+  'presets.downloading': ['Downloading…', 'Скачивается…', 'Descargando…', '下载中…'],
+  'presets.modelMissing': [
+    'This model is not in the current catalog — Basalt may have renamed or removed it.',
+    'Этой модели нет в текущем каталоге — Basalt мог переименовать её или удалить.',
+    'Este modelo no está en el catálogo actual: Basalt pudo renombrarlo o quitarlo.',
+    '当前目录中没有这个模型——Basalt 可能已重命名或移除它。',
+  ],
+  'presets.noPacks': [
+    'This model has no downloadable packs yet.',
+    'У этой модели пока нет загружаемых упаковок.',
+    'Este modelo todavía no tiene paquetes descargables.',
+    '这个模型暂无可下载的模型包。',
+  ],
+  // benchmark leaderboard (Server tab)
+  'leaderboard.shareToggle': [
+    'Share scores to the leaderboard — anonymous, no personal data',
+    'Делиться результатами в лидерборд — анонимно, без личных данных',
+    'Compartir puntuaciones en la clasificación — anónimo, sin datos personales',
+    '分享成绩到排行榜——匿名，不含个人数据',
+  ],
+  'leaderboard.shareNote': [
+    'Posts a public GitHub issue with the model name, GPU, speed numbers, app version and date — never usernames, file paths, IPs or hostnames.',
+    'Публикует публичный issue на GitHub: название модели, видеокарту, числа скорости, версию приложения и дату — никогда имена пользователей, пути, IP или имена компьютеров.',
+    'Publica un issue público de GitHub con el nombre del modelo, la GPU, las cifras de velocidad, la versión de la app y la fecha — nunca nombres de usuario, rutas, IP ni nombres de equipo.',
+    '发布公开的 GitHub issue，仅包含模型名称、GPU、速度数据、应用版本和日期——绝不包含用户名、文件路径、IP 或主机名。',
+  ],
+  'leaderboard.shareBtn': ['🏆 Share to leaderboard', '🏆 Отправить в лидерборд', '🏆 Compartir en la clasificación', '🏆 分享到排行榜'],
+  'leaderboard.viewBtn': ['📊 Leaderboard', '📊 Лидерборд', '📊 Clasificación', '📊 排行榜'],
+  'leaderboard.loading': ['Loading…', 'Загрузка…', 'Cargando…', '加载中…'],
+  'leaderboard.empty': [
+    'No scores yet — run a benchmark and share the first one!',
+    'Пока нет результатов — запустите тест и поделитесь первым!',
+    'Aún no hay puntuaciones: ¡ejecuta una prueba y comparte la primera!',
+    '还没有成绩——运行基准测试，分享第一个成绩吧！',
+  ],
+  'leaderboard.errorMissing': [
+    'The leaderboard repository is not available yet — please check back later.',
+    'Репозиторий лидерборда пока недоступен — загляните позже.',
+    'El repositorio de la clasificación aún no está disponible: vuelve a intentarlo más tarde.',
+    '排行榜仓库尚未开放——请稍后再试。',
+  ],
+  'leaderboard.errorNetwork': [
+    'Could not reach GitHub — check your connection.',
+    'Не удалось связаться с GitHub — проверьте подключение.',
+    'No se pudo contactar con GitHub: comprueba tu conexión.',
+    '无法连接 GitHub——请检查网络连接。',
+  ],
+  'leaderboard.colModel': ['Model', 'Модель', 'Modelo', '模型'],
+  'leaderboard.colGpu': ['GPU', 'GPU', 'GPU', 'GPU'],
+  'leaderboard.colTtft': ['first token, ms', 'первый токен, мс', 'primer token, ms', '首 token，ms'],
+  'leaderboard.colDate': ['Date', 'Дата', 'Fecha', '日期'],
 };
 
 const LANG_IDX: Record<Lang, number> = { en: 0, ru: 1, es: 2, zh: 3 };

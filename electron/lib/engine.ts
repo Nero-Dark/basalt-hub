@@ -7,6 +7,14 @@ import { loadSettings } from './store';
 import { downloadFile, AbortError } from './http';
 import { tMain } from './i18n';
 import { extractArchive, flattenSingleDir, replaceEntries, removeStaleReleaseDirs } from './extract';
+import {
+  sha256File,
+  verifyMinisign,
+  hashMatches,
+  parseSha256Sidecar,
+  parseGitHubDigest,
+  parseManifestEntry,
+} from './verify';
 
 const GITHUB_LATEST = 'https://api.github.com/repos/jesdga95/basalt/releases/latest';
 const UV_LATEST = 'https://api.github.com/repos/astral-sh/uv/releases/latest';
@@ -150,7 +158,15 @@ function assetName(): { name: string; kind: 'zip' | 'targz' } | null {
   return null;
 }
 
-async function ghLatest(url: string): Promise<{ tag: string; assets: { name: string; url: string; size: number }[] }> {
+interface ReleaseAsset {
+  name: string;
+  url: string;
+  size: number;
+  /** GitHub's post-upload asset digest, "sha256:<hex>" — present on current API responses. */
+  digest?: string;
+}
+
+async function ghLatest(url: string): Promise<{ tag: string; assets: ReleaseAsset[] }> {
   const res = await fetch(url, {
     headers: { 'User-Agent': 'basalt-hub', Accept: 'application/vnd.github+json' },
   });
@@ -158,8 +174,53 @@ async function ghLatest(url: string): Promise<{ tag: string; assets: { name: str
   const data = (await res.json()) as any;
   return {
     tag: data.tag_name as string,
-    assets: (data.assets as any[]).map((a) => ({ name: a.name, url: a.browser_download_url, size: a.size })),
+    assets: (data.assets as any[]).map((a) => ({
+      name: a.name,
+      url: a.browser_download_url,
+      size: a.size,
+      digest: typeof a.digest === 'string' ? a.digest : undefined,
+    })),
   };
+}
+
+/**
+ * Expected SHA-256 for a downloaded engine archive, or null when no reference
+ * is published (caller skips verification with a progress note). Preference:
+ * the signed release manifest (minisign-verified — a manifest that fails
+ * verification aborts the install) first, GitHub's own asset digest second.
+ */
+async function resolveExpectedSha256(
+  rel: { tag: string; assets: ReleaseAsset[] },
+  assetName: string,
+  tmpDir: string,
+  signal: AbortSignal,
+): Promise<string | null> {
+  const manifestAsset = rel.assets.find((a) => a.name === 'release.json');
+  const sigAsset = rel.assets.find((a) => a.name === 'release.json.minisig');
+  if (manifestAsset && sigAsset) {
+    const manifestPath = path.join(tmpDir, 'release.json');
+    const sigPath = path.join(tmpDir, 'release.json.minisig');
+    try {
+      await downloadFile(manifestAsset.url, manifestPath, () => {}, signal);
+      await downloadFile(sigAsset.url, sigPath, () => {}, signal);
+      const message = fs.readFileSync(manifestPath);
+      const sigText = fs.readFileSync(sigPath, 'utf8');
+      const v = verifyMinisign(message, sigText);
+      if (!v.ok) {
+        console.error(`release manifest verification failed: ${v.reason}`);
+        throw new Error(tMain('engine.sigInvalid', rel.tag));
+      }
+      const entry = parseManifestEntry(message.toString('utf8'), assetName);
+      if (!entry) throw new Error(tMain('engine.manifestEntry', assetName));
+      return entry.sha256;
+    } finally {
+      fs.rmSync(manifestPath, { force: true });
+      fs.rmSync(sigPath, { force: true });
+    }
+  }
+  // no manifest published for this release — fall back to GitHub's asset digest
+  const asset = rel.assets.find((a) => a.name === assetName);
+  return parseGitHubDigest(asset?.digest);
 }
 
 type ProgressFn = (stage: string, detail?: string, percent?: number) => void;
@@ -209,6 +270,30 @@ async function ensureUv(engineDir: string, signal: AbortSignal, progress: Progre
     (p) => progress('uv', tMain('engine.uvDownload', uvRel.tag, (p.received / 1e6).toFixed(1)), p.total > 0 ? Math.round((p.received / p.total) * 100) : undefined),
     signal,
   );
+  // astral-sh/uv publishes a "<archive>.sha256" sidecar next to every archive;
+  // verify before the binary is copied into .tools (mismatch aborts the install)
+  const sidecarName = `${uvAsset.name}.sha256`;
+  const sidecar = uvRel.assets.find((a) => a.name === sidecarName);
+  if (sidecar) {
+    progress('uv', tMain('engine.verifying', uvAsset.name));
+    const sidecarPath = path.join(tmpDir, sidecarName);
+    try {
+      await downloadFile(sidecar.url, sidecarPath, () => {}, signal);
+      const expected = parseSha256Sidecar(fs.readFileSync(sidecarPath, 'utf8'), uvAsset.name);
+      if (expected) {
+        const actual = await sha256File(uvArchive);
+        if (!hashMatches(actual, expected))
+          throw new Error(tMain('engine.verifyFailed', uvAsset.name, expected, actual));
+        progress('uv', tMain('engine.verified', uvAsset.name));
+      } else {
+        progress('uv', tMain('engine.verifySkipped', uvAsset.name));
+      }
+    } finally {
+      fs.rmSync(sidecarPath, { force: true });
+    }
+  } else {
+    progress('uv', tMain('engine.verifySkipped', uvAsset.name));
+  }
   const uvToolsDir = path.join(engineDir, '.tools', 'uv');
   fs.mkdirSync(uvToolsDir, { recursive: true });
   const uvExtractDir = path.join(tmpDir, 'uv-extract');
@@ -313,6 +398,21 @@ export function registerEngineIpc(getWin: () => BrowserWindow | null) {
           ),
         signal,
       );
+      if (signal.aborted) throw new AbortError();
+
+      // 1b. verify the archive against the references the release publishes
+      //     (signed manifest, else GitHub's asset digest) BEFORE anything is
+      //     extracted — a mismatch must leave no partial state behind.
+      progress('verify', tMain('engine.verifying', wanted.name));
+      const expectedSha = await resolveExpectedSha256(rel, wanted.name, tmpDir, signal);
+      if (expectedSha) {
+        const actualSha = await sha256File(archivePath);
+        if (!hashMatches(actualSha, expectedSha))
+          throw new Error(tMain('engine.verifyFailed', wanted.name, expectedSha, actualSha));
+        progress('verify', tMain('engine.verified', wanted.name));
+      } else {
+        progress('verify', tMain('engine.verifySkipped', wanted.name));
+      }
       if (signal.aborted) throw new AbortError();
 
       // 2. extract into a fresh staging dir and flatten it there. The engine

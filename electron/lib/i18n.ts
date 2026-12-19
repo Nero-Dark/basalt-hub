@@ -36,6 +36,34 @@ const DICT: Record<string, [string, string, string, string]> = {
   'engine.notInstalled': ['Engine is not installed', 'Движок не установлен', 'El motor no está instalado', '引擎未安装'],
   'engine.repairDone': ['Environment repaired', 'Окружение починено', 'Entorno reparado', '环境已修复'],
   'engine.repairCancelled': ['Repair cancelled', 'Починка отменена', 'Reparación cancelada', '修复已取消'],
+
+  // download verification (engine archive + uv)
+  'engine.verifying': ['Verifying {0}…', 'Проверяю {0}…', 'Verificando {0}…', '正在校验 {0}…'],
+  'engine.verified': ['{0} verified', '{0} — контрольная сумма совпала', '{0} verificado', '{0} 校验通过'],
+  'engine.verifySkipped': [
+    'No published checksum for {0} — skipping verification',
+    'Для {0} нет опубликованной контрольной суммы — проверка пропущена',
+    'No hay suma de comprobación publicada para {0} — se omite la verificación',
+    '{0} 没有公开的校验和——跳过校验',
+  ],
+  'engine.verifyFailed': [
+    'Checksum mismatch for {0}: expected {1}, got {2} — installation aborted, nothing was extracted',
+    'Контрольная сумма {0} не совпала: ожидалось {1}, получено {2} — установка прервана, ничего не распаковано',
+    'La suma de comprobación de {0} no coincide: se esperaba {1}, se obtuvo {2} — instalación abortada, no se extrajo nada',
+    '{0} 校验和不匹配：期望 {1}，实际 {2}——安装已中止，未解压任何内容',
+  ],
+  'engine.sigInvalid': [
+    'The release manifest signature could not be verified — refusing to install {0}',
+    'Не удалось проверить подпись манифеста релиза — установка {0} отклонена',
+    'No se pudo verificar la firma del manifiesto del release — se rechaza la instalación de {0}',
+    '无法验证发布清单签名——拒绝安装 {0}',
+  ],
+  'engine.manifestEntry': [
+    'The signed release manifest has no valid entry for {0}',
+    'В подписанном манифесте релиза нет корректной записи для {0}',
+    'El manifiesto firmado del release no tiene una entrada válida para {0}',
+    '已签名的发布清单中没有 {0} 的有效条目',
+  ],
   'server.readyDetail': ['Server ready', 'Сервер готов', 'Servidor listo', '服务器就绪'],
   'server.starting': ['Starting basalt serve…', 'Запускаю basalt serve…', 'Iniciando basalt serve…', '正在启动 basalt serve…'],
   'server.lanKeyOn': [

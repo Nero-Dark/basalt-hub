@@ -39,6 +39,20 @@ Grab the installer for your platform from the [releases page](https://github.com
 
 > **Windows SmartScreen:** the installer is not code-signed (code signing costs money, and this is an independent open-source project), so on the first run Windows may say "Windows protected your PC". Click **More info → Run anyway** — this is normal for unsigned installers from small open-source projects, and the file only comes from this repository's releases.
 
+### Linux
+
+Prefer a single command? This installs the latest release — it picks the `.deb` when `apt`/`dpkg` is available and falls back to the AppImage otherwise. Re-run it anytime to update:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Nero-Dark/basalt-hub/main/scripts/install.sh | sh
+```
+
+Pin a version or choose where the AppImage lands (`~/.local/bin` by default):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Nero-Dark/basalt-hub/main/scripts/install.sh | HUB_VERSION=1.0.3 INSTALL_DIR=~/.local/bin sh
+```
+
 ## Features
 
 ### Get started

@@ -46,6 +46,10 @@ export interface Settings {
   lanApiKey: string;
   /** app version whose "what's new" release notes were already shown ('' = never) */
   lastSeenVersion: string;
+  /** opt in to sharing anonymous benchmark scores on the public leaderboard (default off).
+   *  Persisted via saveSettings — needs `leaderboardOptIn` in electron/lib/store.ts
+   *  (AppSettings + defaults) and in store-ipc.ts WRITABLE_FIELDS to survive restarts. */
+  leaderboardOptIn?: boolean;
 }
 
 export interface ServerStatus {

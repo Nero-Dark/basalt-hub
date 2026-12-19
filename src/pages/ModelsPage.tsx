@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n, useT } from '../i18n';
 import type { Settings } from '../App';
+import {
+  packFit,
+  bestPackFile,
+  pickPresetPack,
+  SCENARIO_PRESETS,
+  type PackFit,
+  type MachineMemory,
+  type ScenarioPreset,
+} from '../presets';
 
 /** Catalog strings carry English as the canonical value plus optional
  *  per-language overrides (descriptionI18n & friends in catalog.ts). */
@@ -44,6 +53,25 @@ interface DownloadState {
   error?: string;
 }
 
+/** View-model of one scenario preset card, resolved against the loaded
+ *  catalog and the machine state. 'missing' = the preset's model id drifted
+ *  out of the catalog; 'noPacks' = the model exists but has nothing
+ *  downloadable (manual-only model). Both disable the card with a note
+ *  instead of breaking the page. */
+type PresetView =
+  | { kind: 'missing'; preset: ScenarioPreset }
+  | { kind: 'noPacks'; preset: ScenarioPreset }
+  | {
+      kind: 'action';
+      preset: ScenarioPreset;
+      model: CatalogModel;
+      packFile: string;
+      /** 'ready' = downloaded + activated; 'downloading' = transfer running;
+       *  'downloaded' = on disk, not activated yet; 'idle' = not on disk. */
+      phase: 'idle' | 'downloading' | 'downloaded' | 'ready';
+      dl?: DownloadState;
+    };
+
 function fmtBytes(n: number): string {
   if (n < 0) return '—';
   const gb = n / 1e9;
@@ -62,37 +90,9 @@ interface GpuFitInfo {
   ramMiBs: number;
 }
 
-type PackFitTier = 'fits' | 'part' | 'ssd' | 'no';
-
-interface PackFit {
-  tier: PackFitTier;
-  /** Bytes of the pack that live in VRAM, in RAM and on NVMe. */
-  vram: number;
-  ram: number;
-  nvme: number;
-}
-
-/**
- * Placement of one pack on this machine: how many bytes go to VRAM, how many
- * to RAM and how many stay on NVMe. The engine tiers MoE experts VRAM → RAM →
- * SSD (it works, but slower the further from VRAM); a dense pack must fit in
- * VRAM, so anything over the line is simply too big. The 8% VRAM headroom
- * covers the KV cache, the arena and the desktop; the RAM share leaves room
- * for the OS.
- */
-function packFit(size: number, vramBytes: number, ramBytes: number, moe: boolean): PackFit | null {
-  if (size <= 0 || vramBytes <= 0) return null;
-  const usable = vramBytes * 0.92;
-  const vram = Math.min(size, usable);
-  if (!moe) {
-    return size <= usable ? { tier: 'fits', vram: size, ram: 0, nvme: 0 } : { tier: 'no', vram, ram: 0, nvme: 0 };
-  }
-  const rest = size - vram;
-  const ram = Math.min(rest, ramBytes * 0.75);
-  const nvme = rest - ram;
-  const tier: PackFitTier = rest <= 0 ? 'fits' : nvme > 0 ? 'ssd' : 'part';
-  return { tier, vram, ram, nvme };
-}
+// The pack-fit tier math (packFit / PackFit) and the "best pack for this
+// machine" ranking live in src/presets.ts so the fit badges, the ★ badge and
+// the scenario presets all share ONE implementation.
 
 /** Compact "VRAM 15.7 + RAM 18.7 GB" breakdown for the fit badge. The tier
  *  names are technical terms, so the badge needs no localization. */
@@ -190,6 +190,10 @@ export default function ModelsPage({
 
   const vramBytes = gpuFit?.ok ? gpuFit.vramMiBs.reduce((a, b) => a + b, 0) * 1048576 : 0;
   const ramBytes = gpuFit ? gpuFit.ramMiBs * 1048576 : 0;
+  // machine memory for the fit badges and the ★ "best for your machine"
+  // ranking; packFit itself guards vram <= 0, so a failed gpuFit simply
+  // produces no recommendation (graceful degradation)
+  const machine: MachineMemory = { vramBytes, ramBytes };
 
   const startDownload = (m: CatalogModel) => {
     const file = selectedPack[m.id];
@@ -246,6 +250,65 @@ export default function ModelsPage({
     refreshDownloaded();
   };
 
+  // --- scenario presets -----------------------------------------------------
+
+  /** Preset click while the pack is missing: select the preset's pack on the
+   *  model card (so the existing progress UI shows there) and start the
+   *  download through the existing downloadModel flow, then scroll to the
+   *  card. Mirrors startDownload, but with an explicit pack file. */
+  const startPresetDownload = (model: CatalogModel, packFile: string) => {
+    setSelectedPack((prev) => ({ ...prev, [model.id]: packFile }));
+    const packs = model.packsLive ?? model.packs;
+    const size = packs.find((p) => p.file === packFile)?.size ?? -1;
+    window.basalt.downloadModel({ repo: model.repo, file: packFile, size }).catch((e) => {
+      setDownloads((prev) => ({ ...prev, [packFile]: { received: 0, total: 0, speed: 0, error: String(e) } }));
+    });
+    document.getElementById(`model-card-${model.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  /** Preset click while the pack is downloaded but not activated: activate
+   *  through the existing activatedModels mechanism (settings.saveSettings)
+   *  with the same defaults the enable modal offers (int8 KV, 8K context);
+   *  a vision-centric preset enables dynamic vision when the model supports
+   *  it. FFmpeg is fetched when vision turns on, exactly like doActivate. */
+  const activatePreset = async (preset: ScenarioPreset, model: CatalogModel, packFile: string) => {
+    const vision: 'off' | 'dynamic' = preset.vision === 'dynamic' && model.vision ? 'dynamic' : 'off';
+    const alias = model.id.replace(/[^a-z0-9-]/gi, '').slice(0, 16) || 'model';
+    const next = settings.activatedModels.filter((m) => m.file !== packFile);
+    next.push({ alias, file: packFile, repo: model.repo, kv: 'int8', maxContext: 8192, vision });
+    await window.basalt.saveSettings({ activatedModels: next });
+    onSettingsChanged();
+    if (vision !== 'off') {
+      const st = (await window.basalt.ffmpegStatus()) as { ok: boolean };
+      if (!st.ok) {
+        setFfmpegNote(t('models.ffmpegStarting'));
+        window.basalt.installFfmpeg();
+      }
+    }
+  };
+
+  /** Resolve one preset against the loaded catalog + machine state. Catalog
+   *  drift (model renamed/removed) or a manual-only model disables the card
+   *  with an explanatory note; the pack comes from the preset's preference
+   *  (best-pack heuristic or 'smallest', with a recommended-pack fallback). */
+  const presetView = (preset: ScenarioPreset): PresetView => {
+    const model = catalog?.find((m) => m.id === preset.modelId) ?? null;
+    if (!model) return { kind: 'missing', preset };
+    const packs = model.packsLive ?? model.packs;
+    if (!model.repo || packs.length === 0) return { kind: 'noPacks', preset };
+    const packFile = pickPresetPack({ packs, moe: model.moe }, machine, preset.packPref);
+    if (!packFile) return { kind: 'noPacks', preset };
+    const dl = downloads[packFile];
+    const state: 'idle' | 'downloading' | 'downloaded' | 'ready' = activated.has(packFile)
+      ? 'ready'
+      : dl && !dl.error
+        ? 'downloading'
+        : downloaded.has(packFile)
+          ? 'downloaded'
+          : 'idle';
+    return { kind: 'action', preset, model, packFile, phase: state, dl };
+  };
+
   const ctxOption = (n: number, key?: 'models.ctxLittle' | 'models.ctxMuch') =>
     key ? t(key, n.toLocaleString('en-US').replace(/,/g, ' ')) : n.toLocaleString('en-US').replace(/,/g, ' ');
 
@@ -289,6 +352,79 @@ export default function ModelsPage({
         </div>
       )}
 
+      <section style={{ marginBottom: 24 }}>
+        <h2 style={{ fontSize: 17, fontWeight: 650, letterSpacing: '-0.015em', margin: '0 0 2px' }}>
+          {t('presets.title')}
+        </h2>
+        <p className="muted" style={{ fontSize: 13, margin: '0 0 12px' }}>
+          {t('presets.sub')}
+        </p>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: 12 }}>
+          {SCENARIO_PRESETS.map((preset) => {
+            const view = presetView(preset);
+            const note =
+              view.kind === 'missing' ? t('presets.modelMissing') : view.kind === 'noPacks' ? t('presets.noPacks') : '';
+            return (
+              <div className="card" key={preset.id} style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <h3>{t(view.preset.nameKey)}</h3>
+                <div className="muted" style={{ fontSize: 12.5, lineHeight: 1.45 }}>
+                  {t(view.preset.descKey)}
+                </div>
+                {view.kind === 'action' && (
+                  <div className="muted" style={{ fontSize: 12 }}>
+                    → {view.model.name}
+                  </div>
+                )}
+                {note && (
+                  <div className="muted" style={{ fontSize: 12, lineHeight: 1.45 }}>
+                    ⚠ {note}
+                  </div>
+                )}
+                <div style={{ marginTop: 'auto' }}>
+                  {view.kind === 'action' && view.phase === 'ready' && (
+                    <span className="badge green">✓ {t('presets.ready')}</span>
+                  )}
+                  {view.kind === 'action' && view.phase === 'downloading' && view.dl && (
+                    <div>
+                      <div className="muted" style={{ fontSize: 12 }}>
+                        {t('presets.downloading')}
+                        {view.dl.total > 0 ? ` — ${fmtBytes(view.dl.received)} / ${fmtBytes(view.dl.total)}` : ''}
+                      </div>
+                      <div className="progress">
+                        <div
+                          className="progress-fill"
+                          style={{
+                            width: view.dl.total > 0 ? `${Math.round((view.dl.received / view.dl.total) * 100)}%` : '30%',
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                  {view.kind !== 'action' && (
+                    <button className="btn small" disabled>
+                      {t('presets.download')}
+                    </button>
+                  )}
+                  {view.kind === 'action' && view.phase === 'downloaded' && (
+                    <button
+                      className="btn primary small"
+                      onClick={() => activatePreset(view.preset, view.model, view.packFile)}
+                    >
+                      {t('presets.activate')}
+                    </button>
+                  )}
+                  {view.kind === 'action' && view.phase === 'idle' && (
+                    <button className="btn primary small" onClick={() => startPresetDownload(view.model, view.packFile)}>
+                      {t('presets.download')}
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
       <div className="model-grid">
         {catalog.map((m) => {
           const packs = m.packsLive ?? m.packs;
@@ -296,9 +432,13 @@ export default function ModelsPage({
           const isDownloaded = selFile ? downloaded.has(selFile) : false;
           const dl = selFile ? downloads[selFile] : undefined;
           const act = selFile ? activated.get(selFile) : undefined;
+          // the single pack to badge "Best for your machine" — ranked by the
+          // shared heuristic in src/presets.ts; null without gpuFit data or
+          // when nothing fits (no badge, page renders as before)
+          const bestFile = bestPackFile(packs, machine, m.moe);
 
           return (
-            <div className="model-card" key={m.id}>
+            <div className="model-card" key={m.id} id={`model-card-${m.id}`}>
               <div className="row">
                 <h3>{m.name}</h3>
                 <span className="spacer" />
@@ -349,6 +489,19 @@ export default function ModelsPage({
                               title={t('models.fitTitle')}
                             >
                               {fit.tier === 'no' ? t('models.fitNo') : fitBreakdown(fit)}
+                            </span>
+                          )}
+                          {bestFile === p.file && (
+                            <span
+                              className="badge"
+                              style={{
+                                background: 'var(--accent)',
+                                borderColor: 'var(--accent)',
+                                color: '#160a04',
+                                fontWeight: 600,
+                              }}
+                            >
+                              {t('models.bestForMachine')}
                             </span>
                           )}
                           {downloaded.has(p.file) && <span className="badge green">{t('models.downloaded')}</span>}

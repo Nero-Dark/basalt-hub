@@ -39,6 +39,20 @@
 
 > **SmartScreen на Windows:** установщик не подписан кодом (подпись платная, а проект — независимый open-source), поэтому при первом запуске Windows может сказать «Система защитила ваш ПК». Нажмите **«Подробнее» → «Выполнить в любом случае»** — это нормально для неподписанных установщиков маленьких open-source проектов, а файл взят только из релизов этого репозитория.
 
+### Linux
+
+Предпочитаете одну команду? Эта команда ставит последний релиз: если доступны `apt`/`dpkg`, берёт `.deb`, иначе откатывается на AppImage. Запустите её снова в любой момент, чтобы обновиться:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Nero-Dark/basalt-hub/main/scripts/install.sh | sh
+```
+
+Зафиксировать версию или выбрать папку для AppImage (по умолчанию `~/.local/bin`):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Nero-Dark/basalt-hub/main/scripts/install.sh | HUB_VERSION=1.0.3 INSTALL_DIR=~/.local/bin sh
+```
+
 ## Возможности
 
 ### Установка и запуск

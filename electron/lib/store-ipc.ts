@@ -19,6 +19,7 @@ const WRITABLE_FIELDS: (keyof AppSettings)[] = [
   'lanExpose',
   'lanApiKey',
   'lastSeenVersion',
+  'leaderboardOptIn',
 ];
 
 export function registerStoreIpc() {

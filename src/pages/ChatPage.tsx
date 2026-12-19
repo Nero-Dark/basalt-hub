@@ -5,6 +5,16 @@ import hljs from 'highlight.js';
 import 'highlight.js/styles/github-dark.css';
 import { useT } from '../i18n';
 import type { Settings, ServerStatus, PromptPreset } from '../App';
+import {
+  buildConversationJson,
+  buildConversationMarkdown,
+  contextUsagePercent,
+  exportFileName,
+  exportFilters,
+  fmtPercent,
+  fmtTokenCount,
+  parseContextTokens,
+} from '../chatExport';
 
 marked.setOptions({ gfm: true, breaks: true });
 
@@ -43,8 +53,6 @@ const sortByPinned = (list: Conversation[]) =>
   [...list].sort(
     (a, b) => Number(b.pinned ?? false) - Number(a.pinned ?? false) || b.updatedAt - a.updatedAt,
   );
-
-const fmtTokens = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
 
 // file attachments: how many, how big, which extensions
 const MAX_DOCS = 3;
@@ -107,6 +115,11 @@ export default function ChatPage({
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState('');
   const [models, setModels] = useState<{ id: string; contextLength?: number }[]>([]);
+  // catalog models — the last-resort context source (their 'context' label,
+  // e.g. '1M'); fetched lazily only when neither the engine nor the settings
+  // give a context limit for the selected model
+  const [catalog, setCatalog] = useState<{ id: string; name: string; repo?: string; context?: string }[] | null>(null);
+  const catalogTriedRef = useRef(false);
   const [model, setModel] = useState('');
   const [showParams, setShowParams] = useState(false);
   const [temperature, setTemperature] = useState(0.7);
@@ -120,6 +133,8 @@ export default function ChatPage({
   const [query, setQuery] = useState('');
   const [customTitles, setCustomTitles] = useState<Set<string>>(new Set());
   const [exportMsg, setExportMsg] = useState('');
+  // which conversation's export menu (the ⬇ button in its list row) is open
+  const [exportMenuId, setExportMenuId] = useState<string | null>(null);
   // transient note about context compaction (green = done, red = failed)
   const [compactNote, setCompactNote] = useState<{ text: string; kind: 'ok' | 'err' } | null>(null);
   // editing / regenerating
@@ -177,6 +192,17 @@ export default function ChatPage({
     const id = setTimeout(() => setCompactNote(null), 6000);
     return () => clearTimeout(id);
   }, [compactNote]);
+
+  // the per-conversation export menu closes on any click outside it
+  useEffect(() => {
+    if (!exportMenuId) return;
+    const onDown = (e: MouseEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (!el?.closest('.conv-export-menu') && !el?.closest('.conv-export-btn')) setExportMenuId(null);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [exportMenuId]);
 
   // the active preset survives conversation/model switches (and tab switches) — remember it
   useEffect(() => {
@@ -299,6 +325,26 @@ export default function ChatPage({
   useEffect(() => {
     if (models.length > 0 && !model) setModel(models[0].id);
   }, [models, model]);
+
+  // lazy catalog fetch for the context indicator: only when the selected model
+  // has no context limit from the engine's model list nor from the settings
+  useEffect(() => {
+    if (catalog || catalogTriedRef.current || !model) return;
+    const sm = models.find((m) => m.id === model);
+    const am = settings.activatedModels.find((a) => a.alias === model);
+    if ((sm?.contextLength ?? 0) > 0 || (am?.maxContext ?? 0) > 0) return;
+    catalogTriedRef.current = true;
+    let alive = true;
+    window.basalt
+      .listCatalog()
+      .then((res) => {
+        if (alive) setCatalog((res as { id: string; name: string; repo?: string; context?: string }[]) ?? null);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [catalog, models, settings.activatedModels, model]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
@@ -609,37 +655,15 @@ export default function ChatPage({
     runCompletion(history);
   };
 
-  const exportConversation = async (format: 'md' | 'json') => {
-    const conv = conversations.find((c) => c.id === currentId);
-    if (!conv || conv.messages.length === 0) return;
-    const safe =
-      conv.title
-        .replace(/[^\p{L}\p{N}\s-]/gu, '')
-        .trim()
-        .replace(/\s+/g, '-')
-        .slice(0, 40) || 'chat';
-    let content: string;
-    let filters: { name: string; extensions: string[] }[];
-    if (format === 'json') {
-      content = JSON.stringify(conv, null, 2);
-      filters = [{ name: 'JSON', extensions: ['json'] }];
-    } else {
-      const lines = [`# ${conv.title}`, ''];
-      for (const m of conv.messages) {
-        lines.push(`**${m.role === 'user' ? t('chat.roleYou') : t('chat.roleModel')}:**`, '');
-        if (m.images && m.images.length > 0) lines.push(`_${t('chat.exportImages', m.images.length)}_`, '');
-        if (m.files && m.files.length > 0)
-          lines.push(`_${t('chat.exportFiles', m.files.map((f) => f.name).join(', '))}_`, '');
-        lines.push(m.content, '');
-      }
-      content = lines.join('\n');
-      filters = [{ name: 'Markdown', extensions: ['md'] }];
-    }
+  /** Export any conversation (not just the open one) via the native save dialog. */
+  const exportConversation = async (conv: Conversation, format: 'md' | 'json') => {
+    if (conv.messages.length === 0) return;
+    const content = format === 'json' ? buildConversationJson(conv) : buildConversationMarkdown(conv, t);
     const res = (await window.basalt.saveFile({
       title: t('chat.exportTitle'),
-      defaultName: `${safe}.${format}`,
+      defaultName: exportFileName(conv.title, format),
       content,
-      filters,
+      filters: exportFilters(format),
     })) as { ok: boolean; path?: string; canceled?: boolean; error?: string };
     if (res.ok && res.path) {
       setExportMsg(t('chat.exported', res.path));
@@ -719,27 +743,28 @@ export default function ChatPage({
   const serverReady = serverStatus.state === 'ready';
   const modelOptions = models.length > 0 ? models.map((m) => m.id) : settings.activatedModels.map((m) => m.alias);
 
-  // context usage against the model's limit: the engine's own prompt_tokens once
-  // known for this conversation, otherwise an honest ~4-chars-per-token estimate
+  // context usage against the model's limit — strictly truthful: the engine's
+  // own prompt_tokens for the last request (never an estimate), against the
+  // limit the engine reported, else the configured max context, else the
+  // catalog's parsed context label ('1M' etc.). Missing data → hidden meter.
   const ctx = useMemo(() => {
     const sm = models.find((m) => m.id === model);
-    const max =
-      sm?.contextLength ?? settings.activatedModels.find((a) => a.alias === model)?.maxContext ?? 0;
-    const exact = currentId ? convUsage[currentId] : undefined;
-    let est: number;
-    if (typeof exact === 'number' && exact > 0) {
-      est = exact;
-    } else {
-      const chars = messages.reduce(
-        (acc, m) => acc + m.content.length + (m.files?.reduce((a, f) => a + f.text.length, 0) ?? 0),
-        0,
-      );
-      est = Math.ceil(chars / 4);
-    }
-    const pct = max > 0 ? Math.min(100, Math.round((est / max) * 100)) : 0;
-    const isExact = typeof exact === 'number' && exact > 0;
-    return { est, max, pct, isExact };
-  }, [messages, models, model, settings.activatedModels, convUsage, currentId]);
+    const am = settings.activatedModels.find((a) => a.alias === model);
+    const fromCatalog = model
+      ? parseContextTokens(
+          catalog?.find(
+            (c) =>
+              (!!am?.repo && c.repo === am.repo) ||
+              c.id.toLowerCase() === model.toLowerCase() ||
+              c.name.toLowerCase() === model.toLowerCase(),
+          )?.context,
+        )
+      : null;
+    const max = [sm?.contextLength, am?.maxContext, fromCatalog].find((v): v is number => typeof v === 'number' && v > 0) ?? 0;
+    const used = currentId ? convUsage[currentId] : undefined;
+    const known = typeof used === 'number' && used > 0;
+    return { used: known ? used : null, max, pct: known ? contextUsagePercent(used, max) : null };
+  }, [models, model, settings.activatedModels, catalog, convUsage, currentId]);
 
   const filteredConvs = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -776,6 +801,7 @@ export default function ChatPage({
             <div
               key={c.id}
               className={`conv-item ${currentId === c.id ? 'active' : ''} ${c.pinned ? 'pinned' : ''}`}
+              style={{ position: 'relative' }}
               onClick={() => openConversation(c)}
             >
               <span className="title">
@@ -803,6 +829,60 @@ export default function ChatPage({
                 >
                   ✎
                 </button>
+                <button
+                  className="conv-btn conv-export-btn"
+                  title={t('chat.exportTitle')}
+                  style={exportMenuId === c.id ? { opacity: 1 } : undefined}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setExportMenuId((cur) => (cur === c.id ? null : c.id));
+                  }}
+                >
+                  ⬇
+                </button>
+                {exportMenuId === c.id && (
+                  <div
+                    className="conv-export-menu"
+                    style={{
+                      position: 'absolute',
+                      top: '100%',
+                      right: 8,
+                      marginTop: 4,
+                      zIndex: 30,
+                      minWidth: 170,
+                      padding: 4,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 2,
+                      background: 'var(--bg-panel2)',
+                      border: '1px solid var(--border)',
+                      borderRadius: 8,
+                      boxShadow: '0 6px 18px rgba(0,0,0,.45)',
+                    }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      className="msg-act"
+                      style={{ border: 'none', background: 'none', textAlign: 'left', padding: '5px 10px' }}
+                      onClick={() => {
+                        setExportMenuId(null);
+                        void exportConversation(c, 'md');
+                      }}
+                    >
+                      ⬇ {t('chat.exportMd')}
+                    </button>
+                    <button
+                      className="msg-act"
+                      style={{ border: 'none', background: 'none', textAlign: 'left', padding: '5px 10px' }}
+                      onClick={() => {
+                        setExportMenuId(null);
+                        void exportConversation(c, 'json');
+                      }}
+                    >
+                      ⬇ {t('chat.exportJson')}
+                    </button>
+                  </div>
+                )}
                 <button
                   className="conv-del"
                   onClick={(e) => {
@@ -841,20 +921,18 @@ export default function ChatPage({
               </a>
             </span>
           )}
-          {ctx.max > 0 && messages.length > 0 && (
+          {ctx.used !== null && ctx.pct !== null && (
             <span
-              className={`ctx-meter ${ctx.pct >= 90 ? 'crit' : ctx.pct >= 70 ? 'warn' : ''}`}
-              title={t('chat.ctxHint')}
+              className={`ctx-meter ${ctx.pct >= 90 ? 'crit' : ctx.pct >= 80 ? 'warn' : ''}`}
+              title={t('chat.ctxUsageHint')}
             >
               <span className="ctx-bar">
                 <span
-                  className={`ctx-fill ${ctx.pct >= 90 ? 'red' : ctx.pct >= 70 ? 'yellow' : ''}`}
+                  className={`ctx-fill ${ctx.pct >= 90 ? 'red' : ctx.pct >= 80 ? 'yellow' : ''}`}
                   style={{ width: `${ctx.pct}%` }}
                 />
               </span>
-              {ctx.isExact
-                ? t('chat.ctxUsedExact', fmtTokens(ctx.est), fmtTokens(ctx.max), ctx.pct)
-                : t('chat.ctxUsed', fmtTokens(ctx.est), fmtTokens(ctx.max), ctx.pct)}
+              {t('chat.ctxUsedExact', fmtTokenCount(ctx.used), fmtTokenCount(ctx.max), fmtPercent(ctx.pct))}
             </span>
           )}
           <span className="spacer" />
@@ -871,12 +949,6 @@ export default function ChatPage({
           <button className="btn small" title={t('chat.promptTitle')} onClick={() => setShowPrompt((v) => !v)}>
             🎭 {t('chat.promptBtn')}
             {systemPrompt.trim() && !showPrompt && <span className="prompt-dot" />}
-          </button>
-          <button className="btn small" title={t('chat.exportMd')} onClick={() => exportConversation('md')} disabled={!currentId}>
-            ⬇ MD
-          </button>
-          <button className="btn small" title={t('chat.exportJson')} onClick={() => exportConversation('json')} disabled={!currentId}>
-            ⬇ JSON
           </button>
           <button className="btn small" onClick={() => setShowParams((v) => !v)}>
             {t('chat.params')} {showParams ? '▲' : '▼'}
