@@ -17,6 +17,39 @@ export interface ChangelogEntry {
 
 const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.0.1',
+    notes: {
+      en: `### 📦 Where does it land? Pack badges got honest
+
+The Models tab no longer just says "fits" or "too big". Each pack now shows its real placement on your machine — for example **VRAM 15.7 + RAM 18.7 GB**, or **VRAM 15.7 + RAM 51.5 + NVMe 3.1 GB** when the cold experts live on SSD. Green means the whole pack fits in VRAM, yellow means part spills to RAM, red means it needs NVMe (or does not fit at all).
+
+### ⏳ Loading status tells the truth
+
+While the engine loads the model, the Hub now shows the real progress ("Loading model… 42%") instead of claiming the server is ready too early. Older engines without progress reporting still work.`,
+      ru: `### 📦 Куда ляжет? Бейджи упаковок стали честными
+
+Вкладка Models больше не ограничивается «влезет / не влезет». Теперь каждая упаковка показывает реальное размещение на твоей машине — например **VRAM 15.7 + RAM 18.7 GB**, а если холодные эксперты живут на SSD, то **VRAM 15.7 + RAM 51.5 + NVMe 3.1 GB**. Зелёный — всё в VRAM, жёлтый — часть уходит в RAM, красный — нужен NVMe (или не влезает вовсе).
+
+### ⏳ Статус загрузки теперь честный
+
+Пока движок грузит модель, Hub показывает реальный прогресс («Модель загружается… 42%») вместо преждевременного «сервер готов». Старые движки без отчёта о прогрессе продолжают работать.`,
+      es: `### 📦 ¿Dónde aterriza? Las insignias de paquetes son honestas
+
+La pestaña Models ya no se limita a «cabe / no cabe». Ahora cada paquete muestra su colocación real en tu equipo — por ejemplo **VRAM 15.7 + RAM 18.7 GB**, o **VRAM 15.7 + RAM 51.5 + NVMe 3.1 GB** cuando los expertos fríos viven en el SSD. Verde significa que el paquete entero cabe en la VRAM, amarillo que parte se derrama a la RAM y rojo que necesita NVMe (o no cabe).
+
+### ⏳ El estado de carga dice la verdad
+
+Mientras el motor carga el modelo, el Hub ahora muestra el progreso real («Cargando el modelo… 42%») en vez de decir que el servidor está listo demasiado pronto. Los motores antiguos sin informe de progreso siguen funcionando.`,
+      zh: `### 📦 放在哪里？安装包徽章更诚实了
+
+Models 标签页不再只说「放得下 / 放不下」。现在每个安装包都会显示它在你的机器上的真实分布——例如 **VRAM 15.7 + RAM 18.7 GB**，如果冷专家在 SSD 上，则显示 **VRAM 15.7 + RAM 51.5 + NVMe 3.1 GB**。绿色表示整个包都进显存，黄色表示部分溢出到内存，红色表示需要 NVMe（或者根本放不下）。
+
+### ⏳ 加载状态说实话
+
+引擎加载模型时，Hub 现在会显示真实进度（「正在加载模型… 42%」），而不是过早地声称服务器已就绪。没有进度报告的旧引擎仍然可用。`,
+    },
+  },
+  {
     version: '1.0.0',
     notes: {
       en: `### 🎉 1.0 — ready for daily use
