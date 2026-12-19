@@ -7,6 +7,13 @@ import {
   type ExportableConversation,
   type TFunc,
 } from '../src/chatExport';
+import {
+  appendStreamChunk,
+  filterConversations,
+  sortByPinned,
+  type ChatMessage,
+  type Conversation,
+} from '../src/components/chat/model';
 
 /** Stub translator: a recognizable marker per key, with its args appended. */
 const t: TFunc = (key, ...args) => (args.length ? `${key}(${args.join('|')})` : key);
@@ -126,5 +133,112 @@ describe('exportFilters', () => {
   it('offers the matching extension per format', () => {
     expect(exportFilters('md')).toEqual([{ name: 'Markdown', extensions: ['md'] }]);
     expect(exportFilters('json')).toEqual([{ name: 'JSON', extensions: ['json'] }]);
+  });
+});
+
+// --- pure helpers extracted from ChatPage into src/components/chat/model.ts ---
+
+describe('appendStreamChunk', () => {
+  it('appends text to the trailing assistant message', () => {
+    const prev: ChatMessage[] = [
+      { role: 'user', content: 'hi' },
+      { role: 'assistant', content: 'Hel' },
+    ];
+    const next = appendStreamChunk(prev, { kind: 'text', text: 'lo' });
+    expect(next).toHaveLength(2);
+    expect(next[1].content).toBe('Hello');
+  });
+
+  it('is pure — never mutates prev or its message objects', () => {
+    const prev: ChatMessage[] = [{ role: 'assistant', content: 'a', reasoning: 'r' }];
+    const snapshot = JSON.parse(JSON.stringify(prev));
+    const next = appendStreamChunk(prev, { kind: 'text', text: 'b' });
+    expect(prev).toEqual(snapshot);
+    expect(next).not.toBe(prev);
+    expect(next[0]).not.toBe(prev[0]);
+  });
+
+  it('accumulates reasoning chunks separately from content', () => {
+    let msgs: ChatMessage[] = [{ role: 'assistant', content: '' }];
+    msgs = appendStreamChunk(msgs, { kind: 'reasoning', text: 'th' });
+    msgs = appendStreamChunk(msgs, { kind: 'reasoning', text: 'ink' });
+    msgs = appendStreamChunk(msgs, { kind: 'text', text: '!' });
+    expect(msgs[0].reasoning).toBe('think');
+    expect(msgs[0].content).toBe('!');
+  });
+
+  it('ignores chunks when there is no trailing assistant message', () => {
+    const prev: ChatMessage[] = [{ role: 'user', content: 'hi' }];
+    expect(appendStreamChunk(prev, { kind: 'text', text: 'x' })).toEqual(prev);
+    expect(appendStreamChunk([], { kind: 'reasoning', text: 'x' })).toEqual([]);
+  });
+
+  it('does not touch earlier messages', () => {
+    const prev: ChatMessage[] = [
+      { role: 'user', content: 'q1' },
+      { role: 'assistant', content: 'a1' },
+      { role: 'user', content: 'q2' },
+      { role: 'assistant', content: 'a2' },
+    ];
+    const next = appendStreamChunk(prev, { kind: 'text', text: '!' });
+    expect(next.slice(0, 3)).toEqual(prev.slice(0, 3));
+    expect(next[3].content).toBe('a2!');
+  });
+});
+
+describe('sortByPinned', () => {
+  const conv = (id: string, over: Partial<Conversation> = {}): Conversation => ({
+    id,
+    title: id,
+    updatedAt: 100,
+    messages: [],
+    ...over,
+  });
+
+  it('puts pinned conversations first, newest first within each group', () => {
+    const list = [
+      conv('a', { updatedAt: 300 }),
+      conv('b', { updatedAt: 200, pinned: true }),
+      conv('c', { updatedAt: 100 }),
+      conv('d', { updatedAt: 400, pinned: true }),
+    ];
+    expect(sortByPinned(list).map((c) => c.id)).toEqual(['d', 'b', 'a', 'c']);
+  });
+
+  it('does not mutate the input list', () => {
+    const list = [conv('a'), conv('b', { pinned: true })];
+    sortByPinned(list);
+    expect(list.map((c) => c.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('filterConversations', () => {
+  const conv = (id: string, msgTexts: string[], over: Partial<Conversation> = {}): Conversation => ({
+    id,
+    title: id,
+    updatedAt: 100,
+    messages: msgTexts.map((text) => ({ role: 'user' as const, content: text })),
+    ...over,
+  });
+
+  it('matches titles and message content, case-insensitively', () => {
+    const list = [conv('Alpha', ['hello world']), conv('Beta', ['goodbye']), conv('Gamma', ['say HELLO'])];
+    expect(filterConversations(list, 'hello').map((c) => c.id)).toEqual(['Alpha', 'Gamma']);
+    expect(filterConversations(list, 'BETA').map((c) => c.id)).toEqual(['Beta']);
+  });
+
+  it('keeps everything (pinned-first) for a blank query', () => {
+    const list = [conv('a', [], { updatedAt: 10 }), conv('b', [], { pinned: true })];
+    expect(filterConversations(list, '   ').map((c) => c.id)).toEqual(['b', 'a']);
+  });
+
+  it('returns an empty list when nothing matches', () => {
+    expect(filterConversations([conv('a', ['x'])], 'zzz')).toEqual([]);
+  });
+
+  it('does not mutate the input list', () => {
+    const list = [conv('a', []), conv('b', [], { pinned: true })];
+    filterConversations(list, '');
+    expect(list.map((c) => c.id)).toEqual(['a', 'b']);
   });
 });

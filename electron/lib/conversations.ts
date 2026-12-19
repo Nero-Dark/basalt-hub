@@ -20,7 +20,8 @@ function convFile(): string {
 
 function load(): StoredConversation[] {
   try {
-    return JSON.parse(fs.readFileSync(convFile(), 'utf8'));
+    const data = JSON.parse(fs.readFileSync(convFile(), 'utf8'));
+    return Array.isArray(data) ? data : [];
   } catch {
     return [];
   }

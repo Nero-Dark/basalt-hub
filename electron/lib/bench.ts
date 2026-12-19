@@ -1,5 +1,7 @@
 import { ipcMain, type BrowserWindow } from 'electron';
 import { loadSettings, engineAuthHeaders } from './store';
+import { ssePayloads, reasoningText, type SseDelta } from './http';
+import { emit } from './emit';
 import { tMain } from './i18n';
 
 export interface BenchResult {
@@ -82,9 +84,21 @@ export function cancelBenchmark(): void {
   benchAbortCtrl?.abort();
 }
 
-function emit(getWin: () => BrowserWindow | null, channel: string, payload: unknown) {
-  const win = getWin();
-  if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+/** Visible text of a stream chunk: answer content plus reasoning, if the model thinks. */
+function chunkText(delta: SseDelta | undefined): string {
+  if (!delta) return '';
+  const content = typeof delta.content === 'string' ? delta.content : '';
+  const reasoning = reasoningText(delta);
+  return reasoning ? content + reasoning : content;
+}
+
+/** Untrusted JSON arrives as unknown: read nested fields without blind casts. */
+function asObject(v: unknown): Record<string, unknown> {
+  return v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+}
+
+function asArray(v: unknown): unknown[] {
+  return Array.isArray(v) ? v : [];
 }
 
 export function registerBenchIpc(getWin: () => BrowserWindow | null) {
@@ -100,17 +114,6 @@ export function registerBenchIpc(getWin: () => BrowserWindow | null) {
     return true;
   });
   ipcMain.handle('bench:status', () => getBenchStatus());
-}
-
-/** Visible text of a stream chunk: answer content plus reasoning, if the model thinks. */
-function chunkText(delta: Record<string, unknown> | undefined): string {
-  if (!delta) return '';
-  let s = typeof delta.content === 'string' ? delta.content : '';
-  const r = delta.reasoning_content ?? delta.reasoning;
-  if (typeof r === 'string') s += r;
-  else if (r && typeof (r as Record<string, unknown>).content === 'string')
-    s += (r as Record<string, unknown>).content as string;
-  return s;
 }
 
 interface GpuSample {
@@ -132,9 +135,10 @@ async function sampleGpu(base: string): Promise<GpuSample | null> {
       signal: AbortSignal.timeout(2000),
     });
     if (!res.ok) return null;
-    const j = (await res.json()) as any;
-    const g = j?.hardware?.gpus?.[0] ?? {};
-    const name = j?.hardware_static?.gpus?.[0]?.name;
+    const j: unknown = await res.json();
+    const root = asObject(j);
+    const g = asObject(asArray(asObject(root.hardware).gpus)[0]);
+    const name = asObject(asArray(asObject(root.hardware_static).gpus)[0]).name;
     return {
       temp: typeof g.temp === 'number' ? g.temp : undefined,
       util: typeof g.util === 'number' ? g.util : undefined,
@@ -179,52 +183,24 @@ async function measureOnce(base: string, alias: string, signal: AbortSignal): Pr
     if ((err as Error).name === 'AbortError' && signal.aborted) throw err; // user cancel
     throw new Error(tMain('bench.engineDown'));
   }
-  if (!res.ok || !res.body) {
-    let detail = `HTTP ${res.status}`;
-    try {
-      const t = await res.text();
-      detail += ': ' + t.slice(0, 200);
-    } catch {
-      /* ignore */
-    }
-    throw new Error(detail);
-  }
 
-  // parse the SSE stream and time the chunks
+  // parse the SSE stream and time the chunks (a non-2xx reply throws from the
+  // parser with "HTTP <status>: <body excerpt>")
   let firstTokenAt = -1;
   let lastTokenAt = -1;
   let chunkCount = 0;
   let usageTokens: number | undefined;
   try {
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder();
-    let buf = '';
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buf += decoder.decode(value, { stream: true });
-      let idx;
-      while ((idx = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, idx).trim();
-        buf = buf.slice(idx + 1);
-        if (!line.startsWith('data:')) continue;
-        const data = line.slice(5).trim();
-        if (data === '[DONE]') continue;
-        try {
-          const json = JSON.parse(data);
-          if (chunkText(json.choices?.[0]?.delta)) {
-            const now = performance.now();
-            if (firstTokenAt < 0) firstTokenAt = now;
-            lastTokenAt = now;
-            chunkCount++;
-          }
-          // the final chunk may carry the engine's own token count — prefer it
-          const ct = json.usage?.completion_tokens;
-          if (typeof ct === 'number' && ct > 0) usageTokens = ct;
-        } catch {
-          /* partial json */
-        }
+    for await (const json of ssePayloads(res)) {
+      if (chunkText(json.choices?.[0]?.delta)) {
+        const now = performance.now();
+        if (firstTokenAt < 0) firstTokenAt = now;
+        lastTokenAt = now;
+        chunkCount++;
       }
+      // the final chunk may carry the engine's own token count — prefer it
+      const ct = json.usage?.completion_tokens;
+      if (typeof ct === 'number' && ct > 0) usageTokens = ct;
     }
   } catch (err) {
     // stream broke mid-way (timeout, engine died, cancel) — keep what we measured

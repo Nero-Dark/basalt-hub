@@ -67,12 +67,57 @@ export function getDataDir(): string {
 
 let cached: AppSettings | null = null;
 
+/**
+ * settings.json lives on disk and can be corrupted by a crash or edited by
+ * hand: adopt only values whose type matches the known schema, everything
+ * else falls back to the default.
+ */
+function sanitize(parsed: unknown): AppSettings {
+  const src: Record<string, unknown> =
+    parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
+  const engineDir = typeof src.engineDir === 'string' ? src.engineDir : defaults.engineDir;
+  const modelsDir = typeof src.modelsDir === 'string' ? src.modelsDir : defaults.modelsDir;
+  const port = typeof src.port === 'number' && Number.isInteger(src.port) ? src.port : defaults.port;
+  const maxRunning = typeof src.maxRunning === 'number' && Number.isInteger(src.maxRunning) ? src.maxRunning : defaults.maxRunning;
+  const language =
+    src.language === 'ru' || src.language === 'en' || src.language === 'es' || src.language === 'zh'
+      ? src.language
+      : defaults.language;
+  const prompts = Array.isArray(src.prompts) ? (src.prompts as PromptPreset[]) : defaults.prompts;
+  const activatedModels = Array.isArray(src.activatedModels)
+    ? (src.activatedModels as ActivatedModel[])
+    : defaults.activatedModels;
+  const defaultServerAutostart =
+    typeof src.defaultServerAutostart === 'boolean' ? src.defaultServerAutostart : defaults.defaultServerAutostart;
+  const minimizeToTray = typeof src.minimizeToTray === 'boolean' ? src.minimizeToTray : defaults.minimizeToTray;
+  const lanExpose = typeof src.lanExpose === 'boolean' ? src.lanExpose : defaults.lanExpose;
+  const lanApiKey = typeof src.lanApiKey === 'string' ? src.lanApiKey : defaults.lanApiKey;
+  const lastSeenVersion = typeof src.lastSeenVersion === 'string' ? src.lastSeenVersion : defaults.lastSeenVersion;
+  const leaderboardOptIn =
+    typeof src.leaderboardOptIn === 'boolean' ? src.leaderboardOptIn : defaults.leaderboardOptIn;
+  return {
+    engineDir,
+    modelsDir,
+    port,
+    maxRunning,
+    language,
+    prompts,
+    activatedModels,
+    defaultServerAutostart,
+    minimizeToTray,
+    lanExpose,
+    lanApiKey,
+    lastSeenVersion,
+    leaderboardOptIn,
+  };
+}
+
 export function loadSettings(): AppSettings {
   if (cached) return cached;
   let loaded: AppSettings;
   try {
     const raw = fs.readFileSync(settingsPath(), 'utf8');
-    loaded = { ...defaults, ...JSON.parse(raw) };
+    loaded = sanitize(JSON.parse(raw));
   } catch {
     loaded = { ...defaults };
   }
@@ -102,6 +147,15 @@ export function saveSettings(s: Partial<AppSettings>): AppSettings {
   const next = { ...loadSettings(), ...s };
   cached = next;
   fs.mkdirSync(path.dirname(settingsPath()), { recursive: true });
-  fs.writeFileSync(settingsPath(), JSON.stringify(next, null, 2), 'utf8');
+  // settings.json holds the LAN API key: owner-only permissions (best effort —
+  // Windows ignores the mode bit, POSIX gets a real chmod)
+  fs.writeFileSync(settingsPath(), JSON.stringify(next, null, 2), { encoding: 'utf8', mode: 0o600 });
+  if (process.platform !== 'win32') {
+    try {
+      fs.chmodSync(settingsPath(), 0o600);
+    } catch {
+      /* best effort */
+    }
+  }
   return next;
 }

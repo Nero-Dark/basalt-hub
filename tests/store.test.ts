@@ -10,7 +10,7 @@ vi.mock('electron', () => ({
 }));
 
 vi.mock('node:fs', () => {
-  const fsMock = { readFileSync: vi.fn(), writeFileSync: vi.fn(), mkdirSync: vi.fn() };
+  const fsMock = { readFileSync: vi.fn(), writeFileSync: vi.fn(), mkdirSync: vi.fn(), chmodSync: vi.fn() };
   return { __esModule: true, default: fsMock, ...fsMock };
 });
 
@@ -79,6 +79,73 @@ describe('loadSettings', () => {
     expect(loadSettings().port).toBe(8080);
   });
 
+  it('drops values of the wrong type and keeps the defaults', async () => {
+    fm.readFileSync.mockReturnValue(
+      JSON.stringify({
+        port: 'not-a-number',
+        maxRunning: 2.5,
+        language: 'klingon',
+        minimizeToTray: 'yes',
+        prompts: 'nope',
+        activatedModels: { a: 1 },
+        engineDir: 42,
+        lanExpose: true, // valid — kept
+      }),
+    );
+    const { loadSettings } = await freshStore();
+    const s = loadSettings();
+    expect(s.port).toBe(8080);
+    expect(s.maxRunning).toBe(1);
+    expect(s.language).toBe('en');
+    expect(s.minimizeToTray).toBe(true);
+    expect(s.prompts).toEqual([]);
+    expect(s.activatedModels).toEqual([]);
+    expect(s.engineDir).toBe(DEFAULT_ENGINE_DIR); // 42 rejected -> default -> derived
+    expect(s.lanExpose).toBe(true);
+  });
+
+  it('keeps valid values of every known field', async () => {
+    fm.readFileSync.mockReturnValue(
+      JSON.stringify({
+        engineDir: path.join(path.sep, 'custom', 'eng'),
+        modelsDir: path.join(path.sep, 'custom', 'models'),
+        port: 9999,
+        maxRunning: 4,
+        language: 'zh',
+        prompts: [{ id: 'p', name: 'n', text: 't' }],
+        activatedModels: [{ alias: 'a', file: 'f.basalt', repo: 'r', kv: 'int8', maxContext: 4096 }],
+        defaultServerAutostart: true,
+        minimizeToTray: false,
+        lanExpose: true,
+        lanApiKey: 'K',
+        lastSeenVersion: '1.0.3',
+        leaderboardOptIn: true,
+      }),
+    );
+    const { loadSettings } = await freshStore();
+    const s = loadSettings();
+    expect(s).toMatchObject({
+      port: 9999,
+      maxRunning: 4,
+      language: 'zh',
+      defaultServerAutostart: true,
+      minimizeToTray: false,
+      lanExpose: true,
+      lanApiKey: 'K',
+      lastSeenVersion: '1.0.3',
+      leaderboardOptIn: true,
+    });
+    expect(s.prompts).toHaveLength(1);
+    expect(s.activatedModels).toHaveLength(1);
+  });
+
+  it('treats a JSON top-level non-object as no settings at all', async () => {
+    fm.readFileSync.mockReturnValue('[1,2,3]');
+    const { loadSettings } = await freshStore();
+    expect(loadSettings().port).toBe(8080);
+    expect(loadSettings().prompts).toEqual([]);
+  });
+
   it('reads from the userData settings.json', async () => {
     await freshStore();
     const { loadSettings } = await freshStore();
@@ -127,5 +194,12 @@ describe('saveSettings', () => {
   it('getDataDir returns the userData dir', async () => {
     const { getDataDir } = await freshStore();
     expect(getDataDir()).toBe(USER_DATA);
+  });
+
+  it('writes settings.json with owner-only mode (secret file)', async () => {
+    const store = await freshStore();
+    store.saveSettings({ lanApiKey: 'K' });
+    const options = fm.writeFileSync.mock.calls[0][2] as { mode?: number } | undefined;
+    expect(options).toMatchObject({ mode: 0o600 });
   });
 });

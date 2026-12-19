@@ -36,7 +36,7 @@ export default function HelpPage() {
     </>
   );
 
-  const step = (titleKey: string, textKey: string, n: number) => (
+  const step = (titleKey: string, textKey: string) => (
     <div className="card">
       <h3>
         {t(titleKey)}
@@ -54,10 +54,10 @@ export default function HelpPage() {
       <h1 className="page-title">{t('help.title')}</h1>
       <p className="page-sub">{t('help.sub')}</p>
 
-      {step('help.step1', 'help.step1Text', 1)}
-      {step('help.step2', 'help.step2Text', 2)}
-      {step('help.step3', 'help.step3Text', 3)}
-      {step('help.step4', 'help.step4Text', 4)}
+      {step('help.step1', 'help.step1Text')}
+      {step('help.step2', 'help.step2Text')}
+      {step('help.step3', 'help.step3Text')}
+      {step('help.step4', 'help.step4Text')}
 
       <div className="card">
         <h3>{t('help.faq')}</h3>

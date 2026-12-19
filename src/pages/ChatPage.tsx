@@ -1,58 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { marked } from 'marked';
-import DOMPurify from 'dompurify';
 import hljs from 'highlight.js';
 import 'highlight.js/styles/github-dark.css';
 import { useT } from '../i18n';
 import type { Settings, ServerStatus, PromptPreset } from '../App';
+import { renderReleaseNotes } from '../markdown';
+import {
+  appendStreamChunk,
+  filterConversations,
+  sortByPinned,
+  uid,
+  type ChatMessage,
+  type Conversation,
+} from '../components/chat/model';
+import ConversationSidebar from '../components/chat/ConversationSidebar';
+import ContextMeter from '../components/chat/ContextMeter';
+import PromptsPanel, { type PresetForm } from '../components/chat/PromptsPanel';
 import {
   buildConversationJson,
   buildConversationMarkdown,
   contextUsagePercent,
   exportFileName,
   exportFilters,
-  fmtPercent,
-  fmtTokenCount,
   parseContextTokens,
 } from '../chatExport';
-
-marked.setOptions({ gfm: true, breaks: true });
-
-/** Model output is untrusted HTML source: parse markdown, then sanitize before inject. */
-function renderMarkdown(text: string): string {
-  return DOMPurify.sanitize(marked.parse(text, { async: false }) as string);
-}
-
-interface ChatMessage {
-  role: 'user' | 'assistant';
-  content: string;
-  reasoning?: string;
-  stats?: string;
-  /** data URLs of attached images (user messages only) */
-  images?: string[];
-  /** text extracted from attached files (user messages only) */
-  files?: { name: string; text: string; truncated?: boolean }[];
-}
-
-interface Conversation {
-  id: string;
-  title: string;
-  messages: ChatMessage[];
-  updatedAt: number;
-  pinned?: boolean;
-  systemPrompt?: string;
-  /** running summary of the messages before `summaryUpTo` (context compaction) */
-  summary?: string;
-  /** number of leading messages covered by `summary` */
-  summaryUpTo?: number;
-}
-
-const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
-
-const sortByPinned = (list: Conversation[]) =>
-  [...list].sort(
-    (a, b) => Number(b.pinned ?? false) - Number(a.pinned ?? false) || b.updatedAt - a.updatedAt,
-  );
 
 // file attachments: how many, how big, which extensions
 const MAX_DOCS = 3;
@@ -68,7 +38,8 @@ const fmtSize = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Mat
  */
 function MarkdownView({ text, highlight }: { text: string; highlight: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  const html = useMemo(() => renderMarkdown(text), [text]);
+  // model output is untrusted HTML source: parse markdown, then sanitize before inject
+  const html = useMemo(() => renderReleaseNotes(text), [text]);
 
   useEffect(() => {
     if (!highlight) return;
@@ -133,8 +104,9 @@ export default function ChatPage({
   const [query, setQuery] = useState('');
   const [customTitles, setCustomTitles] = useState<Set<string>>(new Set());
   const [exportMsg, setExportMsg] = useState('');
-  // which conversation's export menu (the ⬇ button in its list row) is open
-  const [exportMenuId, setExportMenuId] = useState<string | null>(null);
+  // a conversation switch attempted while a reply streams (counter — each
+  // attempt restarts the fade-out timer); the switch itself is blocked
+  const [switchBlocked, setSwitchBlocked] = useState(0);
   // transient note about context compaction (green = done, red = failed)
   const [compactNote, setCompactNote] = useState<{ text: string; kind: 'ok' | 'err' } | null>(null);
   // editing / regenerating
@@ -153,7 +125,7 @@ export default function ChatPage({
   const [activePresetId, setActivePresetId] = useState(() => localStorage.getItem('chat-active-preset') ?? '');
   const [showPrompts, setShowPrompts] = useState(false);
   // add/edit form for a preset; id null = creating a new one
-  const [presetForm, setPresetForm] = useState<{ id: string | null; name: string; text: string } | null>(null);
+  const [presetForm, setPresetForm] = useState<PresetForm | null>(null);
   // engine-reported prompt token counts per conversation (context meter), latest known wins
   const [convUsage, setConvUsage] = useState<Record<string, number>>({});
   const fileRef = useRef<HTMLInputElement>(null);
@@ -171,13 +143,23 @@ export default function ChatPage({
   // and a guard keeps summaries from overlapping each other
   const compactRef = useRef<(promptTokens: number) => void>(() => {});
   const compactingRef = useRef(false);
-
-  messagesRef.current = messages;
-  streamingRef.current = streaming;
-  currentIdRef.current = currentId;
   // async file reading appends one chip at a time; keep a mirror to count against
   const docsRef = useRef<{ name: string; size: number; text: string; truncated: boolean }[]>([]);
-  docsRef.current = docs;
+
+  // state mirrors for the once-registered event handlers — assigned in
+  // effects, never during render (StrictMode double-invokes renders)
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+  useEffect(() => {
+    streamingRef.current = streaming;
+  }, [streaming]);
+  useEffect(() => {
+    currentIdRef.current = currentId;
+  }, [currentId]);
+  useEffect(() => {
+    docsRef.current = docs;
+  }, [docs]);
 
   // attachment errors explain themselves for a few seconds, then fade out
   useEffect(() => {
@@ -193,16 +175,27 @@ export default function ChatPage({
     return () => clearTimeout(id);
   }, [compactNote]);
 
-  // the per-conversation export menu closes on any click outside it
+  // the export confirmation fades out the same way (timer cleaned up on
+  // unmount — a bare setTimeout could setState after the page is gone)
   useEffect(() => {
-    if (!exportMenuId) return;
-    const onDown = (e: MouseEvent) => {
-      const el = e.target as HTMLElement | null;
-      if (!el?.closest('.conv-export-menu') && !el?.closest('.conv-export-btn')) setExportMenuId(null);
-    };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [exportMenuId]);
+    if (!exportMsg) return;
+    const id = setTimeout(() => setExportMsg(''), 3000);
+    return () => clearTimeout(id);
+  }, [exportMsg]);
+
+  // a switch attempt blocked by a running stream explains itself for a moment
+  useEffect(() => {
+    if (!switchBlocked) return;
+    const id = setTimeout(() => setSwitchBlocked(0), 2500);
+    return () => clearTimeout(id);
+  }, [switchBlocked]);
+
+  // message-copy feedback fades out on its own
+  useEffect(() => {
+    if (copiedIdx === null) return;
+    const id = setTimeout(() => setCopiedIdx(null), 1200);
+    return () => clearTimeout(id);
+  }, [copiedIdx]);
 
   // the active preset survives conversation/model switches (and tab switches) — remember it
   useEffect(() => {
@@ -261,19 +254,8 @@ export default function ChatPage({
     });
 
     const offChunk = window.basalt.onChatChunk((c) => {
-      setMessages((prev) => {
-        const next = [...prev];
-        const last = next[next.length - 1];
-        if (last && last.role === 'assistant') {
-          if (c.kind === 'reasoning') {
-            last.reasoning = (last.reasoning ?? '') + c.text;
-          } else {
-            last.content += c.text;
-          }
-          next[next.length - 1] = { ...last };
-        }
-        return next;
-      });
+      // pure copy-then-modify updater (see model.ts) — never mutates `prev`
+      setMessages((prev) => appendStreamChunk(prev, c));
     });
     const offDone = window.basalt.onChatDone((info) => {
       setStreaming(false);
@@ -379,10 +361,9 @@ export default function ChatPage({
       return sortByPinned([merged, ...prev.filter((c) => c.id !== id)]);
     });
   };
-  persistRef.current = persistCurrent;
 
   // after the FIRST exchange completes, ask the model for a short conversation title
-  maybeTitleRef.current = (msgs: ChatMessage[]) => {
+  const maybeTitle = (msgs: ChatMessage[]) => {
     const id = currentId;
     if (!id || !model || customTitles.has(id) || titledRef.current.has(id)) return;
     if (msgs.length !== 2) return;
@@ -411,7 +392,7 @@ export default function ChatPage({
    * plus a recent tail (user-aligned, under ~35% of the context) go to the
    * engine on the next turns.
    */
-  compactRef.current = (promptTokens: number) => {
+  const compact = (promptTokens: number) => {
     const id = currentId;
     if (!id || !model || compactingRef.current) return;
     const sm = models.find((m) => m.id === model);
@@ -481,7 +462,22 @@ export default function ChatPage({
       });
   };
 
+  // event handlers registered once must reach the LATEST persist/title/compact
+  // logic: re-point the refs after every commit — never during render, so a
+  // double-invoked render cannot corrupt them
+  useEffect(() => {
+    persistRef.current = persistCurrent;
+    maybeTitleRef.current = maybeTitle;
+    compactRef.current = compact;
+  });
+
   const openConversation = (c: Conversation) => {
+    // switching mid-stream would let the running reply's chunks land in the
+    // NEW conversation and persist under its id — block until it finishes
+    if (streamingRef.current) {
+      setSwitchBlocked((n) => n + 1);
+      return;
+    }
     setCurrentId(c.id);
     setMessages(c.messages);
     setSystemPrompt(c.systemPrompt ?? '');
@@ -492,6 +488,11 @@ export default function ChatPage({
   };
 
   const newConversation = () => {
+    // same race as openConversation: a running stream belongs to this conversation
+    if (streamingRef.current) {
+      setSwitchBlocked((n) => n + 1);
+      return;
+    }
     const id = uid();
     setCurrentId(id);
     setMessages([]);
@@ -505,6 +506,11 @@ export default function ChatPage({
   };
 
   const deleteConversation = async (id: string) => {
+    // same race as switching: the running stream belongs to this conversation
+    if (id === currentIdRef.current && streamingRef.current) {
+      setSwitchBlocked((n) => n + 1);
+      return;
+    }
     await window.basalt.deleteConversation(id);
     setConversations((prev) => prev.filter((c) => c.id !== id));
     setConvUsage((prev) => {
@@ -666,8 +672,8 @@ export default function ChatPage({
       filters: exportFilters(format),
     })) as { ok: boolean; path?: string; canceled?: boolean; error?: string };
     if (res.ok && res.path) {
+      // the fade-out timer lives in an effect (cleaned up on unmount)
       setExportMsg(t('chat.exported', res.path));
-      setTimeout(() => setExportMsg(''), 3000);
     }
   };
 
@@ -766,15 +772,7 @@ export default function ChatPage({
     return { used: known ? used : null, max, pct: known ? contextUsagePercent(used, max) : null };
   }, [models, model, settings.activatedModels, catalog, convUsage, currentId]);
 
-  const filteredConvs = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const list = q
-      ? conversations.filter(
-          (c) => c.title.toLowerCase().includes(q) || c.messages.some((m) => m.content.toLowerCase().includes(q)),
-        )
-      : conversations;
-    return sortByPinned(list);
-  }, [conversations, query]);
+  const filteredConvs = useMemo(() => filterConversations(conversations, query), [conversations, query]);
 
   // windowed rendering: only the tail of a long conversation is mounted
   const startIdx = Math.max(0, messages.length - visibleCount);
@@ -786,122 +784,20 @@ export default function ChatPage({
 
   return (
     <div className="chat-layout">
-      <div className="chat-sidebar">
-        <button className="btn primary" onClick={newConversation} style={{ width: '100%' }}>
-          {t('chat.newChat')}
-        </button>
-        <input
-          className="input conv-search"
-          placeholder={t('chat.searchConvs')}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <div style={{ overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
-          {filteredConvs.map((c) => (
-            <div
-              key={c.id}
-              className={`conv-item ${currentId === c.id ? 'active' : ''} ${c.pinned ? 'pinned' : ''}`}
-              style={{ position: 'relative' }}
-              onClick={() => openConversation(c)}
-            >
-              <span className="title">
-                {c.pinned && <span className="conv-pin">📌</span>}
-                {c.title}
-              </span>
-              <span className="conv-actions">
-                <button
-                  className="conv-btn"
-                  title={c.pinned ? t('chat.unpin') : t('chat.pin')}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    togglePin(c.id);
-                  }}
-                >
-                  {c.pinned ? '📌' : '📎'}
-                </button>
-                <button
-                  className="conv-btn"
-                  title={t('chat.rename')}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    renameConversation(c);
-                  }}
-                >
-                  ✎
-                </button>
-                <button
-                  className="conv-btn conv-export-btn"
-                  title={t('chat.exportTitle')}
-                  style={exportMenuId === c.id ? { opacity: 1 } : undefined}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setExportMenuId((cur) => (cur === c.id ? null : c.id));
-                  }}
-                >
-                  ⬇
-                </button>
-                {exportMenuId === c.id && (
-                  <div
-                    className="conv-export-menu"
-                    style={{
-                      position: 'absolute',
-                      top: '100%',
-                      right: 8,
-                      marginTop: 4,
-                      zIndex: 30,
-                      minWidth: 170,
-                      padding: 4,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 2,
-                      background: 'var(--bg-panel2)',
-                      border: '1px solid var(--border)',
-                      borderRadius: 8,
-                      boxShadow: '0 6px 18px rgba(0,0,0,.45)',
-                    }}
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <button
-                      className="msg-act"
-                      style={{ border: 'none', background: 'none', textAlign: 'left', padding: '5px 10px' }}
-                      onClick={() => {
-                        setExportMenuId(null);
-                        void exportConversation(c, 'md');
-                      }}
-                    >
-                      ⬇ {t('chat.exportMd')}
-                    </button>
-                    <button
-                      className="msg-act"
-                      style={{ border: 'none', background: 'none', textAlign: 'left', padding: '5px 10px' }}
-                      onClick={() => {
-                        setExportMenuId(null);
-                        void exportConversation(c, 'json');
-                      }}
-                    >
-                      ⬇ {t('chat.exportJson')}
-                    </button>
-                  </div>
-                )}
-                <button
-                  className="conv-del"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    deleteConversation(c.id);
-                  }}
-                >
-                  ✕
-                </button>
-              </span>
-            </div>
-          ))}
-          {filteredConvs.length === 0 && (
-            <div className="muted" style={{ padding: 12, fontSize: 13 }}>
-              {query.trim() ? t('chat.noSearchResults') : t('chat.noConvs')}
-            </div>
-          )}
-        </div>
-      </div>
+      <ConversationSidebar
+        convs={filteredConvs}
+        query={query}
+        onQueryChange={setQuery}
+        currentId={currentId}
+        onNew={newConversation}
+        onOpen={openConversation}
+        onPin={togglePin}
+        onRename={renameConversation}
+        onDelete={deleteConversation}
+        onExport={(c, fmt) => {
+          void exportConversation(c, fmt);
+        }}
+      />
 
       <div className="chat-main">
         <div className="chat-topbar">
@@ -921,22 +817,14 @@ export default function ChatPage({
               </a>
             </span>
           )}
-          {ctx.used !== null && ctx.pct !== null && (
-            <span
-              className={`ctx-meter ${ctx.pct >= 90 ? 'crit' : ctx.pct >= 80 ? 'warn' : ''}`}
-              title={t('chat.ctxUsageHint')}
-            >
-              <span className="ctx-bar">
-                <span
-                  className={`ctx-fill ${ctx.pct >= 90 ? 'red' : ctx.pct >= 80 ? 'yellow' : ''}`}
-                  style={{ width: `${ctx.pct}%` }}
-                />
-              </span>
-              {t('chat.ctxUsedExact', fmtTokenCount(ctx.used), fmtTokenCount(ctx.max), fmtPercent(ctx.pct))}
-            </span>
-          )}
+          <ContextMeter used={ctx.used} max={ctx.max} pct={ctx.pct} />
           <span className="spacer" />
           {exportMsg && <span className="badge green" style={{ fontSize: 12 }}>{exportMsg}</span>}
+          {switchBlocked > 0 && (
+            <span className="badge yellow" style={{ fontSize: 12 }}>
+              {t('chat.busyWait')}
+            </span>
+          )}
           {compactNote && (
             <span
               className={`badge ${compactNote.kind === 'ok' ? 'green' : 'red'}`}
@@ -1119,8 +1007,8 @@ export default function ChatPage({
                           title={t('chat.copyTitle')}
                           onClick={() => {
                             window.basalt.copyText(m.content);
+                            // the fade-out timer lives in an effect (cleaned up on unmount)
                             setCopiedIdx(i);
-                            setTimeout(() => setCopiedIdx(null), 1200);
                           }}
                         >
                           {copiedIdx === i ? `✓ ${t('chat.copied')}` : `⧉ ${t('chat.copy')}`}
@@ -1166,90 +1054,17 @@ export default function ChatPage({
           }}
         >
           {showPrompts && (
-            <div className="prompts-panel">
-              <div className="row" style={{ gap: 8 }}>
-                <b style={{ fontSize: 13 }}>{t('chat.promptsTitle')}</b>
-                <span className="spacer" />
-                {!presetForm && (
-                  <button
-                    className="btn small"
-                    onClick={() => setPresetForm({ id: null, name: '', text: '' })}
-                  >
-                    {t('chat.promptsAdd')}
-                  </button>
-                )}
-                <button
-                  className="conv-btn"
-                  title={t('chat.promptsClose')}
-                  onClick={() => setShowPrompts(false)}
-                >
-                  ✕
-                </button>
-              </div>
-              {activePresetId && systemPrompt.trim() && (
-                <div className="muted" style={{ fontSize: 12 }}>{t('chat.promptsOverride')}</div>
-              )}
-              {prompts.length === 0 && !presetForm && (
-                <div className="muted" style={{ fontSize: 12.5, padding: '4px 0' }}>
-                  {t('chat.promptsEmpty')}
-                </div>
-              )}
-              {prompts.map((p) => (
-                <div key={p.id} className={`prompt-item ${activePresetId === p.id ? 'active' : ''}`}>
-                  <span
-                    className="prompt-item-name"
-                    title={t('chat.promptsActivate')}
-                    onClick={() => setActivePresetId((cur) => (cur === p.id ? '' : p.id))}
-                  >
-                    {p.name}
-                    {activePresetId === p.id && <span className="prompt-item-badge">✓</span>}
-                  </span>
-                  <button
-                    className="conv-btn"
-                    title={t('chat.edit')}
-                    onClick={() => setPresetForm({ id: p.id, name: p.name, text: p.text })}
-                  >
-                    ✎
-                  </button>
-                  <button
-                    className="conv-del"
-                    title={t('chat.attachRemove')}
-                    onClick={() => deletePreset(p.id)}
-                  >
-                    ✕
-                  </button>
-                </div>
-              ))}
-              {presetForm && (
-                <div className="prompt-form">
-                  <input
-                    className="input"
-                    placeholder={t('chat.promptsNamePh')}
-                    value={presetForm.name}
-                    onChange={(e) => setPresetForm({ ...presetForm, name: e.target.value })}
-                  />
-                  <textarea
-                    className="input"
-                    style={{ width: '100%', minHeight: 64, resize: 'vertical' }}
-                    placeholder={t('chat.promptsTextPh')}
-                    value={presetForm.text}
-                    onChange={(e) => setPresetForm({ ...presetForm, text: e.target.value })}
-                  />
-                  <div className="row" style={{ gap: 8 }}>
-                    <button
-                      className="btn primary small"
-                      disabled={!presetForm.name.trim() || !presetForm.text.trim()}
-                      onClick={savePresetForm}
-                    >
-                      {t('chat.promptsSave')}
-                    </button>
-                    <button className="btn small" onClick={() => setPresetForm(null)}>
-                      {t('chat.cancelEdit')}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
+            <PromptsPanel
+              prompts={prompts}
+              activePresetId={activePresetId}
+              systemPromptActive={systemPrompt.trim().length > 0}
+              form={presetForm}
+              onFormChange={setPresetForm}
+              onClose={() => setShowPrompts(false)}
+              onToggleActive={(id) => setActivePresetId((cur) => (cur === id ? '' : id))}
+              onDelete={deletePreset}
+              onSave={savePresetForm}
+            />
           )}
           {docsBusy && (
             <div className="muted" style={{ fontSize: 12 }}>{t('chat.fileReading')}</div>

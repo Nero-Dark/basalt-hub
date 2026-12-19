@@ -158,14 +158,18 @@ export function parseGitHubDigest(digest?: string): string | null {
  * unknown schema, malformed JSON, no entry for the asset, or a bad digest.
  */
 export function parseManifestEntry(manifestText: string, assetName: string): { sha256: string; size?: number } | null {
-  let data: any;
+  let data: unknown;
   try {
     data = JSON.parse(manifestText);
   } catch {
     return null;
   }
-  if (!data || data.schema !== 1 || !Array.isArray(data.assets)) return null;
-  const entry = data.assets.find((a: any) => a && a.name === assetName);
+  if (data === null || typeof data !== 'object' || Array.isArray(data)) return null;
+  const root = data as Record<string, unknown>;
+  if (root.schema !== 1 || !Array.isArray(root.assets)) return null;
+  const entry = root.assets.find(
+    (a: unknown) => a !== null && typeof a === 'object' && (a as Record<string, unknown>).name === assetName,
+  ) as Record<string, unknown> | undefined;
   if (!entry || typeof entry.sha256 !== 'string' || !/^[a-fA-F0-9]{64}$/.test(entry.sha256)) return null;
   return { sha256: entry.sha256.toLowerCase(), size: typeof entry.size === 'number' ? entry.size : undefined };
 }

@@ -5,6 +5,8 @@ import path from 'node:path';
 import os from 'node:os';
 import { loadSettings } from './store';
 import { downloadFile, AbortError } from './http';
+import { emit } from './emit';
+import { fetchLatestRelease, compareSemver, type GhRelease } from './ghrelease';
 import { tMain } from './i18n';
 import { extractArchive, flattenSingleDir, replaceEntries, removeStaleReleaseDirs } from './extract';
 import {
@@ -32,20 +34,6 @@ export interface EngineStatus {
 let installCancel: AbortController | null = null;
 let versionCache: string | null = null;
 let engineUpdateCache: { latest: string; checkedAt: number } | null = null;
-
-function compareSemver(a: string, b: string): number {
-  const pa = a.split('.').map((n) => parseInt(n, 10) || 0);
-  const pb = b.split('.').map((n) => parseInt(n, 10) || 0);
-  for (let i = 0; i < 3; i++) {
-    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
-    if (d !== 0) return d;
-  }
-  return 0;
-}
-
-function emit(win: BrowserWindow | null, channel: string, payload: unknown) {
-  if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
-}
 
 export function engineBinPath(engineDir: string): string | null {
   const candidates =
@@ -158,31 +146,6 @@ function assetName(): { name: string; kind: 'zip' | 'targz' } | null {
   return null;
 }
 
-interface ReleaseAsset {
-  name: string;
-  url: string;
-  size: number;
-  /** GitHub's post-upload asset digest, "sha256:<hex>" — present on current API responses. */
-  digest?: string;
-}
-
-async function ghLatest(url: string): Promise<{ tag: string; assets: ReleaseAsset[] }> {
-  const res = await fetch(url, {
-    headers: { 'User-Agent': 'basalt-hub', Accept: 'application/vnd.github+json' },
-  });
-  if (!res.ok) throw new Error(`GitHub API: HTTP ${res.status}`);
-  const data = (await res.json()) as any;
-  return {
-    tag: data.tag_name as string,
-    assets: (data.assets as any[]).map((a) => ({
-      name: a.name,
-      url: a.browser_download_url,
-      size: a.size,
-      digest: typeof a.digest === 'string' ? a.digest : undefined,
-    })),
-  };
-}
-
 /**
  * Expected SHA-256 for a downloaded engine archive, or null when no reference
  * is published (caller skips verification with a progress note). Preference:
@@ -190,8 +153,8 @@ async function ghLatest(url: string): Promise<{ tag: string; assets: ReleaseAsse
  * verification aborts the install) first, GitHub's own asset digest second.
  */
 async function resolveExpectedSha256(
-  rel: { tag: string; assets: ReleaseAsset[] },
-  assetName: string,
+  rel: GhRelease,
+  wantedName: string,
   tmpDir: string,
   signal: AbortSignal,
 ): Promise<string | null> {
@@ -210,8 +173,8 @@ async function resolveExpectedSha256(
         console.error(`release manifest verification failed: ${v.reason}`);
         throw new Error(tMain('engine.sigInvalid', rel.tag));
       }
-      const entry = parseManifestEntry(message.toString('utf8'), assetName);
-      if (!entry) throw new Error(tMain('engine.manifestEntry', assetName));
+      const entry = parseManifestEntry(message.toString('utf8'), wantedName);
+      if (!entry) throw new Error(tMain('engine.manifestEntry', wantedName));
       return entry.sha256;
     } finally {
       fs.rmSync(manifestPath, { force: true });
@@ -219,7 +182,7 @@ async function resolveExpectedSha256(
     }
   }
   // no manifest published for this release — fall back to GitHub's asset digest
-  const asset = rel.assets.find((a) => a.name === assetName);
+  const asset = rel.assets.find((a) => a.name === wantedName);
   return parseGitHubDigest(asset?.digest);
 }
 
@@ -252,7 +215,7 @@ async function ensureUv(engineDir: string, signal: AbortSignal, progress: Progre
   progress('uv', tMain('engine.uvMissing'));
   const tmpDir = path.join(os.tmpdir(), 'basalt-hub');
   fs.mkdirSync(tmpDir, { recursive: true });
-  const uvRel = await ghLatest(UV_LATEST);
+  const uvRel = await fetchLatestRelease(UV_LATEST);
   const uvArch =
     process.platform === 'win32'
       ? process.arch === 'arm64'
@@ -263,49 +226,54 @@ async function ensureUv(engineDir: string, signal: AbortSignal, progress: Progre
         : 'x86_64-unknown-linux-musl';
   const uvAsset = uvRel.assets.find((a) => a.name.includes(uvArch) && (a.name.endsWith('.zip') || a.name.endsWith('.tar.gz')) && !a.name.includes('pypi'));
   if (!uvAsset) throw new Error(tMain('engine.uvNoAsset'));
-  const uvArchive = path.join(tmpDir, uvAsset.name);
-  await downloadFile(
-    uvAsset.url,
-    uvArchive,
-    (p) => progress('uv', tMain('engine.uvDownload', uvRel.tag, (p.received / 1e6).toFixed(1)), p.total > 0 ? Math.round((p.received / p.total) * 100) : undefined),
-    signal,
-  );
-  // astral-sh/uv publishes a "<archive>.sha256" sidecar next to every archive;
-  // verify before the binary is copied into .tools (mismatch aborts the install)
-  const sidecarName = `${uvAsset.name}.sha256`;
-  const sidecar = uvRel.assets.find((a) => a.name === sidecarName);
-  if (sidecar) {
-    progress('uv', tMain('engine.verifying', uvAsset.name));
-    const sidecarPath = path.join(tmpDir, sidecarName);
-    try {
-      await downloadFile(sidecar.url, sidecarPath, () => {}, signal);
-      const expected = parseSha256Sidecar(fs.readFileSync(sidecarPath, 'utf8'), uvAsset.name);
-      if (expected) {
-        const actual = await sha256File(uvArchive);
-        if (!hashMatches(actual, expected))
-          throw new Error(tMain('engine.verifyFailed', uvAsset.name, expected, actual));
-        progress('uv', tMain('engine.verified', uvAsset.name));
-      } else {
-        progress('uv', tMain('engine.verifySkipped', uvAsset.name));
-      }
-    } finally {
-      fs.rmSync(sidecarPath, { force: true });
-    }
-  } else {
-    progress('uv', tMain('engine.verifySkipped', uvAsset.name));
-  }
   const uvToolsDir = path.join(engineDir, '.tools', 'uv');
-  fs.mkdirSync(uvToolsDir, { recursive: true });
-  const uvExtractDir = path.join(tmpDir, 'uv-extract');
-  await extractArchive(uvArchive, uvAsset.name.endsWith('.zip') ? 'zip' : 'targz', uvExtractDir);
-  flattenSingleDir(uvExtractDir);
   const uvBinName = process.platform === 'win32' ? 'uv.exe' : 'uv';
-  const found = findFile(uvExtractDir, uvBinName);
-  if (!found) throw new Error(tMain('engine.uvNotFound'));
-  fs.copyFileSync(found, path.join(uvToolsDir, uvBinName));
-  if (process.platform !== 'win32') fs.chmodSync(path.join(uvToolsDir, uvBinName), 0o755);
-  fs.rmSync(uvArchive, { force: true });
-  fs.rmSync(uvExtractDir, { recursive: true, force: true });
+  const uvArchive = path.join(tmpDir, uvAsset.name);
+  const uvExtractDir = path.join(tmpDir, 'uv-extract');
+  // staging files (archive + extraction dir) are removed whatever happens:
+  // a failed download or verification must not leave gigabytes behind
+  try {
+    await downloadFile(
+      uvAsset.url,
+      uvArchive,
+      (p) => progress('uv', tMain('engine.uvDownload', uvRel.tag, (p.received / 1e6).toFixed(1)), p.total > 0 ? Math.round((p.received / p.total) * 100) : undefined),
+      signal,
+    );
+    // astral-sh/uv publishes a "<archive>.sha256" sidecar next to every archive;
+    // verify before the binary is copied into .tools (mismatch aborts the install)
+    const sidecarName = `${uvAsset.name}.sha256`;
+    const sidecar = uvRel.assets.find((a) => a.name === sidecarName);
+    if (sidecar) {
+      progress('uv', tMain('engine.verifying', uvAsset.name));
+      const sidecarPath = path.join(tmpDir, sidecarName);
+      try {
+        await downloadFile(sidecar.url, sidecarPath, () => {}, signal);
+        const expected = parseSha256Sidecar(fs.readFileSync(sidecarPath, 'utf8'), uvAsset.name);
+        if (expected) {
+          const actual = await sha256File(uvArchive);
+          if (!hashMatches(actual, expected))
+            throw new Error(tMain('engine.verifyFailed', uvAsset.name, expected, actual));
+          progress('uv', tMain('engine.verified', uvAsset.name));
+        } else {
+          progress('uv', tMain('engine.verifySkipped', uvAsset.name));
+        }
+      } finally {
+        fs.rmSync(sidecarPath, { force: true });
+      }
+    } else {
+      progress('uv', tMain('engine.verifySkipped', uvAsset.name));
+    }
+    fs.mkdirSync(uvToolsDir, { recursive: true });
+    await extractArchive(uvArchive, uvAsset.name.endsWith('.zip') ? 'zip' : 'targz', uvExtractDir);
+    flattenSingleDir(uvExtractDir);
+    const found = findFile(uvExtractDir, uvBinName);
+    if (!found) throw new Error(tMain('engine.uvNotFound'));
+    fs.copyFileSync(found, path.join(uvToolsDir, uvBinName));
+    if (process.platform !== 'win32') fs.chmodSync(path.join(uvToolsDir, uvBinName), 0o755);
+  } finally {
+    fs.rmSync(uvArchive, { force: true });
+    fs.rmSync(uvExtractDir, { recursive: true, force: true });
+  }
   return path.join(uvToolsDir, uvBinName);
 }
 
@@ -336,7 +304,8 @@ export function registerEngineIpc(getWin: () => BrowserWindow | null) {
     }
     try {
       if (!engineUpdateCache || Date.now() - engineUpdateCache.checkedAt > 3600_000) {
-        const rel = await ghLatest(GITHUB_LATEST);
+        const rel = await fetchLatestRelease(GITHUB_LATEST);
+        // the UI displays the bare version, so the cache keeps the tag without "v"
         engineUpdateCache = { latest: rel.tag.replace(/^v/i, ''), checkedAt: Date.now() };
       }
       const latest = engineUpdateCache.latest;
@@ -376,7 +345,7 @@ export function registerEngineIpc(getWin: () => BrowserWindow | null) {
       if (!asset) throw new Error(tMain('engine.platformError', process.platform, process.arch));
 
       progress('release', tMain('engine.findRelease'));
-      const rel = await ghLatest(GITHUB_LATEST);
+      const rel = await fetchLatestRelease(GITHUB_LATEST);
       const wanted = rel.assets.find((a) => a.name.includes(asset.name) && a.name.endsWith(asset.kind === 'zip' ? '.zip' : '.tar.gz'));
       if (!wanted) throw new Error(tMain('engine.noAsset', rel.tag, asset.name));
       progress('release', tMain('engine.found', rel.tag, wanted.name), 0);
@@ -454,6 +423,9 @@ export function registerEngineIpc(getWin: () => BrowserWindow | null) {
       await runUvSync(engineDir, win, signal, uv);
 
       versionCache = null;
+      // a fresh install changes the installed version — the cached "latest"
+      // check must re-run against it instead of answering from an hour-old poll
+      engineUpdateCache = null;
       if (stoppedServer && updateHooks) {
         progress('server', tMain('engine.restartingServer'));
         updateHooks.start();
@@ -463,7 +435,7 @@ export function registerEngineIpc(getWin: () => BrowserWindow | null) {
       return { ok: true, tag: rel.tag, dir: engineDir };
     } catch (err) {
       if (stoppedServer && updateHooks) updateHooks.start(); // never leave the server down
-      if ((err as Error).name === 'AbortError') {
+      if (err instanceof AbortError) {
         progress('cancelled', tMain('engine.cancelled'));
         return { ok: false, cancelled: true };
       }
@@ -496,7 +468,7 @@ export function registerEngineIpc(getWin: () => BrowserWindow | null) {
       progress('done', tMain('engine.repairDone'), 100);
       return { ok: true };
     } catch (err) {
-      if ((err as Error).name === 'AbortError') {
+      if (err instanceof AbortError) {
         progress('cancelled', tMain('engine.repairCancelled'));
         return { ok: false, cancelled: true };
       }

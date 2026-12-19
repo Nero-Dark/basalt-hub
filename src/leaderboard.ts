@@ -23,7 +23,7 @@
  * token) — cached in module memory for the page session, never polled.
  */
 
-export const LEADERBOARD_REPO = 'Nero-Dark/basalt-bench';
+const LEADERBOARD_REPO = 'Nero-Dark/basalt-bench';
 
 const NEW_ISSUE_URL = `https://github.com/${LEADERBOARD_REPO}/issues/new`;
 const ISSUES_API = `https://api.github.com/repos/${LEADERBOARD_REPO}/issues?state=all&per_page=100`;
@@ -41,7 +41,7 @@ export interface LeaderboardRow {
 }
 
 /** Everything the share flow knows about one benchmark result. */
-export interface ShareInput {
+interface ShareInput {
   /** model alias the benchmark ran against */
   model: string;
   gpu?: string;
@@ -56,7 +56,7 @@ export interface ShareInput {
 }
 
 /** Outcome of one leaderboard fetch: rows, or a friendly failure kind. */
-export type LeaderboardFetch =
+type LeaderboardFetch =
   | { ok: true; rows: LeaderboardRow[] }
   | { ok: false; kind: 'notfound' | 'network'; status?: number };
 

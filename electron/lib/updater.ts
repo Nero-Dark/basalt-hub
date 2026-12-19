@@ -2,9 +2,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { downloadFile } from './http';
+import { downloadFile, AbortError } from './http';
+import { emit } from './emit';
+import { fetchLatestRelease, isNewer, type GhReleaseAsset } from './ghrelease';
 import { tMain } from './i18n';
 import { stopServerQuiet } from './server';
+
+export { isNewer } from './ghrelease';
 
 const REPO = 'Nero-Dark/basalt-hub';
 const LATEST_API = `https://api.github.com/repos/${REPO}/releases/latest`;
@@ -28,6 +32,8 @@ let installing = false;
 
 const CACHE_MS = 60 * 60 * 1000; // 1 hour
 const UPDATE_TMP_DIR = path.join(os.tmpdir(), 'basalt-hub-update');
+/** abort the installer download when no progress arrives for this long (stall watchdog) */
+const DOWNLOAD_STALL_TIMEOUT_MS = 30_000;
 
 /** Remove installer files left over from a previous update attempt (they are re-downloadable). */
 function cleanupStaleInstaller() {
@@ -38,32 +44,14 @@ function cleanupStaleInstaller() {
   }
 }
 
-function semverParts(v: string): number[] {
-  return v
-    .replace(/^v/i, '')
-    .split(/[-+]/)[0]
-    .split('.')
-    .map((n) => parseInt(n, 10) || 0);
-}
-
-export function isNewer(a: string, b: string): boolean {
-  const pa = semverParts(a);
-  const pb = semverParts(b);
-  for (let i = 0; i < 3; i++) {
-    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
-    if (d !== 0) return d > 0;
-  }
-  return false;
-}
-
-function platformAsset(assets: { name: string; browser_download_url: string }[]): { name: string; url: string } | null {
+function platformAsset(assets: GhReleaseAsset[]): { name: string; url: string } | null {
   if (process.platform === 'win32' && process.arch === 'x64') {
     const a = assets.find((x) => /win-x64-setup\.exe$/i.test(x.name));
-    return a ? { name: a.name, url: a.browser_download_url } : null;
+    return a ? { name: a.name, url: a.url } : null;
   }
   if (process.platform === 'linux' && process.arch === 'x64') {
     const a = assets.find((x) => /linux-x86_64\.AppImage$/i.test(x.name));
-    return a ? { name: a.name, url: a.browser_download_url } : null;
+    return a ? { name: a.name, url: a.url } : null;
   }
   // macOS dmg: self-replacement is unsafe (quarantine, no signed updates) — offer the page only
   return null;
@@ -72,32 +60,20 @@ function platformAsset(assets: { name: string; browser_download_url: string }[])
 export async function checkForUpdate(force = false): Promise<UpdateInfo> {
   if (!force && latestCache && Date.now() - cacheAt < CACHE_MS) return latestCache;
   const current = app.getVersion();
-  const res = await fetch(LATEST_API, {
-    headers: { 'User-Agent': 'basalt-hub', Accept: 'application/vnd.github+json' },
-  });
-  if (!res.ok) throw new Error(`GitHub API: HTTP ${res.status}`);
-  const rel = (await res.json()) as {
-    tag_name?: string;
-    html_url?: string;
-    assets?: { name: string; browser_download_url: string }[];
-  };
-  const latest = rel.tag_name ?? '';
-  const asset = platformAsset(rel.assets ?? []);
+  const rel = await fetchLatestRelease(LATEST_API);
+  const latest = rel.tag;
+  const asset = platformAsset(rel.assets);
   latestCache = {
     current,
     latest,
     available: !!latest && isNewer(latest, current),
-    url: rel.html_url ?? `https://github.com/${REPO}/releases`,
+    url: rel.htmlUrl ?? `https://github.com/${REPO}/releases`,
     downloadable: !!asset,
     assetName: asset?.name,
     assetUrl: asset?.url,
   };
   cacheAt = Date.now();
   return latestCache;
-}
-
-function emit(win: BrowserWindow | null, channel: string, payload: unknown) {
-  if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }
 
 /** Called a few seconds after startup: notify the UI when a newer release exists. */
@@ -135,15 +111,32 @@ export function registerUpdaterIpc(getWin: () => BrowserWindow | null) {
       progress(0);
       fs.rmSync(UPDATE_TMP_DIR, { recursive: true, force: true });
       const dest = path.join(UPDATE_TMP_DIR, info.assetName ?? 'update');
-      await downloadFile(info.assetUrl, dest, (p) => {
-        progress(p.total > 0 ? Math.round((p.received / p.total) * 100) : undefined, `${p.received}`);
-      });
+      // stall watchdog: a hung connection must not spin the button forever.
+      // The timer resets on every progress tick, so a slow-but-alive download
+      // (multi-hundred-MB installers on weak links) is never cut off.
+      const ctrl = new AbortController();
+      let watchdog = setTimeout(() => ctrl.abort(), DOWNLOAD_STALL_TIMEOUT_MS);
+      try {
+        await downloadFile(
+          info.assetUrl,
+          dest,
+          (p) => {
+            clearTimeout(watchdog);
+            watchdog = setTimeout(() => ctrl.abort(), DOWNLOAD_STALL_TIMEOUT_MS);
+            progress(p.total > 0 ? Math.round((p.received / p.total) * 100) : undefined, `${p.received}`);
+          },
+          ctrl.signal,
+        );
+      } finally {
+        clearTimeout(watchdog);
+      }
       // downloaded files lose the exec bit — the AppImage needs it to run
       if (process.platform === 'linux') fs.chmodSync(dest, 0o755);
       downloadedPath = dest;
       progress(100);
       return { ok: true, path: dest };
     } catch (err) {
+      if (err instanceof AbortError) return { ok: false, error: tMain('update.downloadStalled') };
       return { ok: false, error: String(err instanceof Error ? err.message : err) };
     } finally {
       downloading = false;
@@ -180,7 +173,11 @@ export function registerUpdaterIpc(getWin: () => BrowserWindow | null) {
     }
 
     // linux AppImage: run it — the wizard replaces the old copy
-    await shell.openPath(downloadedPath);
+    const openErr = await shell.openPath(downloadedPath);
+    if (openErr) {
+      installing = false;
+      return { ok: false, error: openErr };
+    }
     return { ok: true };
   });
 }

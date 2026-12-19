@@ -4,6 +4,7 @@ import path from 'node:path';
 import { CATALOG, type CatalogModel, type CatalogPack } from './catalog';
 import { loadSettings } from './store';
 import { downloadFile, AbortError } from './http';
+import { emit } from './emit';
 import { tMain } from './i18n';
 
 interface ActiveDownload {
@@ -16,19 +17,24 @@ interface ActiveDownload {
 
 const active = new Map<string, ActiveDownload>();
 
-function emit(win: BrowserWindow | null, channel: string, payload: unknown) {
-  if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
-}
-
 async function fetchRepoPacks(repo: string): Promise<CatalogPack[]> {
   const res = await fetch(`https://huggingface.co/api/models/${repo}?blobs=true`, {
     headers: { 'User-Agent': 'basalt-hub' },
   });
   if (!res.ok) throw new Error(`Hugging Face API: HTTP ${res.status}`);
-  const data = (await res.json()) as any;
-  const files: { file: string; size: number }[] = (data.siblings || [])
-    .filter((s: any) => typeof s.rfilename === 'string' && s.rfilename.endsWith('.basalt'))
-    .map((s: any) => ({ file: s.rfilename as string, size: typeof s.size === 'number' ? s.size : -1 }));
+  // unvalidated network JSON: read the known shape defensively
+  const data: unknown = await res.json();
+  const siblings: unknown[] =
+    data !== null && typeof data === 'object' && Array.isArray((data as { siblings?: unknown }).siblings)
+      ? ((data as { siblings: unknown[] }).siblings)
+      : [];
+  const files: { file: string; size: number }[] = [];
+  for (const entry of siblings) {
+    if (entry === null || typeof entry !== 'object') continue;
+    const s = entry as { rfilename?: unknown; size?: unknown };
+    if (typeof s.rfilename !== 'string' || !s.rfilename.endsWith('.basalt')) continue;
+    files.push({ file: s.rfilename, size: typeof s.size === 'number' ? s.size : -1 });
+  }
   files.sort((a, b) => a.size - b.size);
   return files;
 }
@@ -97,10 +103,13 @@ export function registerModelsIpc(getWin: () => BrowserWindow | null) {
       const win = getWin();
       const s = loadSettings();
       const destDir = req.destDir || s.modelsDir;
-      const dest = path.join(destDir, req.file);
+      // containment: the file name comes from the renderer and must not escape
+      // the destination folder (same rule models:delete enforces)
+      const dest = path.resolve(destDir, req.file);
+      if (!dest.startsWith(path.resolve(destDir))) throw new Error(tMain('models.pathOutside'));
 
-      if (active.has(req.file)) throw new Error('Этот файл уже скачивается');
-      if (fs.existsSync(dest)) throw new Error('Файл уже скачан');
+      if (active.has(req.file)) throw new Error(tMain('models.alreadyDownloading'));
+      if (fs.existsSync(dest)) throw new Error(tMain('models.alreadyDownloaded'));
 
       // fail early when the disk cannot hold the model — these files are huge
       if (typeof req.size === 'number' && req.size > 0) {
@@ -182,7 +191,7 @@ export function registerModelsIpc(getWin: () => BrowserWindow | null) {
   ipcMain.handle('models:delete', (_e, req: { path: string }) => {
     const s = loadSettings();
     const full = path.resolve(req.path);
-    if (!full.startsWith(path.resolve(s.modelsDir))) throw new Error('Удаление вне папки моделей запрещено');
+    if (!full.startsWith(path.resolve(s.modelsDir))) throw new Error(tMain('models.deleteOutside'));
     fs.rmSync(full, { force: true });
     const part = full + '.part';
     if (fs.existsSync(part)) fs.rmSync(part, { force: true });

@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadSettings, saveSettings, getDataDir, engineAuthHeaders } from './store';
 import { engineBinPath } from './engine';
+import { emit } from './emit';
 import { tMain } from './i18n';
 
 export type ServerState = 'stopped' | 'starting' | 'loading' | 'ready' | 'error';
@@ -27,11 +28,6 @@ let gaveUp = false;
 // with an API key; false when stopped or when LAN exposure was downgraded to
 // loopback-only (key file write failed — fail closed, never expose keyless)
 let lanBound = false;
-
-function emit(getWin: () => BrowserWindow | null, channel: string, payload: unknown) {
-  const win = getWin();
-  if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
-}
 
 function statusPayload() {
   const s = loadSettings();
@@ -242,6 +238,22 @@ function lanKeyFilePath(): string {
   return path.join(getDataDir(), 'lan-api-key.txt');
 }
 
+/**
+ * Write a file that holds a secret with owner-only permissions. Best effort:
+ * Windows ignores the mode bit (the file lives in the user's app data), POSIX
+ * systems get a real chmod — the key must not become world-readable.
+ */
+function writeSecretFile(file: string, text: string): void {
+  fs.writeFileSync(file, text, { encoding: 'utf8', mode: 0o600 });
+  if (process.platform !== 'win32') {
+    try {
+      fs.chmodSync(file, 0o600);
+    } catch {
+      /* best effort */
+    }
+  }
+}
+
 /** Spawn the engine and wire its lifecycle. Returns false when the binary is missing. */
 function spawnEngine(getWin: () => BrowserWindow | null): boolean {
   const s = loadSettings();
@@ -255,7 +267,7 @@ function spawnEngine(getWin: () => BrowserWindow | null): boolean {
   if (s.lanExpose) {
     lanKeyFile = lanKeyFilePath();
     try {
-      fs.writeFileSync(lanKeyFile, ensureLanKey() + '\n', 'utf8');
+      writeSecretFile(lanKeyFile, ensureLanKey() + '\n');
     } catch {
       // fail closed: a 0.0.0.0 bind without a key is exactly the "no api key,
       // open to the network" state this feature exists to avoid — start
@@ -377,6 +389,15 @@ export function startServerFromTray(getWin: () => BrowserWindow | null): void {
   });
 }
 
+/** Untrusted JSON arrives as unknown: read nested fields without blind casts. */
+function asObject(v: unknown): Record<string, unknown> {
+  return v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+}
+
+function asArray(v: unknown): unknown[] {
+  return Array.isArray(v) ? v : [];
+}
+
 /**
  * Snapshot of live engine metrics from Basalt's /metrics endpoint
  * (decode speed, GPU utilization, VRAM, temperature, memory layout:
@@ -394,10 +415,10 @@ async function sampleMetrics(): Promise<Record<string, unknown> | null> {
       signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) return null;
-    const j = (await res.json()) as any;
-    const gpu = j?.hardware?.gpus?.[0] ?? {};
-    const live = j?.live ?? {};
-    const engine = j?.engine ?? {};
+    const root = asObject(await res.json());
+    const gpu = asObject(asArray(asObject(root.hardware).gpus)[0]);
+    const live = asObject(root.live);
+    const engine = asObject(root.engine);
     return {
       tok_s: typeof live.tok_s === 'number' ? live.tok_s : undefined,
       gpu_util: gpu.util,
@@ -456,12 +477,17 @@ export function registerServerIpc(getWin: () => BrowserWindow | null) {
         signal: AbortSignal.timeout(4000),
       });
       if (!res.ok) return { ok: false, models: [] };
-      const data = (await res.json()) as any;
-      const models = (data.data || []).map((m: any) => ({
-        id: m.id as string,
-        contextLength: typeof m.context_length === 'number' ? m.context_length : undefined,
-        efforts: m.reasoning?.supported_efforts as string[] | undefined,
-      }));
+      const root = asObject(await res.json());
+      const models = asArray(root.data)
+        .filter((m): m is Record<string, unknown> => m !== null && typeof m === 'object')
+        .map((m) => {
+          const reasoning = asObject(m.reasoning);
+          return {
+            id: typeof m.id === 'string' ? m.id : '',
+            contextLength: typeof m.context_length === 'number' ? m.context_length : undefined,
+            efforts: Array.isArray(reasoning.supported_efforts) ? (reasoning.supported_efforts as string[]) : undefined,
+          };
+        });
       return { ok: true, models };
     } catch {
       return { ok: false, models: [] };

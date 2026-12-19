@@ -112,11 +112,13 @@ export default function TuningWizard({
 
   const models = settings.activatedModels;
   const vramTotal = hw ? hw.vramMiBs.reduce((a, b) => a + b, 0) : 0;
-  const giB = (mib: number) => `${Math.round(mib / 1024)} GB`;
+  // MiB → GiB with one decimal — the same formatter the Server tab's memory
+  // card uses (unified unit label; binary conversion, not 1e9)
+  const giB = (mib: number) => `${(mib / 1024).toFixed(1)} GiB`;
 
   const warningText = (w: TuningWarning) => {
     if (w.code === 'contextCapped') return t('tuning.warn.contextCapped', fmtCtx(w.requested), fmtCtx(w.capped));
-    const gb = (w.packMiB / 1024).toFixed(0);
+    const gb = (w.packMiB / 1024).toFixed(1);
     if (w.code === 'packTooBig') return t('tuning.warn.packTooBig', gb);
     if (w.code === 'ramSpill') return t('tuning.warn.ramSpill', gb);
     return t('tuning.warn.vramTight', gb);

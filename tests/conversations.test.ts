@@ -67,6 +67,15 @@ describe('conv:list', () => {
     fm.readFileSync.mockReturnValue('{not json');
     expect(handler('conv:list')()).toEqual([]);
   });
+
+  it('treats a valid-JSON non-array file as an empty list', () => {
+    fm.readFileSync.mockReturnValue(JSON.stringify({ not: 'an array' }));
+    expect(handler('conv:list')()).toEqual([]);
+    fm.readFileSync.mockReturnValue('42');
+    expect(handler('conv:list')()).toEqual([]);
+    fm.readFileSync.mockReturnValue('null');
+    expect(handler('conv:list')()).toEqual([]);
+  });
 });
 
 describe('conv:save', () => {

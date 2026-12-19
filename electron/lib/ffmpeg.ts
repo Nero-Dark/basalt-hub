@@ -7,6 +7,8 @@ import extractZip from 'extract-zip';
 import { loadSettings } from './store';
 import { engineBinPath } from './engine';
 import { downloadFile } from './http';
+import { emit } from './emit';
+import { fetchLatestRelease } from './ghrelease';
 import { tMain } from './i18n';
 
 /** BtbN FFmpeg Builds — the "latest" release always carries these stable asset names. */
@@ -67,9 +69,8 @@ export function registerFfmpegIpc(getWin: () => BrowserWindow | null) {
 
   ipcMain.handle('ffmpeg:install', async () => {
     const win = getWin();
-    const progress = (stage: string, detail?: string, percent?: number) => {
-      if (win && !win.isDestroyed()) win.webContents.send('ffmpeg:progress', { stage, detail, percent });
-    };
+    const progress = (stage: string, detail?: string, percent?: number) =>
+      emit(win, 'ffmpeg:progress', { stage, detail, percent });
     if (installing) return { ok: false, error: tMain('ffmpeg.alreadyRunning') };
     installing = true;
     try {
@@ -81,44 +82,44 @@ export function registerFfmpegIpc(getWin: () => BrowserWindow | null) {
       if (!target) return { ok: false, error: tMain('engine.notInstalled') };
 
       progress('find');
-      const res = await fetch(BTBN_LATEST, {
-        headers: { 'User-Agent': 'basalt-hub', Accept: 'application/vnd.github+json' },
-      });
-      if (!res.ok) throw new Error(`GitHub API: HTTP ${res.status}`);
-      const rel = (await res.json()) as { assets?: { name: string; browser_download_url: string }[] };
-      const assets = rel.assets ?? [];
+      const rel = await fetchLatestRelease(BTBN_LATEST);
       const wanted =
-        assets.find((a) => a.name === 'ffmpeg-n8.1-latest-win64-gpl-shared-8.1.zip') ??
-        assets.find((a) => a.name === 'ffmpeg-master-latest-win64-gpl-shared.zip');
+        rel.assets.find((a) => a.name === 'ffmpeg-n8.1-latest-win64-gpl-shared-8.1.zip') ??
+        rel.assets.find((a) => a.name === 'ffmpeg-master-latest-win64-gpl-shared.zip');
       if (!wanted) throw new Error(tMain('ffmpeg.noAsset'));
 
       progress('download', tMain('ffmpeg.downloadDetail', wanted.name), 0);
       const tmpDir = path.join(os.tmpdir(), 'basalt-hub');
       fs.mkdirSync(tmpDir, { recursive: true });
       const zipPath = path.join(tmpDir, wanted.name);
-      await downloadFile(wanted.browser_download_url, zipPath, (p) =>
-        progress(
-          'download',
-          tMain('ffmpeg.downloadDetail', wanted.name),
-          p.total > 0 ? Math.round((p.received / p.total) * 100) : undefined,
-        ),
-      );
-
-      progress('extract', tMain('ffmpeg.extract'));
       const extractDir = path.join(tmpDir, 'ffmpeg-extract');
-      fs.rmSync(extractDir, { recursive: true, force: true });
-      await extractZip(zipPath, { dir: extractDir });
-      const root = fs.readdirSync(extractDir)[0];
-      const srcBin = path.join(extractDir, root ?? '', 'bin');
-      const dlls = fs.readdirSync(srcBin).filter((f) => f.toLowerCase().endsWith('.dll'));
-      if (dlls.length === 0) throw new Error(tMain('ffmpeg.noDll'));
+      // staging files (zip + extraction dir) are removed whatever happens:
+      // a failed extract or copy must not leave hundreds of MB behind
+      try {
+        await downloadFile(wanted.url, zipPath, (p) =>
+          progress(
+            'download',
+            tMain('ffmpeg.downloadDetail', wanted.name),
+            p.total > 0 ? Math.round((p.received / p.total) * 100) : undefined,
+          ),
+        );
 
-      progress('copy', tMain('ffmpeg.copying'));
-      for (const f of dlls) {
-        fs.copyFileSync(path.join(srcBin, f), path.join(target, f));
+        progress('extract', tMain('ffmpeg.extract'));
+        fs.rmSync(extractDir, { recursive: true, force: true });
+        await extractZip(zipPath, { dir: extractDir });
+        const root = fs.readdirSync(extractDir)[0];
+        const srcBin = path.join(extractDir, root ?? '', 'bin');
+        const dlls = fs.readdirSync(srcBin).filter((f) => f.toLowerCase().endsWith('.dll'));
+        if (dlls.length === 0) throw new Error(tMain('ffmpeg.noDll'));
+
+        progress('copy', tMain('ffmpeg.copying'));
+        for (const f of dlls) {
+          fs.copyFileSync(path.join(srcBin, f), path.join(target, f));
+        }
+      } finally {
+        fs.rmSync(zipPath, { force: true });
+        fs.rmSync(extractDir, { recursive: true, force: true });
       }
-      fs.rmSync(zipPath, { force: true });
-      fs.rmSync(extractDir, { recursive: true, force: true });
 
       progress('done', tMain('ffmpeg.done', target), 100);
       return { ok: true };

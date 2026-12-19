@@ -8,160 +8,37 @@ import SettingsPage from './pages/SettingsPage';
 import HelpPage from './pages/HelpPage';
 import IntegrationsPage from './pages/IntegrationsPage';
 import ConsolePage from './pages/ConsolePage';
-import { I18nProvider, useI18n, LANGS, LANG_LABELS, type Lang } from './i18n';
+import { I18nProvider, useI18n, LANGS, LANG_LABELS } from './i18n';
 import { whatsNewMarkdown } from './changelog';
 import { renderReleaseNotes } from './markdown';
+import { useAppUpdater } from './hooks/useAppUpdater';
+import type { PageId, Settings, ServerMetrics, ServerStatus } from './types';
 
-export type PageId = 'setup' | 'models' | 'chat' | 'server' | 'console' | 'integrations' | 'settings' | 'help';
-
-export interface PromptPreset {
-  id: string;
-  name: string;
-  text: string;
-}
-
-export interface Settings {
-  engineDir: string;
-  modelsDir: string;
-  port: number;
-  /** engine --max-running: how many requests run at once (1..64) */
-  maxRunning: number;
-  language: Lang;
-  /** saved system-prompt presets managed on the chat page */
-  prompts: PromptPreset[];
-  defaultServerAutostart: boolean;
-  activatedModels: {
-    alias: string;
-    file: string;
-    repo: string;
-    kv: 'int8' | 'fp16';
-    maxContext: number;
-    vision?: 'off' | 'dynamic' | 'gpu0' | 'cpu';
-  }[];
-  /** closing the window hides the app into the system tray instead of quitting */
-  minimizeToTray: boolean;
-  /** listen on 0.0.0.0 so other devices on the local network can reach the server */
-  lanExpose: boolean;
-  /** API key required by /v1/* while LAN exposure is on ('' = not generated yet) */
-  lanApiKey: string;
-  /** app version whose "what's new" release notes were already shown ('' = never) */
-  lastSeenVersion: string;
-  /** opt in to sharing anonymous benchmark scores on the public leaderboard (default off).
-   *  Persisted via saveSettings — needs `leaderboardOptIn` in electron/lib/store.ts
-   *  (AppSettings + defaults) and in store-ipc.ts WRITABLE_FIELDS to survive restarts. */
-  leaderboardOptIn?: boolean;
-}
-
-export interface ServerStatus {
-  state: 'stopped' | 'starting' | 'loading' | 'ready' | 'error';
-  detail: string;
-  port: number;
-  /** the watchdog ran out of restart attempts — show the crash UI, not a generic error */
-  gaveUp?: boolean;
-  crashCount?: number;
-  /** http://<lan-ip>:<port> addresses while LAN exposure is on */
-  lanUrls?: string[];
-  /** the engine really listens on 0.0.0.0 right now (LAN on AND key file written;
-   *  false when LAN exposure was downgraded to loopback-only) */
-  lanBound?: boolean;
-}
-
-/** Live engine metrics sampled from the Basalt /metrics endpoint. */
-export interface ServerMetrics {
-  tok_s?: number;
-  gpu_util?: number;
-  vram_used?: number;
-  vram_total?: number;
-  gpu_temp?: number;
-  /** MoE experts currently cached in system RAM, MiB (0 = everything fits VRAM) */
-  ram_experts_mib?: number;
-  /** free VRAM in MiB — engine usage ≈ total VRAM minus this */
-  vram_free_mib?: number;
-  /** KV cache quantization reported by the engine ('int8' / 'fp16') */
-  kv?: string;
-  /** engine spill info as reported, null when nothing spilled */
-  spill?: unknown;
-}
-
-interface UpdateInfo {
-  current: string;
-  latest: string;
-  available: boolean;
-  url: string;
-  downloadable: boolean;
-}
+// re-exported so pages can keep importing the shared contracts from '../App'
+export type { PageId, PromptPreset, Settings, ServerMetrics, ServerStatus } from './types';
 
 function UpdateBanner() {
   const { t } = useI18n();
-  const [info, setInfo] = useState<UpdateInfo | null>(null);
+  const updater = useAppUpdater({ autoCheck: true, readyOnProgress: true });
   const [dismissed, setDismissed] = useState<string | null>(() => localStorage.getItem('update-dismissed'));
-  const [state, setState] = useState<'idle' | 'downloading' | 'ready' | 'error'>('idle');
-  const [percent, setPercent] = useState(0);
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    // active check on mount (cached in main process) — the IPC event alone can race the renderer startup
-    window.basalt
-      .checkUpdate()
-      .then((r) => {
-        const res = r as { ok: boolean; info?: UpdateInfo };
-        if (res.ok && res.info?.available) setInfo(res.info);
-      })
-      .catch(() => {});
-    const off = window.basalt.onUpdateAvailable((i) => setInfo(i as UpdateInfo));
-    const offP = window.basalt.onUpdateProgress((p) => {
-      if (typeof p.percent === 'number') {
-        setPercent(p.percent);
-        if (p.percent >= 100) setState('ready');
-      }
-    });
-    return () => {
-      off();
-      offP();
-    };
-  }, []);
+  const info = updater.info;
 
   if (!info || !info.available || dismissed === info.latest) return null;
-
-  const startDownload = async () => {
-    if (!info.downloadable) {
-      window.basalt.openExternal(info.url);
-      return;
-    }
-    setState('downloading');
-    setError('');
-    const res = (await window.basalt.downloadUpdate()) as { ok: boolean; error?: string };
-    if (!res.ok) {
-      setState('error');
-      setError(res.error ?? '');
-    } else {
-      setState('ready');
-    }
-  };
-
-  const install = async () => {
-    if (!confirm(t('update.confirmInstall'))) return;
-    const res = (await window.basalt.installUpdate()) as { ok: boolean; error?: string };
-    if (!res.ok) {
-      setState('error');
-      setError(res.error ?? '');
-    }
-  };
 
   return (
     <div className="update-banner">
       <div style={{ flex: 1 }}>
         <b>{t('update.title')}</b> — {t('update.desc', info.latest, `v${info.current}`)}
-        {state === 'downloading' && <div className="muted" style={{ fontSize: 13 }}>{t('update.downloading', percent)}</div>}
-        {state === 'error' && <div className="badge red" style={{ marginTop: 6 }}>{t('update.failed', error)}</div>}
+        {updater.state === 'downloading' && <div className="muted" style={{ fontSize: 13 }}>{t('update.downloading', updater.percent)}</div>}
+        {updater.state === 'error' && <div className="badge red" style={{ marginTop: 6 }}>{t('update.failed', updater.error)}</div>}
       </div>
-      {state === 'idle' && (
-        <button className="btn primary small" onClick={startDownload}>
+      {updater.state === 'idle' && (
+        <button className="btn primary small" onClick={updater.startDownload}>
           {t('update.button')}
         </button>
       )}
-      {state === 'ready' && (
-        <button className="btn primary small" onClick={install}>
+      {updater.state === 'ready' && (
+        <button className="btn primary small" onClick={updater.install}>
           {t('update.install')}
         </button>
       )}
@@ -529,7 +406,8 @@ function AppInner() {
             <div className="side-metrics" title={t('metrics.hint')}>
               <div>
                 ⚡ {typeof metrics.tok_s === 'number' ? metrics.tok_s.toFixed(1) : '—'} tok/s ·{' '}
-                {metrics.vram_used !== undefined ? `${(metrics.vram_used / 1e9).toFixed(1)}/${(metrics.vram_total !== undefined ? (metrics.vram_total / 1e9).toFixed(1) : '?')}` : '—'} GB
+                {/* engine reports MiB — binary conversion, same GiB label as the Server tab */}
+                {metrics.vram_used !== undefined ? `${(metrics.vram_used / 1024).toFixed(1)}/${(metrics.vram_total !== undefined ? (metrics.vram_total / 1024).toFixed(1) : '?')}` : '—'} GiB
               </div>
               <div>
                 GPU {metrics.gpu_util ?? '—'}% · {metrics.gpu_temp ?? '—'}°C
@@ -551,7 +429,7 @@ function AppInner() {
           />
         )}
         {page === 'models' && (
-          <ModelsPage settings={settings} onSettingsChanged={onSettingsChanged} goSetup={() => setPage('setup')} />
+          <ModelsPage settings={settings} onSettingsChanged={onSettingsChanged} />
         )}
         {page === 'chat' && (
           <ChatPage settings={settings} serverStatus={serverStatus} goSetup={() => setPage('setup')} />

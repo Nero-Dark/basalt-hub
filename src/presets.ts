@@ -22,7 +22,7 @@ export interface PackLike {
   recommended?: boolean;
 }
 
-export type PackFitTier = 'fits' | 'part' | 'ssd' | 'no';
+type PackFitTier = 'fits' | 'part' | 'ssd' | 'no';
 
 export interface PackFit {
   tier: PackFitTier;
@@ -73,7 +73,7 @@ export interface MachineMemory {
  *  fit at all. */
 const TIER_RANK: Record<PackFitTier, number> = { fits: 0, part: 1, ssd: 2, no: 3 };
 
-export interface RankedPack<T> {
+interface RankedPack<T> {
   pack: T;
   fit: PackFit;
 }
@@ -122,7 +122,7 @@ export function bestPackFile(packs: PackLike[], machine: MachineMemory | null, m
  *  - 'best': the machine heuristic above;
  *  - 'smallest': the smallest pack with a known size — a lighter, faster
  *    model for quick interactive use. */
-export type PackPreference = 'best' | 'smallest';
+type PackPreference = 'best' | 'smallest';
 
 export interface ScenarioPreset {
   id: string;

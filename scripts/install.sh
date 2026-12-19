@@ -56,7 +56,7 @@ download() {
     curl -fL --retry 3 --connect-timeout 20 -o "$2" "$1" ||
       die "download failed: $1 — check your connection, or whether the file exists in the release"
   else
-    wget -O "$2" "$1" ||
+    wget -O "$2" --timeout=20 --tries=3 "$1" ||
       die "download failed: $1 — check your connection, or whether the file exists in the release"
   fi
 }
@@ -66,8 +66,23 @@ api_json() {
   if [ "$DL" = curl ]; then
     curl -fsS --connect-timeout 20 -H 'Accept: application/vnd.github+json' "$1"
   else
-    wget -q -O - "$1"
+    wget -q -O - --header='Accept: application/vnd.github+json' --timeout=20 "$1"
   fi
+}
+
+# verify_sha256 <file> <digest-with-prefix> — best effort: a missing sha256sum
+# or a missing digest only skips the check, it never fails the install.
+verify_sha256() {
+  [ -n "${2:-}" ] || return 0
+  command -v sha256sum >/dev/null 2>&1 || {
+    warn "sha256sum not available — skipping the integrity check"
+    return 0
+  }
+  ACTUAL="$(sha256sum "$1" | cut -d' ' -f1)"
+  EXPECTED="$(printf '%s' "$2" | sed 's/^sha256://')"
+  [ "$ACTUAL" = "$EXPECTED" ] ||
+    die "integrity check failed for $(basename "$1") — expected $EXPECTED, got $ACTUAL"
+  log "Integrity check passed for $(basename "$1")"
 }
 
 # --- resolve which release to install -----------------------------------------
@@ -89,17 +104,35 @@ TAG="$(printf '%s\n' "$RELEASE_JSON" | grep -m1 -o '"tag_name": *"[^"]*"' | sed 
 [ -n "$TAG" ] || die "could not parse the release tag from the GitHub API response"
 [ -n "$VER" ] || VER="${TAG#v}"
 
-ASSET_URLS="$(printf '%s\n' "$RELEASE_JSON" | grep -o '"browser_download_url": *"[^"]*"' | sed 's/.*"browser_download_url": *"\([^"]*\)".*/\1/')"
+# Asset URLs (+ their post-upload digests) out of the release JSON, one
+# "url<TAB>digest" per line. GitHub's API pretty-prints one field per line and
+# asset objects close at a fixed 4-space indent; walking the blocks means
+# example URLs inside the release notes can never be picked, and only URLs
+# under this repo's download path for the resolved tag qualify.
+ASSETS="$(printf '%s\n' "$RELEASE_JSON" | awk -v repo="$REPO" -v tag="$TAG" '
+  /"browser_download_url": *"/ { url = $0; sub(/.*"browser_download_url": *"/, "", url); sub(/".*$/, "", url) }
+  /"digest": *"/ { dg = $0; sub(/.*"digest": *"/, "", dg); sub(/".*$/, "", dg) }
+  /^    \}[ ]?,?$/ {
+    if (url != "" && index(url, "github.com/" repo "/releases/download/" tag "/") > 0) printf "%s\t%s\n", url, dg
+    url = ""
+    dg = ""
+  }
+')"
 
-# pick_asset <extension-regex> — first linux x86_64/amd64/x64 match, if any.
-# Matches by pattern instead of an exact file name, so both the
-# "-linux-amd64.deb" and "-linux-x64.deb" naming conventions work.
+# pick_asset <extension-regex> / asset_digest <url> — first linux
+# x86_64/amd64/x64 match, if any. Matches by pattern instead of an exact file
+# name, so both the "-linux-amd64.deb" and "-linux-x64.deb" naming work.
 pick_asset() {
-  printf '%s\n' "$ASSET_URLS" | grep -i 'linux' | grep -E "$1" | grep -Ei 'amd64|x86_64|x64' | sed -n '1p'
+  printf '%s\n' "$ASSETS" | cut -f1 | grep -i 'linux' | grep -E "$1" | grep -Ei 'amd64|x86_64|x64' | sed -n '1p'
+}
+asset_digest() {
+  printf '%s\n' "$ASSETS" | awk -F'\t' -v u="$1" '$1 == u { print $2; exit }'
 }
 
 DEB_URL="$(pick_asset '\.deb$')"
 APPIMAGE_URL="$(pick_asset '\.AppImage$')"
+DEB_DIGEST="$(asset_digest "$DEB_URL")"
+APPIMAGE_DIGEST="$(asset_digest "$APPIMAGE_URL")"
 
 # --- install -------------------------------------------------------------------
 
@@ -115,6 +148,7 @@ install_deb() {
   DEB_FILE="$TMP_DIR/$(basename "$DEB_URL")"
   log "Downloading $TAG: $(basename "$DEB_URL")"
   download "$DEB_URL" "$DEB_FILE"
+  verify_sha256 "$DEB_FILE" "$DEB_DIGEST"
 
   log "Installing the package (you may be asked for your password)…"
   if command -v apt-get >/dev/null 2>&1; then
@@ -145,9 +179,12 @@ install_appimage() {
   DEST="$TARGET_DIR/basalt-hub"
   log "Downloading $TAG: $(basename "$APPIMAGE_URL")"
   download "$APPIMAGE_URL" "$SRC"
+  verify_sha256 "$SRC" "$APPIMAGE_DIGEST"
   chmod +x "$SRC"
-  # replace any previous install — re-runs are idempotent
-  cp -f "$SRC" "$DEST"
+  # replace any previous install — remove first so a currently running
+  # AppImage keeps its old inode instead of being truncated under it
+  rm -f "$DEST"
+  cp "$SRC" "$DEST"
   chmod +x "$DEST"
 
   # .desktop entry so the app shows up in the application menu (best effort)

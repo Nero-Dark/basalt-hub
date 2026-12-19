@@ -55,17 +55,17 @@ export default function IntegrationsPage({
   /** Engine API key row: masked value — the real key is copied only on click. */
   const keyRow = (rowKey: string) => (
     <div className="row" style={{ gap: 8, marginTop: 6 }}>
-      <span className="muted" style={{ minWidth: 64, fontSize: 13 }}>API Key</span>
+      <span className="muted" style={{ minWidth: 64, fontSize: 13 }}>{t('integrations.apiKey')}</span>
       {engineKey ? (
         <>
           <code className="url-code">{maskedKey}</code>
           <button className="btn small" onClick={() => copy(rowKey, engineKey)}>
-            {copied === rowKey ? t('intg.copied') : t('intg.copyKey')}
+            {copied === rowKey ? t('integrations.copied') : t('integrations.copyKey')}
           </button>
         </>
       ) : (
         <span className="muted" style={{ fontSize: 13 }}>
-          {settings.lanExpose ? t('intg.keyPending') : t('intg.keyNotNeeded')}
+          {settings.lanExpose ? t('integrations.keyPending') : t('integrations.keyNotNeeded')}
         </span>
       )}
     </div>
@@ -203,19 +203,19 @@ export default function IntegrationsPage({
 
       <div className="card">
         <h3>Cline</h3>
-        <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.5 }}>{t('intg.cline.desc')}</p>
-        {steps([t('intg.cline.step1'), t('intg.cline.step2'), t('intg.cline.step3')])}
+        <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.5 }}>{t('integrations.cline.desc')}</p>
+        {steps([t('integrations.cline.step1'), t('integrations.cline.step2'), t('integrations.cline.step3')])}
         {model ? (
           <>
-            <div className="muted" style={{ fontSize: 13, marginTop: 12 }}>{t('intg.endpoint')}</div>
-            {valueRow('cline-base', 'Base URL', baseUrl)}
+            <div className="muted" style={{ fontSize: 13, marginTop: 12 }}>{t('integrations.endpoint')}</div>
+            {valueRow('cline-base', t('integrations.baseUrl'), baseUrl)}
             {keyRow('cline-key')}
-            {valueRow('cline-model', 'Model ID', model)}
+            {valueRow('cline-model', t('integrations.modelId'), model)}
           </>
         ) : (
           <div className="badge yellow" style={{ marginTop: 10 }}>{t('integrations.noModels')}</div>
         )}
-        <p className="muted" style={{ fontSize: 13, margin: '10px 0 0' }}>{t('intg.cline.roo')}</p>
+        <p className="muted" style={{ fontSize: 13, margin: '10px 0 0' }}>{t('integrations.cline.roo')}</p>
       </div>
 
       <div className="card">
@@ -224,13 +224,13 @@ export default function IntegrationsPage({
           <span className="spacer" />
           {model && (
             <button className="btn small" onClick={() => copy('continue', continueYaml)}>
-              {copied === 'continue' ? '✓' : t('intg.copyConfig')}
+              {copied === 'continue' ? '✓' : t('integrations.copyConfig')}
             </button>
           )}
         </div>
-        <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.5 }}>{t('intg.continue.desc')}</p>
-        {steps([t('intg.continue.step1'), t('intg.continue.step2'), t('intg.continue.step3')])}
-        <p className="muted" style={{ fontSize: 13, margin: '10px 0 0' }}>{t('intg.continue.merge')}</p>
+        <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.5 }}>{t('integrations.continue.desc')}</p>
+        {steps([t('integrations.continue.step1'), t('integrations.continue.step2'), t('integrations.continue.step3')])}
+        <p className="muted" style={{ fontSize: 13, margin: '10px 0 0' }}>{t('integrations.continue.merge')}</p>
         {model ? (
           <pre className="console" style={{ marginTop: 10, maxHeight: 260 }}>{continueYaml}</pre>
         ) : (
@@ -240,19 +240,19 @@ export default function IntegrationsPage({
 
       <div className="card">
         <h3>Cursor</h3>
-        <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.5 }}>{t('intg.cursor.desc')}</p>
-        {steps([t('intg.cursor.step1'), t('intg.cursor.step2'), t('intg.cursor.step3')])}
+        <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.5 }}>{t('integrations.cursor.desc')}</p>
+        {steps([t('integrations.cursor.step1'), t('integrations.cursor.step2'), t('integrations.cursor.step3')])}
         {model ? (
           <>
-            <div className="muted" style={{ fontSize: 13, marginTop: 12 }}>{t('intg.endpoint')}</div>
-            {valueRow('cursor-base', 'Base URL', baseUrl)}
+            <div className="muted" style={{ fontSize: 13, marginTop: 12 }}>{t('integrations.endpoint')}</div>
+            {valueRow('cursor-base', t('integrations.baseUrl'), baseUrl)}
             {keyRow('cursor-key')}
-            {valueRow('cursor-model', 'Model', model)}
+            {valueRow('cursor-model', t('integrations.model'), model)}
           </>
         ) : (
           <div className="badge yellow" style={{ marginTop: 10 }}>{t('integrations.noModels')}</div>
         )}
-        <p className="muted" style={{ fontSize: 13, margin: '10px 0 0' }}>{t('intg.cursor.note')}</p>
+        <p className="muted" style={{ fontSize: 13, margin: '10px 0 0' }}>{t('integrations.cursor.note')}</p>
       </div>
 
       <div className="card">

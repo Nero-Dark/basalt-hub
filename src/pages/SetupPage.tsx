@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../i18n';
 import type { Settings } from '../App';
+import ProgressBar from '../components/ProgressBar';
 
 interface EngineStatus {
   installed: boolean;
@@ -100,16 +101,25 @@ export default function SetupPage({
     logEnd.current?.scrollIntoView();
   }, [logs]);
 
-  const install = async () => {
+  /** Shared install/reinstall flow: reset stage + logs, run installEngine,
+   *  refresh. The FIRST install additionally clears the stale progress banner
+   *  and — only on success — notifies the app and re-checks for engine
+   *  updates; a reinstall just refreshes whatever the result was. */
+  const runEngineInstall = async (firstInstall: boolean) => {
     setStage('running');
     setLogs([]);
-    setProgress(null);
+    if (firstInstall) setProgress(null);
     const res = (await window.basalt.installEngine()) as { ok: boolean; error?: string };
-    if (res.ok) {
-      await refresh();
+    if (firstInstall && !res.ok) return;
+    await refresh();
+    if (firstInstall) {
       onSettingsChanged();
       window.basalt.checkEngineUpdate().then((u) => setEngineUpdate(u as EngineUpdate));
     }
+  };
+
+  const install = async () => {
+    await runEngineInstall(true);
   };
 
   const cancel = () => window.basalt.cancelEngineInstall();
@@ -122,24 +132,20 @@ export default function SetupPage({
     setChecking(false);
   };
 
-  // one-click repairs behind the fix buttons on failing check lines
-  const repairEnv = async () => {
+  /** Repair wrapper: busy flag, error capture, then re-run the readiness
+   *  checks so the fixed lines turn green. */
+  const runRepair = async (repair: () => Promise<{ ok: boolean; error?: string }>) => {
     setRepairing(true);
     setFixError(null);
-    const res = (await window.basalt.repairEnv()) as { ok: boolean; error?: string };
+    const res = await repair();
     setRepairing(false);
     if (!res.ok && res.error) setFixError(res.error);
     await runChecks();
   };
 
-  const fixFfmpeg = async () => {
-    setRepairing(true);
-    setFixError(null);
-    const res = (await window.basalt.installFfmpeg()) as { ok: boolean; error?: string };
-    setRepairing(false);
-    if (!res.ok && res.error) setFixError(res.error);
-    await runChecks();
-  };
+  // one-click repairs behind the fix buttons on failing check lines
+  const repairEnv = () => runRepair(() => window.basalt.repairEnv() as Promise<{ ok: boolean; error?: string }>);
+  const fixFfmpeg = () => runRepair(() => window.basalt.installFfmpeg() as Promise<{ ok: boolean; error?: string }>);
 
   const pickDir = async (target: 'engineDir' | 'modelsDir') => {
     const dir = await window.basalt.pickFolder();
@@ -297,11 +303,7 @@ export default function SetupPage({
                 {progress?.detail || progress?.stage || t('setup.running')}
                 {typeof progress?.percent === 'number' && ` — ${progress.percent}%`}
               </div>
-              {typeof progress?.percent === 'number' && (
-                <div className="progress">
-                  <div className="progress-fill" style={{ width: `${progress.percent}%` }} />
-                </div>
-              )}
+              {typeof progress?.percent === 'number' && <ProgressBar percent={progress.percent} />}
               <div className="row" style={{ marginTop: 10 }}>
                 <button className="btn small" onClick={() => setShowLogs((v) => !v)}>
                   {showLogs ? t('setup.hideLog') : t('setup.showLog')}
@@ -329,15 +331,7 @@ export default function SetupPage({
                 <button className="btn" onClick={() => window.basalt.openPath(status.dir)}>
                   {t('setup.openFolder')}
                 </button>
-                <button
-                  className="btn"
-                  onClick={async () => {
-                    setStage('running');
-                    setLogs([]);
-                    await window.basalt.installEngine();
-                    await refresh();
-                  }}
-                >
+                <button className="btn" onClick={() => void runEngineInstall(false)}>
                   {engineUpdate?.updateAvailable ? t('setup.engineUpdateBtn') : t('setup.reinstall')}
                 </button>
               </div>

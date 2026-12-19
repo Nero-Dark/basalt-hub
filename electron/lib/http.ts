@@ -15,6 +15,22 @@ export class AbortError extends Error {
 }
 
 /**
+ * Run `body` with one rule: whatever fails while the signal is aborted is an
+ * AbortError of ours. undici rejects fetch/body reads with a DOMException
+ * ("AbortError") instead, and callers distinguish a user cancel from a real
+ * failure with `instanceof AbortError` — so the foreign error is normalized
+ * here. Errors raised while the signal is untouched pass through unchanged.
+ */
+async function withAbortNormalization<T>(signal: AbortSignal | undefined, body: () => Promise<T>): Promise<T> {
+  try {
+    return await body();
+  } catch (err) {
+    if (signal?.aborted) throw new AbortError();
+    throw err;
+  }
+}
+
+/**
  * Download a file with progress reporting and resume support (.part file + Range header).
  * If the server does not support ranges, the .part file is discarded and the download restarts.
  */
@@ -41,13 +57,13 @@ export async function downloadFile(
       headers: range && range > 0 ? { Range: `bytes=${range}-` } : undefined,
     });
 
-  let res = await doFetch(startBytes > 0 ? startBytes : undefined);
+  let res = await withAbortNormalization(signal, () => doFetch(startBytes > 0 ? startBytes : undefined));
 
   // If the server rejects the range (416) or the partial file is invalid, restart from scratch.
   if (startBytes > 0 && (res.status === 416 || res.status === 403)) {
     fs.rmSync(partPath, { force: true });
     startBytes = 0;
-    res = await doFetch(undefined);
+    res = await withAbortNormalization(signal, () => doFetch(undefined));
   }
 
   if (!res.ok || !res.body) throw new Error(`HTTP ${res.status} for ${url}`);
@@ -70,20 +86,22 @@ export async function downloadFile(
   const reader = res.body.getReader();
   const fd = await fs.promises.open(partPath, startBytes > 0 ? 'a' : 'w');
   try {
-    for (;;) {
-      if (signal?.aborted) throw new AbortError();
-      const { done, value } = await reader.read();
-      if (done) break;
-      await fd.write(value);
-      received += value.byteLength;
-      const now = Date.now();
-      if (now - last >= 400) {
-        const speed = ((received - lastBytes) * 1000) / (now - last);
-        onProgress({ received, total, speed });
-        last = now;
-        lastBytes = received;
+    await withAbortNormalization(signal, async () => {
+      for (;;) {
+        if (signal?.aborted) throw new AbortError();
+        const { done, value } = await reader.read();
+        if (done) break;
+        await fd.write(value);
+        received += value.byteLength;
+        const now = Date.now();
+        if (now - last >= 400) {
+          const speed = ((received - lastBytes) * 1000) / (now - last);
+          onProgress({ received, total, speed });
+          last = now;
+          lastBytes = received;
+        }
       }
-    }
+    });
   } finally {
     await fd.close();
   }
@@ -92,18 +110,70 @@ export async function downloadFile(
   fs.renameSync(partPath, dest);
 }
 
-export function formatBytes(n: number): string {
-  if (n < 0) return '—';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  let i = 0;
-  let v = n;
-  while (v >= 1024 && i < units.length - 1) {
-    v /= 1024;
-    i++;
-  }
-  return `${v.toFixed(v >= 100 || i === 0 ? 0 : 1)} ${units[i]}`;
+/** One parsed SSE payload: the delta shape the engine's /v1/chat/completions emits. */
+export interface SseDelta {
+  content?: unknown;
+  reasoning_content?: unknown;
+  reasoning?: unknown;
 }
 
-export function formatSpeed(bytesPerSec: number): string {
-  return `${formatBytes(bytesPerSec)}/с`;
+export interface SseChunk {
+  choices?: { delta?: SseDelta }[];
+  usage?: Record<string, unknown>;
+}
+
+/**
+ * Iterate the JSON payloads of an SSE stream: `data:` lines only, `[DONE]`
+ * and malformed (partial) JSON skipped — the line splitting is byte-safe
+ * across chunk boundaries. Throws when the response is not ok or has no
+ * body; the error carries the status plus the first `maxExcerpt` chars of
+ * the body, when readable.
+ */
+export async function* ssePayloads(res: Response, maxExcerpt = 200): AsyncGenerator<SseChunk> {
+  if (!res.ok || !res.body) {
+    let detail = `HTTP ${res.status}`;
+    try {
+      const t = await res.text();
+      detail += ': ' + t.slice(0, maxExcerpt);
+    } catch {
+      /* ignore */
+    }
+    throw new Error(detail);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    let idx;
+    while ((idx = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, idx).trim();
+      buf = buf.slice(idx + 1);
+      if (!line.startsWith('data:')) continue;
+      const data = line.slice(5).trim();
+      if (data === '[DONE]') continue;
+      try {
+        yield JSON.parse(data) as SseChunk;
+      } catch {
+        /* partial json */
+      }
+    }
+  }
+}
+
+/**
+ * Reasoning text of a stream delta: a plain string, or an object carrying
+ * `.content`. `reasoning_content` wins over `reasoning`. null when the delta
+ * carries no reasoning — shared by the chat stream and the benchmark so both
+ * read the engine's thinking output the same way.
+ */
+export function reasoningText(delta: SseDelta | undefined): string | null {
+  if (!delta) return null;
+  const r = delta.reasoning_content ?? delta.reasoning;
+  if (typeof r === 'string') return r;
+  if (r !== null && typeof r === 'object' && typeof (r as { content?: unknown }).content === 'string')
+    return (r as { content: string }).content;
+  return null;
 }

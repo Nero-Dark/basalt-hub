@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useT, useI18n, LANGS, LANG_FULL_LABELS } from '../i18n';
 import { allChangelogMarkdown } from '../changelog';
 import { renderReleaseNotes } from '../markdown';
+import { useAppUpdater } from '../hooks/useAppUpdater';
 import type { Settings } from '../App';
 
 export default function SettingsPage({
@@ -18,12 +19,8 @@ export default function SettingsPage({
   const [engineDir, setEngineDir] = useState(settings.engineDir);
   const [modelsDir, setModelsDir] = useState(settings.modelsDir);
   const [saved, setSaved] = useState(false);
-  const [updateState, setUpdateState] = useState<
-    'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'done' | 'error'
-  >('idle');
+  const updater = useAppUpdater();
   const [updateMsg, setUpdateMsg] = useState('');
-  const [updateOk, setUpdateOk] = useState(false);
-  const [updatePercent, setUpdatePercent] = useState(0);
   const [openAtLogin, setOpenAtLogin] = useState(false);
   const [showChangelog, setShowChangelog] = useState(false);
 
@@ -43,73 +40,31 @@ export default function SettingsPage({
   };
 
   const toggleMinimizeTray = async () => {
-    const next = await window.basalt.setMinimizeTray(!settings.minimizeToTray);
+    await window.basalt.setMinimizeTray(!settings.minimizeToTray);
     onSettingsChanged();
     // settings.minimizeToTray follows via onSettingsChanged -> refreshSettings
-    void next;
   };
 
-  useEffect(() => {
-    const off = window.basalt.onUpdateProgress((p) => {
-      if (typeof p.percent === 'number') setUpdatePercent(p.percent);
-    });
-    return off;
-  }, []);
-
   const checkUpdates = async () => {
-    setUpdateState('checking');
     setUpdateMsg('');
-    const res = (await window.basalt.checkUpdate(true)) as {
-      ok: boolean;
-      info?: { current: string; latest: string; available: boolean; url: string; downloadable: boolean };
-      error?: string;
-    };
+    const res = await updater.check(true);
     if (!res.ok || !res.info) {
-      setUpdateState('error');
-      setUpdateOk(false);
       setUpdateMsg(t('update.checkFailed', res.error ?? '?'));
       return;
     }
-    if (res.info.available) {
-      setUpdateOk(false);
-      if (res.info.downloadable) {
-        // in-app flow: show the download button instead of opening the releases page
-        setUpdateState('available');
-        setUpdateMsg(t('update.newer', res.info.latest));
-      } else {
-        setUpdateState('done');
-        setUpdateMsg(t('update.newer', res.info.latest));
-        window.basalt.openExternal(res.info.url);
-      }
-    } else {
-      setUpdateState('done');
-      setUpdateOk(true);
-      setUpdateMsg(t('update.upToDate', res.info.current));
-    }
+    if (res.info.available) setUpdateMsg(t('update.newer', res.info.latest));
+    else setUpdateMsg(t('update.upToDate', res.info.current));
   };
 
   const downloadUpdate = async () => {
-    setUpdateState('downloading');
-    setUpdatePercent(0);
     setUpdateMsg('');
-    const res = (await window.basalt.downloadUpdate()) as { ok: boolean; error?: string };
-    if (!res.ok) {
-      setUpdateState('error');
-      setUpdateOk(false);
-      setUpdateMsg(t('update.failed', res.error ?? ''));
-    } else {
-      setUpdateState('ready');
-    }
+    const res = await updater.startDownload();
+    if (res && !res.ok) setUpdateMsg(t('update.failed', res.error ?? ''));
   };
 
   const installUpdate = async () => {
-    if (!confirm(t('update.confirmInstall'))) return;
-    const res = (await window.basalt.installUpdate()) as { ok: boolean; error?: string };
-    if (!res.ok) {
-      setUpdateState('error');
-      setUpdateOk(false);
-      setUpdateMsg(t('update.failed', res.error ?? ''));
-    }
+    const res = await updater.install();
+    if (res && !res.ok) setUpdateMsg(t('update.failed', res.error ?? ''));
     // on success the app quits itself — nothing else to do here
   };
 
@@ -267,33 +222,33 @@ export default function SettingsPage({
           <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
             <button
               className="btn small"
-              disabled={updateState === 'checking' || updateState === 'downloading'}
+              disabled={updater.state === 'checking' || updater.state === 'downloading'}
               onClick={checkUpdates}
             >
-              {updateState === 'checking' ? t('update.checking') : t('update.check')}
+              {updater.state === 'checking' ? t('update.checking') : t('update.check')}
             </button>
             <button className="btn small" onClick={() => setShowChangelog(true)}>
               {t('settings.changelogBtn')}
             </button>
-            {updateState === 'available' && (
+            {updater.state === 'available' && (
               <button className="btn primary small" onClick={downloadUpdate}>
                 {t('update.button')}
               </button>
             )}
-            {updateState === 'downloading' && (
-              <span className="badge yellow">{t('update.downloading', updatePercent)}</span>
+            {updater.state === 'downloading' && (
+              <span className="badge yellow">{t('update.downloading', updater.percent)}</span>
             )}
-            {updateState === 'ready' && (
+            {updater.state === 'ready' && (
               <button className="btn primary small" onClick={installUpdate}>
                 {t('update.install')}
               </button>
             )}
-            {updateState === 'done' && (
-              <span className={`badge ${updateOk ? 'green' : 'yellow'}`}>{updateMsg}</span>
+            {updater.state === 'done' && (
+              <span className={`badge ${updater.ok ? 'green' : 'yellow'}`}>{updateMsg}</span>
             )}
-            {updateState === 'error' && <span className="badge red">{updateMsg}</span>}
+            {updater.state === 'error' && <span className="badge red">{updateMsg}</span>}
           </div>
-          {updateState === 'available' && (
+          {updater.state === 'available' && (
             <p className="muted" style={{ fontSize: 12.5, margin: '8px 0 0' }}>
               {t('update.flowHint')}
             </p>

@@ -575,112 +575,112 @@ const D: Record<string, Entry> = {
   ],
 
   // integrations — editor cards (Cline / Continue / Cursor)
-  'intg.endpoint': [
+  'integrations.endpoint': [
     'Connection values:',
     'Значения для подключения:',
     'Valores de conexión:',
     '连接参数：',
   ],
-  'intg.copyKey': ['Copy key', 'Копировать ключ', 'Copiar clave', '复制密钥'],
-  'intg.copied': ['Copied', 'Скопировано', 'Copiado', '已复制'],
-  'intg.copyConfig': ['Copy config', 'Копировать конфиг', 'Copiar config', '复制配置'],
-  'intg.keyNotNeeded': [
+  'integrations.copyKey': ['Copy key', 'Копировать ключ', 'Copiar clave', '复制密钥'],
+  'integrations.copied': ['Copied', 'Скопировано', 'Copiado', '已复制'],
+  'integrations.copyConfig': ['Copy config', 'Копировать конфиг', 'Copiar config', '复制配置'],
+  'integrations.keyNotNeeded': [
     'No key needed — the local server does not check it. If the client insists on a key, any string works (e.g. basalt).',
     'Ключ не нужен — локальный сервер его не проверяет. Если клиент требует ключ, подойдёт любая строка (например, basalt).',
     'No se necesita clave — el servidor local no la comprueba. Si el cliente la exige, sirve cualquier cadena (p. ej. basalt).',
     '无需密钥——本地服务器不会检查。如果客户端必填密钥，任意字符串即可（例如 basalt）。',
   ],
-  'intg.keyPending': [
+  'integrations.keyPending': [
     'With LAN sharing on, the engine requires a key — the app generates it automatically; find it on the "Server" tab.',
     'При открытом доступе в локальную сеть движок требует ключ — приложение создаёт его автоматически; смотрите на вкладке «Сервер».',
     'Con el acceso por red local activado, el motor exige una clave — la app la genera automáticamente; la encontrarás en la pestaña «Servidor».',
     '开启局域网共享后，引擎需要密钥——应用会自动生成；请在"服务器"标签页查看。',
   ],
-  'intg.cline.desc': [
+  'integrations.cline.desc': [
     'AI coding agent for VS Code — set up through the extension UI, no config file.',
     'ИИ-агент для кода в VS Code — настраивается через интерфейс расширения, без файла конфигурации.',
     'Agente de código con IA para VS Code — se configura desde la interfaz de la extensión, sin archivo de configuración.',
     'VS Code 中的 AI 编码智能体——通过扩展界面配置，无需配置文件。',
   ],
-  'intg.cline.step1': [
+  'integrations.cline.step1': [
     'Install Cline from the VS Code marketplace and open it.',
     'Установите Cline из маркетплейса VS Code и откройте его.',
     'Instala Cline desde el marketplace de VS Code y ábrelo.',
     '从 VS Code 市场安装 Cline 并打开。',
   ],
-  'intg.cline.step2': [
+  'integrations.cline.step2': [
     'In the extension settings, set API Provider to "OpenAI Compatible".',
     'В настройках расширения выберите API Provider «OpenAI Compatible».',
     'En los ajustes de la extensión, elige API Provider «OpenAI Compatible».',
     '在扩展设置中将 API Provider 设为 "OpenAI Compatible"。',
   ],
-  'intg.cline.step3': [
+  'integrations.cline.step3': [
     'Paste the values below, then click Save (Verify checks the connection).',
     'Вставьте значения ниже и нажмите Save (Verify проверит соединение).',
     'Pega los valores de abajo y pulsa Save (Verify comprueba la conexión).',
     '粘贴下方的值，然后点击 Save（Verify 会检查连接）。',
   ],
-  'intg.cline.roo': [
+  'integrations.cline.roo': [
     'Roo Code (a Cline fork) uses the same settings.',
     'Roo Code (форк Cline) настраивается так же.',
     'Roo Code (un fork de Cline) se configura igual.',
     'Roo Code（Cline 的分支）设置方法相同。',
   ],
-  'intg.continue.desc': [
+  'integrations.continue.desc': [
     'Chat and autocomplete in VS Code / JetBrains — set up via the ~/.continue/config.yaml file.',
     'Чат и автодополнение в VS Code / JetBrains — настраивается файлом ~/.continue/config.yaml.',
     'Chat y autocompletado en VS Code / JetBrains — se configura con el archivo ~/.continue/config.yaml.',
     'VS Code / JetBrains 中的聊天与自动补全——通过 ~/.continue/config.yaml 文件配置。',
   ],
-  'intg.continue.step1': [
+  'integrations.continue.step1': [
     'Install the Continue extension.',
     'Установите расширение Continue.',
     'Instala la extensión Continue.',
     '安装 Continue 扩展。',
   ],
-  'intg.continue.step2': [
+  'integrations.continue.step2': [
     'Open or create ~/.continue/config.yaml and paste the snippet below.',
     'Откройте или создайте ~/.continue/config.yaml и вставьте сниппет ниже.',
     'Abre o crea ~/.continue/config.yaml y pega el fragmento de abajo.',
     '打开或创建 ~/.continue/config.yaml，粘贴下方的代码片段。',
   ],
-  'intg.continue.step3': [
+  'integrations.continue.step3': [
     'Reload the IDE and pick the model in Continue\'s chat.',
     'Перезагрузите IDE и выберите модель в чате Continue.',
     'Recarga el IDE y elige el modelo en el chat de Continue.',
     '重新加载 IDE，并在 Continue 聊天中选择模型。',
   ],
-  'intg.continue.merge': [
+  'integrations.continue.merge': [
     'If the file already exists, add the model entry to its models list instead of replacing the file.',
     'Если файл уже есть — добавьте запись модели в его список models, не заменяя файл целиком.',
     'Si el archivo ya existe, añade la entrada del modelo a su lista models en vez de sustituirlo.',
     '如果文件已存在，请把模型条目加入其 models 列表，而不是替换整个文件。',
   ],
-  'intg.cursor.desc': [
+  'integrations.cursor.desc': [
     'Route Cursor\'s chat through the local server: Settings → Models.',
     'Подключите чат Cursor к локальному серверу: Settings → Models.',
     'Conecta el chat de Cursor al servidor local: Settings → Models.',
     '将 Cursor 聊天连接到本地服务器：Settings → Models。',
   ],
-  'intg.cursor.step1': [
+  'integrations.cursor.step1': [
     'Open Cursor Settings and go to the Models section.',
     'Откройте настройки Cursor и перейдите к разделу Models.',
     'Abre los ajustes de Cursor y ve a la sección Models.',
     '打开 Cursor 设置，进入 Models 部分。',
   ],
-  'intg.cursor.step2': [
+  'integrations.cursor.step2': [
     'Enter the key below in "OpenAI API Key", enable "Override OpenAI Base URL" and set the address below.',
     'Вставьте ключ ниже в «OpenAI API Key», включите «Override OpenAI Base URL» и укажите адрес ниже.',
     'Pega la clave de abajo en «OpenAI API Key», activa «Override OpenAI Base URL» y pon la dirección de abajo.',
     '在「OpenAI API Key」中填入下方密钥，启用「Override OpenAI Base URL」并填写下方地址。',
   ],
-  'intg.cursor.step3': [
+  'integrations.cursor.step3': [
     'Add the model name to the list on the Models page and select it in Chat.',
     'Добавьте имя модели в список на странице Models и выберите её в чате.',
     'Añade el nombre del modelo a la lista en la página Models y eligelo en el chat.',
     '在 Models 页面将模型名加入列表，并在聊天中选择它。',
   ],
-  'intg.cursor.note': [
+  'integrations.cursor.note': [
     'The override applies to Chat and Agent; Tab autocomplete keeps using Cursor\'s own models. Turn the override off to go back to Cursor\'s models.',
     'Оверрайд действует для чата и агента; автодополнение Tab продолжает работать на моделях Cursor. Чтобы вернуться к моделям Cursor, выключите оверрайд.',
     'El override afecta a Chat y Agent; el autocompletado Tab sigue usando los modelos de Cursor. Desactiva el override para volver a los modelos de Cursor.',
@@ -1100,9 +1100,9 @@ const D: Record<string, Entry> = {
   'tuning.priority.quality': ['🎯 Quality', '🎯 Качество', '🎯 Calidad', '🎯 质量'],
   'tuning.maxRunning': ['Parallel requests: {0} → {1}', 'Параллельных запросов: {0} → {1}', 'Peticiones en paralelo: {0} → {1}', '并行请求数：{0} → {1}'],
   'tuning.computing': ['Computing…', 'Считаю…', 'Calculando…', '计算中…'],
-  'tuning.warn.vramTight': ['Pack ({0} GB) does not fit in VRAM', 'Упаковка ({0} GB) не влезает в VRAM', 'El paquete ({0} GB) no cabe en la VRAM', '模型包（{0} GB）装不进显存'],
-  'tuning.warn.ramSpill': ['MoE pack ({0} GB) spills into RAM — works, slower', 'MoE-упаковка ({0} GB) уходит в RAM — работает, но медленнее', 'El paquete MoE ({0} GB) se derrama a RAM — funciona, más lento', 'MoE 模型包（{0} GB）溢出到内存——可用，但更慢'],
-  'tuning.warn.packTooBig': ['Pack ({0} GB) does not fit in VRAM + RAM', 'Упаковка ({0} GB) не влезает в VRAM + RAM', 'El paquete ({0} GB) no cabe en VRAM + RAM', '模型包（{0} GB）装不进显存 + 内存'],
+  'tuning.warn.vramTight': ['Pack ({0} GiB) does not fit in VRAM', 'Упаковка ({0} GiB) не влезает в VRAM', 'El paquete ({0} GiB) no cabe en la VRAM', '模型包（{0} GiB）装不进显存'],
+  'tuning.warn.ramSpill': ['MoE pack ({0} GiB) spills into RAM — works, slower', 'MoE-упаковка ({0} GiB) уходит в RAM — работает, но медленнее', 'El paquete MoE ({0} GiB) se derrama a RAM — funciona, más lento', 'MoE 模型包（{0} GiB）溢出到内存——可用，但更慢'],
+  'tuning.warn.packTooBig': ['Pack ({0} GiB) does not fit in VRAM + RAM', 'Упаковка ({0} GiB) не влезает в VRAM + RAM', 'El paquete ({0} GiB) no cabe en VRAM + RAM', '模型包（{0} GiB）装不进显存 + 内存'],
   'tuning.warn.contextCapped': ['Context reduced {0} → {1}: the KV budget will not hold {0}', 'Контекст урезан {0} → {1}: KV-бюджет не удержит {0}', 'Contexto reducido {0} → {1}: el presupuesto KV no sostendrá {0}', '上下文从 {0} 降至 {1}：KV 预算无法支撑 {0}'],
   'tuning.restartNote': [
     'Applying restarts the server if it is running — the settings are read at startup.',
@@ -1180,6 +1180,12 @@ const D: Record<string, Entry> = {
     'Este modelo todavía no tiene paquetes descargables.',
     '这个模型暂无可下载的模型包。',
   ],
+  'chat.promptsDelete': ['Delete prompt', 'Удалить промпт', 'Eliminar prompt', '删除提示词'],
+  'chat.busyWait': ['Wait for the current reply to finish', 'Дождитесь окончания ответа', 'Espera a que termine la respuesta actual', '请等待当前回复完成'],
+  'integrations.apiKey': ['API Key', 'API-ключ', 'Clave API', 'API 密钥'],
+  'integrations.baseUrl': ['Base URL', 'Base URL', 'URL base', 'Base URL'],
+  'integrations.modelId': ['Model ID', 'ID модели', 'ID del modelo', '模型 ID'],
+  'integrations.model': ['Model', 'Модель', 'Modelo', '模型'],
   // benchmark leaderboard (Server tab)
   'leaderboard.shareToggle': [
     'Share scores to the leaderboard — anonymous, no personal data',

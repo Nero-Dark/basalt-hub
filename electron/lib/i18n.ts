@@ -177,6 +177,12 @@ const DICT: Record<string, [string, string, string, string]> = {
   'update.installInProgress': ['The update is already being installed', 'Обновление уже устанавливается', 'La actualización ya se está instalando', '更新正在安装中'],
   'update.notDownloadable': ['No in-app installer for this platform — use the download page', 'Для этой платформы нет встроенного установщика — используйте страницу загрузки', 'No hay instalador integrado para esta plataforma — use la página de descargas', '此平台没有应用内安装程序——请使用下载页面'],
   'update.noDownload': ['The installer is not downloaded yet', 'Установщик ещё не скачан', 'El instalador aún no se ha descargado', '安装程序尚未下载'],
+  'update.downloadStalled': [
+    'The update download stalled — no data for 30 seconds. Check your connection and try again.',
+    'Скачивание обновления зависло — нет данных 30 секунд. Проверьте соединение и попробуйте снова.',
+    'La descarga de la actualización se detuvo — sin datos durante 30 segundos. Compruebe la conexión e inténtelo de nuevo.',
+    '更新下载已停滞——30 秒内没有数据。请检查网络连接并重试。',
+  ],
 
   // tray
   'tray.show': ['Show Basalt Hub', 'Показать Basalt Hub', 'Mostrar Basalt Hub', '显示 Basalt Hub'],
@@ -214,6 +220,30 @@ const DICT: Record<string, [string, string, string, string]> = {
     'Не хватает места на диске: модели нужно около {0} GB, а свободно только {1} GB ({2}). Освободите место и попробуйте снова.',
     'No hay espacio suficiente en disco: el modelo necesita unos {0} GB, pero solo hay {1} GB libres ({2}). Libere espacio e inténtelo de nuevo.',
     '磁盘可用空间不足：模型大约需要 {0} GB，但仅剩余 {1} GB 可用（{2}）。请释放一些空间后重试。',
+  ],
+  'models.alreadyDownloading': [
+    'This file is already downloading',
+    'Этот файл уже скачивается',
+    'Este archivo ya se está descargando',
+    '该文件正在下载中',
+  ],
+  'models.alreadyDownloaded': [
+    'This file has already been downloaded',
+    'Файл уже скачан',
+    'Este archivo ya se ha descargado',
+    '该文件已下载',
+  ],
+  'models.deleteOutside': [
+    'Deleting outside the models folder is not allowed',
+    'Удаление вне папки моделей запрещено',
+    'No se permite eliminar fuera de la carpeta de modelos',
+    '禁止删除模型文件夹之外的文件',
+  ],
+  'models.pathOutside': [
+    'The file path escapes the destination folder — download refused',
+    'Путь к файлу выходит за пределы папки назначения — загрузка отклонена',
+    'La ruta del archivo escapa de la carpeta de destino — descarga rechazada',
+    '文件路径超出目标文件夹——下载已拒绝',
   ],
 
   // server

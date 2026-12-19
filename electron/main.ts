@@ -102,6 +102,20 @@ function createTray() {
   });
 }
 
+/**
+ * Only hand http(s)/mailto URLs to the OS: the renderer is not trusted, and
+ * shell.openExternal would otherwise launch arbitrary protocol handlers
+ * (file:, smb:, custom registrations, ...). null when the URL is not safe.
+ */
+function safeExternalUrl(url: string): string | null {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'http:' || u.protocol === 'https:' || u.protocol === 'mailto:' ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1280,
@@ -133,7 +147,8 @@ function createWindow() {
   }
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    const safe = safeExternalUrl(url);
+    if (safe) shell.openExternal(safe);
     return { action: 'deny' };
   });
 
@@ -177,7 +192,14 @@ app.whenReady().then(() => {
   // tuning wizard: pure rules (electron/lib/tuning.ts), no side effects
   ipcMain.handle('tuning:suggest', (_e, input: TuningInput) => suggestTuning(input));
 
-  ipcMain.handle('app:open-external', (_e, url: string) => shell.openExternal(url));
+  ipcMain.handle('app:open-external', (_e, url: string) => {
+    const safe = safeExternalUrl(url);
+    if (!safe) {
+      console.warn('app:open-external blocked a non-http(s)/mailto URL');
+      return Promise.resolve();
+    }
+    return shell.openExternal(safe);
+  });
   ipcMain.handle('app:open-path', (_e, p: string) => shell.openPath(p));
   ipcMain.handle('app:pick-folder', async () => {
     if (!win) return null;

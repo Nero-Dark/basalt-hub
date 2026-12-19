@@ -10,6 +10,7 @@ import {
   type MachineMemory,
   type ScenarioPreset,
 } from '../presets';
+import ProgressBar from '../components/ProgressBar';
 
 /** Catalog strings carry English as the canonical value plus optional
  *  per-language overrides (descriptionI18n & friends in catalog.ts). */
@@ -84,6 +85,22 @@ function fmtSpeed(bps: number): string {
   return `${(bps / 1e6).toFixed(1)} MB/s`;
 }
 
+/** Default alias for a model id: filesystem-safe characters, max 16 chars.
+ *  Used by the enable modal draft and by preset activation. */
+function aliasFor(id: string): string {
+  return id.replace(/[^a-z0-9-]/gi, '').slice(0, 16) || 'model';
+}
+
+/** One activatedModels entry handed to persistActivation. */
+interface ActivationEntry {
+  alias: string;
+  file: string;
+  repo: string;
+  kv: 'int8' | 'fp16';
+  maxContext: number;
+  vision: 'off' | 'dynamic' | 'gpu0' | 'cpu';
+}
+
 interface GpuFitInfo {
   ok: boolean;
   vramMiBs: number[];
@@ -113,7 +130,6 @@ export default function ModelsPage({
 }: {
   settings: Settings;
   onSettingsChanged: () => void;
-  goSetup: () => void;
 }) {
   const t = useT();
   const { lang } = useI18n();
@@ -195,24 +211,51 @@ export default function ModelsPage({
   // produces no recommendation (graceful degradation)
   const machine: MachineMemory = { vramBytes, ramBytes };
 
+  /** Shared pack download: pack-size lookup + downloadModel + the error
+   *  capture into the per-file download state. Used by the model cards and
+   *  the preset cards alike. */
+  const startPackDownload = (model: CatalogModel, packFile: string) => {
+    const packs = model.packsLive ?? model.packs;
+    const size = packs.find((p) => p.file === packFile)?.size ?? -1;
+    window.basalt.downloadModel({ repo: model.repo, file: packFile, size }).catch((e) => {
+      setDownloads((prev) => ({ ...prev, [packFile]: { received: 0, total: 0, speed: 0, error: String(e) } }));
+    });
+  };
+
   const startDownload = (m: CatalogModel) => {
     const file = selectedPack[m.id];
     if (!file || !m.repo) return;
-    const packs = m.packsLive ?? m.packs;
-    const size = packs.find((p) => p.file === file)?.size ?? -1;
-    window.basalt.downloadModel({ repo: m.repo, file, size }).catch((e) => {
-      setDownloads((prev) => ({ ...prev, [file]: { received: 0, total: 0, speed: 0, error: String(e) } }));
-    });
+    startPackDownload(m, file);
   };
 
   const openActivate = (m: CatalogModel) => {
     setActivateFor(m);
     setFormError('');
     setFfmpegNote('');
-    setAliasDraft(m.id.replace(/[^a-z0-9-]/gi, '').slice(0, 16) || 'model');
+    setAliasDraft(aliasFor(m.id));
     setKvDraft('int8');
     setCtxDraft(8192);
     setVisionDraft('off');
+  };
+
+  /** Shared activation flow: replace the entry for the same pack file in
+   *  activatedModels, persist, notify the app. `afterSave` runs between the
+   *  settings write and the FFmpeg check (the enable modal closes there).
+   *  Video needs FFmpeg — start its download right away when vision was just
+   *  enabled. */
+  const persistActivation = async (entry: ActivationEntry, afterSave?: () => void) => {
+    const next = settings.activatedModels.filter((m) => m.file !== entry.file);
+    next.push(entry);
+    await window.basalt.saveSettings({ activatedModels: next });
+    onSettingsChanged();
+    afterSave?.();
+    if (entry.vision !== 'off') {
+      const st = (await window.basalt.ffmpegStatus()) as { ok: boolean };
+      if (!st.ok) {
+        setFfmpegNote(t('models.ffmpegStarting'));
+        window.basalt.installFfmpeg();
+      }
+    }
   };
 
   const doActivate = async () => {
@@ -222,19 +265,10 @@ export default function ModelsPage({
       setFormError(t('models.aliasError'));
       return;
     }
-    const next = settings.activatedModels.filter((m) => m.file !== file);
-    next.push({ alias: aliasDraft.trim(), file, repo: activateFor.repo, kv: kvDraft, maxContext: ctxDraft, vision: visionDraft });
-    await window.basalt.saveSettings({ activatedModels: next });
-    onSettingsChanged();
-    setActivateFor(null);
-    // video needs FFmpeg — start its download right away when vision was just enabled
-    if (visionDraft !== 'off') {
-      const st = (await window.basalt.ffmpegStatus()) as { ok: boolean };
-      if (!st.ok) {
-        setFfmpegNote(t('models.ffmpegStarting'));
-        window.basalt.installFfmpeg();
-      }
-    }
+    await persistActivation(
+      { alias: aliasDraft.trim(), file, repo: activateFor.repo, kv: kvDraft, maxContext: ctxDraft, vision: visionDraft },
+      () => setActivateFor(null),
+    );
   };
 
   const deactivate = async (file: string) => {
@@ -258,11 +292,7 @@ export default function ModelsPage({
    *  card. Mirrors startDownload, but with an explicit pack file. */
   const startPresetDownload = (model: CatalogModel, packFile: string) => {
     setSelectedPack((prev) => ({ ...prev, [model.id]: packFile }));
-    const packs = model.packsLive ?? model.packs;
-    const size = packs.find((p) => p.file === packFile)?.size ?? -1;
-    window.basalt.downloadModel({ repo: model.repo, file: packFile, size }).catch((e) => {
-      setDownloads((prev) => ({ ...prev, [packFile]: { received: 0, total: 0, speed: 0, error: String(e) } }));
-    });
+    startPackDownload(model, packFile);
     document.getElementById(`model-card-${model.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
@@ -273,18 +303,14 @@ export default function ModelsPage({
    *  it. FFmpeg is fetched when vision turns on, exactly like doActivate. */
   const activatePreset = async (preset: ScenarioPreset, model: CatalogModel, packFile: string) => {
     const vision: 'off' | 'dynamic' = preset.vision === 'dynamic' && model.vision ? 'dynamic' : 'off';
-    const alias = model.id.replace(/[^a-z0-9-]/gi, '').slice(0, 16) || 'model';
-    const next = settings.activatedModels.filter((m) => m.file !== packFile);
-    next.push({ alias, file: packFile, repo: model.repo, kv: 'int8', maxContext: 8192, vision });
-    await window.basalt.saveSettings({ activatedModels: next });
-    onSettingsChanged();
-    if (vision !== 'off') {
-      const st = (await window.basalt.ffmpegStatus()) as { ok: boolean };
-      if (!st.ok) {
-        setFfmpegNote(t('models.ffmpegStarting'));
-        window.basalt.installFfmpeg();
-      }
-    }
+    await persistActivation({
+      alias: aliasFor(model.id),
+      file: packFile,
+      repo: model.repo,
+      kv: 'int8',
+      maxContext: 8192,
+      vision,
+    });
   };
 
   /** Resolve one preset against the loaded catalog + machine state. Catalog
@@ -390,14 +416,7 @@ export default function ModelsPage({
                         {t('presets.downloading')}
                         {view.dl.total > 0 ? ` — ${fmtBytes(view.dl.received)} / ${fmtBytes(view.dl.total)}` : ''}
                       </div>
-                      <div className="progress">
-                        <div
-                          className="progress-fill"
-                          style={{
-                            width: view.dl.total > 0 ? `${Math.round((view.dl.received / view.dl.total) * 100)}%` : '30%',
-                          }}
-                        />
-                      </div>
+                      <ProgressBar received={view.dl.received} total={view.dl.total} />
                     </div>
                   )}
                   {view.kind !== 'action' && (
@@ -523,12 +542,7 @@ export default function ModelsPage({
                         <span className="spacer" />
                         {fmtSpeed(dl.speed)} {eta(dl.received, dl.total, dl.speed)}
                       </div>
-                      <div className="progress">
-                        <div
-                          className="progress-fill"
-                          style={{ width: dl.total > 0 ? `${Math.round((dl.received / dl.total) * 100)}%` : '30%' }}
-                        />
-                      </div>
+                      <ProgressBar received={dl.received} total={dl.total} />
                       <button className="btn small danger" onClick={() => window.basalt.cancelDownload(selFile)}>
                         {t('models.cancel')}
                       </button>

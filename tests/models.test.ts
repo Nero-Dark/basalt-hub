@@ -81,7 +81,7 @@ beforeEach(() => {
   fm.rmSync.mockReset();
   dm.mockReset();
   sm.mockReset();
-  sm.mockReturnValue({ modelsDir: path.join(path.sep, 'models'), port: 8080, language: 'en' } as AppSettings);
+  sm.mockReturnValue({ modelsDir: path.resolve(path.sep, 'models'), port: 8080, language: 'en' } as AppSettings);
   registerModelsIpc(() => null);
 });
 
@@ -172,15 +172,16 @@ describe('models:download', () => {
     dm.mockResolvedValue(undefined);
     fm.existsSync.mockReturnValue(false);
     const file = 'My Model (final).basalt';
+    const destDir = path.resolve(path.sep, 'm');
 
-    const res = await handler('models:download')({}, { repo: 'some/repo', file, destDir: path.join(path.sep, 'm') });
+    const res = await handler('models:download')({}, { repo: 'some/repo', file, destDir });
     expect(res).toEqual({ id: file });
     await flush();
 
     expect(dm).toHaveBeenCalledTimes(1);
     const [url, dest] = dm.mock.calls[0];
     expect(url).toBe(`https://huggingface.co/some/repo/resolve/main/${encodeURIComponent(file)}`);
-    expect(dest).toBe(path.join(path.sep, 'm', file));
+    expect(dest).toBe(path.join(destDir, file));
   });
 
   it('defaults destDir to the configured models dir', async () => {
@@ -188,7 +189,7 @@ describe('models:download', () => {
     fm.existsSync.mockReturnValue(false);
     await handler('models:download')({}, { repo: 'r', file: 'X.basalt' });
     await flush();
-    expect(dm.mock.calls[0][1]).toBe(path.join(path.sep, 'models', 'X.basalt'));
+    expect(dm.mock.calls[0][1]).toBe(path.join(path.resolve(path.sep, 'models'), 'X.basalt'));
   });
 
   it('refuses to start the same file twice', async () => {
@@ -196,16 +197,43 @@ describe('models:download', () => {
     fm.existsSync.mockReturnValue(false);
     await handler('models:download')({}, { repo: 'r', file: 'Dup.basalt' });
     await expect(handler('models:download')({}, { repo: 'r', file: 'Dup.basalt' })).rejects.toThrow(
-      'Этот файл уже скачивается',
+      'This file is already downloading',
     );
   });
 
   it('refuses when the file is already on disk', async () => {
     fm.existsSync.mockReturnValue(true);
     await expect(handler('models:download')({}, { repo: 'r', file: 'Here.basalt' })).rejects.toThrow(
-      'Файл уже скачан',
+      'This file has already been downloaded',
     );
     expect(dm).not.toHaveBeenCalled();
+  });
+
+  it('refuses a file name that escapes the destination dir', async () => {
+    fm.existsSync.mockReturnValue(false);
+    await expect(
+      handler('models:download')({}, { repo: 'r', file: path.join('..', 'evil.basalt') }),
+    ).rejects.toThrow(/escapes the destination folder/);
+    expect(dm).not.toHaveBeenCalled();
+  });
+
+  it('refuses an absolute file path outside the destination dir', async () => {
+    fm.existsSync.mockReturnValue(false);
+    await expect(
+      handler('models:download')({}, { repo: 'r', file: path.join(path.sep, 'elsewhere', 'evil.basalt') }),
+    ).rejects.toThrow(/escapes the destination folder/);
+    expect(dm).not.toHaveBeenCalled();
+  });
+
+  it('allows a nested file name inside the destination dir', async () => {
+    dm.mockResolvedValue(undefined);
+    fm.existsSync.mockReturnValue(false);
+    const nested = path.join('sub', 'X.basalt');
+    const res = await handler('models:download')({}, { repo: 'r', file: nested });
+    expect(res).toEqual({ id: nested });
+    await flush();
+    expect(dm).toHaveBeenCalledTimes(1);
+    expect(dm.mock.calls[0][1]).toBe(path.join(path.resolve(path.sep, 'models'), 'sub', 'X.basalt'));
   });
 
   it('fails early when there is not enough disk space (size + 200 MB margin)', async () => {
@@ -243,7 +271,9 @@ describe('models:delete', () => {
     const modelsDir = path.join(path.sep, 'models');
     sm.mockReturnValue({ modelsDir, port: 8080, language: 'en' } as AppSettings);
     const outside = path.join(path.sep, 'elsewhere', 'x.basalt');
-    expect(() => handler('models:delete')({}, { path: outside })).toThrow('Удаление вне папки моделей запрещено');
+    expect(() => handler('models:delete')({}, { path: outside })).toThrow(
+      'Deleting outside the models folder is not allowed',
+    );
     expect(fm.rmSync).not.toHaveBeenCalled();
   });
 });
