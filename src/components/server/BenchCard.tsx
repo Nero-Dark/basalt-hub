@@ -14,6 +14,7 @@ interface BenchResult {
   runs?: number;
   durationSec?: number;
   gpuName?: string;
+  engineVersion?: string;
   gpuTempMin?: number;
   gpuTempAvg?: number;
   gpuTempMax?: number;
@@ -121,6 +122,7 @@ export default function BenchCard({
     const url = buildShareUrl({
       model: settings.activatedModels[0]?.alias ?? '',
       gpu: benchResult.gpuName,
+      engineVersion: benchResult.engineVersion,
       tokPerSec: benchResult.tokPerSec,
       firstTokenMs: benchResult.firstTokenMs,
       hubVersion: window.basalt.appVersion,

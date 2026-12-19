@@ -77,7 +77,7 @@ export default function LeaderboardPanel({
           <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 12, fontSize: 12.5 }}>
             <thead>
               <tr>
-                {['#', t('leaderboard.colModel'), t('leaderboard.colGpu'), 'tok/s', t('leaderboard.colTtft'), t('leaderboard.colDate')].map(
+                {['#', t('leaderboard.colModel'), t('leaderboard.colGpu'), t('leaderboard.colEngine'), 'tok/s', t('leaderboard.colTtft'), t('leaderboard.colDate')].map(
                   (h) => (
                     <th
                       key={h}
@@ -101,6 +101,7 @@ export default function LeaderboardPanel({
                   <td style={lbTd}>{i + 1}</td>
                   <td style={lbTd}>{r.model}</td>
                   <td style={lbTd}>{r.gpu || '—'}</td>
+                  <td style={lbTd}>{r.engineVersion || '—'}</td>
                   <td style={{ ...lbTd, color: 'var(--accent)', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
                     {r.tokPerSec.toFixed(1)}
                   </td>

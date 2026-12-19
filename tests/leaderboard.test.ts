@@ -15,6 +15,7 @@ import {
 const FIXTURE_BODY = [
   'Model: Qwen4-35B-A3B',
   'GPU: NVIDIA GeForce RTX 5090',
+  'Engine: 0.9.0',
   'Tokens per second: 42.7',
   'Time to first token (ms): 310',
   'Hub version: 1.0.3',
@@ -25,6 +26,7 @@ function row(partial: Partial<LeaderboardRow>): LeaderboardRow {
   return {
     model: 'M',
     gpu: 'G',
+    engineVersion: '0.9.0',
     tokPerSec: 10,
     firstTokenMs: 100,
     hubVersion: '1.0.0',
@@ -41,6 +43,7 @@ describe('buildShareBody — the data contract', () => {
     const body = buildShareBody({
       model: 'Qwen4-35B-A3B',
       gpu: 'NVIDIA GeForce RTX 5090',
+      engineVersion: '0.9.0',
       tokPerSec: 42.7,
       firstTokenMs: 310,
       hubVersion: '1.0.3',
@@ -53,6 +56,7 @@ describe('buildShareBody — the data contract', () => {
     const input = {
       model: 'Gemma 4',
       gpu: 'RTX 5080',
+      engineVersion: '0.8.0',
       tokPerSec: 88.24,
       firstTokenMs: 133.6,
       hubVersion: '2.0.0',
@@ -60,6 +64,7 @@ describe('buildShareBody — the data contract', () => {
     expect(parseShareBody(buildShareBody(input))).toMatchObject({
       model: 'Gemma 4',
       gpu: 'RTX 5080',
+      engineVersion: '0.8.0',
       tokPerSec: 88.2, // rounded to one decimal like the bench result
       firstTokenMs: 134,
       hubVersion: '2.0.0',
@@ -70,6 +75,7 @@ describe('buildShareBody — the data contract', () => {
     const body = buildShareBody({ model: 'M', tokPerSec: 5, firstTokenMs: 10 });
     expect(body).toBe(['Model: M', 'Tokens per second: 5', 'Time to first token (ms): 10', `Date: ${new Date().toISOString().slice(0, 10)}`].join('\n'));
     expect(body).not.toContain('GPU:');
+    expect(body).not.toContain('Engine:');
     expect(body).not.toContain('Hub version:');
     expect(body).not.toContain('Driver:');
   });
@@ -108,6 +114,7 @@ describe('parseShareBody', () => {
     expect(parseShareBody(FIXTURE_BODY)).toEqual({
       model: 'Qwen4-35B-A3B',
       gpu: 'NVIDIA GeForce RTX 5090',
+      engineVersion: '0.9.0',
       tokPerSec: 42.7,
       firstTokenMs: 310,
       hubVersion: '1.0.3',
@@ -143,7 +150,7 @@ describe('parseShareBody', () => {
 
   it('leaves missing optional fields empty / null', () => {
     const r = parseShareBody('Model: M\nTokens per second: 9.9');
-    expect(r).toMatchObject({ model: 'M', tokPerSec: 9.9, gpu: '', hubVersion: '', date: '' });
+    expect(r).toMatchObject({ model: 'M', tokPerSec: 9.9, gpu: '', engineVersion: '', hubVersion: '', date: '' });
     expect(r?.firstTokenMs).toBeNull();
   });
 });
@@ -165,6 +172,15 @@ describe('parseIssues', () => {
   it('collapses exact duplicate submissions', () => {
     const rows = parseIssues([issue(FIXTURE_BODY), issue(FIXTURE_BODY)]);
     expect(rows).toHaveLength(1);
+  });
+
+  it('keeps identical numbers from different engine versions apart', () => {
+    const rows = parseIssues([
+      issue(FIXTURE_BODY),
+      issue(FIXTURE_BODY.replace('Engine: 0.9.0', 'Engine: 0.8.0')),
+    ]);
+    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => r.engineVersion).sort()).toEqual(['0.8.0', '0.9.0']);
   });
 
   it('sorts by tokens/sec desc, then newest date, then model', () => {

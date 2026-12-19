@@ -8,6 +8,7 @@
  *
  *   Model: Qwen4-35B-A3B
  *   GPU: NVIDIA GeForce RTX 5090
+ *   Engine: 0.9.0           <- Basalt engine version, always sent by the app
  *   Tokens per second: 42.7
  *   Time to first token (ms): 310
  *   Hub version: 1.0.3
@@ -35,6 +36,8 @@ export interface LeaderboardRow {
   gpu: string;
   tokPerSec: number;
   firstTokenMs: number | null;
+  /** Basalt engine version as submitted; '' when the issue has no Engine line */
+  engineVersion: string;
   hubVersion: string;
   /** ISO date (YYYY-MM-DD) as submitted; '' when the issue has no Date line */
   date: string;
@@ -45,6 +48,8 @@ interface ShareInput {
   /** model alias the benchmark ran against */
   model: string;
   gpu?: string;
+  /** Basalt engine version the numbers were measured on */
+  engineVersion?: string;
   tokPerSec?: number;
   firstTokenMs?: number;
   /** Basalt Hub app version (window.basalt.appVersion) */
@@ -82,6 +87,7 @@ export function buildShareTitle(input: ShareInput): string {
 export function buildShareBody(input: ShareInput): string {
   const lines: string[] = [`Model: ${input.model.trim()}`];
   if (input.gpu?.trim()) lines.push(`GPU: ${input.gpu.trim()}`);
+  if (input.engineVersion?.trim()) lines.push(`Engine: ${input.engineVersion.trim()}`);
   if (typeof input.tokPerSec === 'number' && Number.isFinite(input.tokPerSec))
     lines.push(`Tokens per second: ${fmtTok(input.tokPerSec)}`);
   if (typeof input.firstTokenMs === 'number' && Number.isFinite(input.firstTokenMs))
@@ -122,6 +128,7 @@ export function parseShareBody(body: string): LeaderboardRow | null {
     gpu: fields.get('gpu') ?? '',
     tokPerSec,
     firstTokenMs: ttft,
+    engineVersion: fields.get('engine') ?? '',
     hubVersion: fields.get('hub version') ?? '',
     date: fields.get('date') ?? '',
   };
@@ -143,7 +150,7 @@ export function parseIssues(items: unknown): LeaderboardRow[] {
     if (typeof issue.body !== 'string') continue;
     const row = parseShareBody(issue.body);
     if (!row) continue;
-    const key = `${row.model}|${row.gpu}|${row.tokPerSec}|${row.date}`;
+    const key = `${row.model}|${row.gpu}|${row.engineVersion}|${row.tokPerSec}|${row.date}`;
     if (seen.has(key)) continue;
     seen.add(key);
     rows.push(row);

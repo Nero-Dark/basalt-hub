@@ -1222,6 +1222,7 @@ const D: Record<string, Entry> = {
   ],
   'leaderboard.colModel': ['Model', 'Модель', 'Modelo', '模型'],
   'leaderboard.colGpu': ['GPU', 'GPU', 'GPU', 'GPU'],
+  'leaderboard.colEngine': ['Engine', 'Движок', 'Motor', '引擎'],
   'leaderboard.colTtft': ['first token, ms', 'первый токен, мс', 'primer token, ms', '首 token，ms'],
   'leaderboard.colDate': ['Date', 'Дата', 'Fecha', '日期'],
 };

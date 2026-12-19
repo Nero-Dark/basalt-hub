@@ -1,5 +1,6 @@
 import { ipcMain, type BrowserWindow } from 'electron';
 import { loadSettings, engineAuthHeaders } from './store';
+import { getEngineStatus } from './engine';
 import { ssePayloads, reasoningText, type SseDelta } from './http';
 import { emit } from './emit';
 import { tMain } from './i18n';
@@ -18,6 +19,8 @@ export interface BenchResult {
   durationSec?: number;
   /** GPU name reported by the engine, when available */
   gpuName?: string;
+  /** engine version that produced this result (leaderboard shares it) */
+  engineVersion?: string;
   /** GPU temperature samples over the test, in °C */
   gpuTempMin?: number;
   gpuTempAvg?: number;
@@ -328,6 +331,10 @@ async function measureSoak(
     return { ok: false, error: tMain('bench.noTokens') };
   }
 
+  // the engine version that produced these numbers (best effort — a status
+  // probe failure must not fail the bench)
+  const engineVersion = (await getEngineStatus().catch(() => null))?.version ?? undefined;
+
   const temps = gpuSamples.map((g) => g.temp).filter((v): v is number => typeof v === 'number');
   const powers = gpuSamples.map((g) => g.power).filter((v): v is number => typeof v === 'number');
   const avgNum = (arr: number[]) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : undefined);
@@ -341,6 +348,7 @@ async function measureSoak(
     runs: runs.length,
     durationSec: elapsedSec,
     gpuName,
+    engineVersion,
     gpuTempMin: temps.length ? Math.round(Math.min(...temps)) : undefined,
     gpuTempAvg: temps.length ? Math.round(avgNum(temps) as number) : undefined,
     gpuTempMax: temps.length ? Math.round(Math.max(...temps)) : undefined,
