@@ -3,10 +3,10 @@ import { spawn, execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import extractZip from 'extract-zip';
 import { loadSettings } from './store';
 import { downloadFile, AbortError } from './http';
 import { tMain } from './i18n';
+import { extractArchive, flattenSingleDir, replaceEntries, removeStaleReleaseDirs } from './extract';
 
 const GITHUB_LATEST = 'https://api.github.com/repos/jesdga95/basalt/releases/latest';
 const UV_LATEST = 'https://api.github.com/repos/astral-sh/uv/releases/latest';
@@ -162,35 +162,24 @@ async function ghLatest(url: string): Promise<{ tag: string; assets: { name: str
   };
 }
 
-/** Extract an archive; for zip use extract-zip, for tar.gz use system tar. */
-async function extractArchive(file: string, kind: 'zip' | 'targz', destDir: string): Promise<void> {
-  if (kind === 'zip') {
-    await extractZip(file, { dir: destDir });
-    return;
-  }
-  fs.mkdirSync(destDir, { recursive: true });
-  await new Promise<void>((resolve, reject) => {
-    const child = spawn('tar', ['-xzf', file, '-C', destDir], { windowsHide: true });
-    let err = '';
-    child.stderr.on('data', (d) => (err += d));
-    child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`tar: ${err}`))));
-    child.on('error', reject);
-  });
-}
-
-/** If extraction produced a single top-level directory, flatten it into destDir. */
-function flattenSingleDir(destDir: string): void {
-  const entries = fs.readdirSync(destDir);
-  if (entries.length !== 1) return;
-  const only = path.join(destDir, entries[0]);
-  if (!fs.statSync(only).isDirectory()) return;
-  for (const e of fs.readdirSync(only)) {
-    fs.renameSync(path.join(only, e), path.join(destDir, e));
-  }
-  fs.rmSync(only, { recursive: true, force: true });
-}
-
 type ProgressFn = (stage: string, detail?: string, percent?: number) => void;
+
+/**
+ * Server lifecycle hooks for engine updates (wired in main.ts; engine.ts must
+ * not import server.ts — that would be a cycle). An update replaces the engine
+ * binary, which Windows refuses to overwrite while the process is alive, so
+ * the server is stopped for the swap and started again afterwards.
+ */
+export interface EngineUpdateHooks {
+  /** true while the engine process is alive */
+  isRunning(): boolean;
+  stop(): void;
+  start(): void;
+}
+let updateHooks: EngineUpdateHooks | null = null;
+export function setEngineUpdateServerHooks(h: EngineUpdateHooks | null) {
+  updateHooks = h;
+}
 
 /** Ensure uv is available for the engine: use the bundled/PATH one, else download and
  *  install it into <engineDir>/.tools/uv. Returns the uv executable path.
@@ -295,6 +284,7 @@ export function registerEngineIpc(getWin: () => BrowserWindow | null) {
     const progress = (stage: string, detail?: string, percent?: number) =>
       emit(win, 'engine:progress', { stage, detail, percent });
 
+    let stoppedServer = false; // server brought down for the binary swap; restart in catch/finally
     try {
       progress('check', tMain('engine.checkPlatform'));
       const asset = assetName();
@@ -325,29 +315,54 @@ export function registerEngineIpc(getWin: () => BrowserWindow | null) {
       );
       if (signal.aborted) throw new AbortError();
 
-      // 2. extract
+      // 2. extract into a fresh staging dir and flatten it there. The engine
+      //    dir is rarely empty on an update, and flattening in place would
+      //    silently no-op next to the old files — the new tree used to end up
+      //    in a nested basalt-<tag>/ folder while the old binary stayed put.
       progress('extract', tMain('engine.extract'));
-      fs.mkdirSync(engineDir, { recursive: true });
-      await extractArchive(archivePath, asset.kind, engineDir);
-      flattenSingleDir(engineDir);
+      const stageDir = path.join(tmpDir, 'extract');
+      fs.rmSync(stageDir, { recursive: true, force: true });
+      fs.mkdirSync(stageDir, { recursive: true });
+      await extractArchive(archivePath, asset.kind, stageDir);
+      flattenSingleDir(stageDir);
       fs.rmSync(archivePath, { force: true });
+
+      // 3. swap the tree in; the server goes down for the duration because
+      //    Windows refuses to overwrite a running executable
+      if (updateHooks && updateHooks.isRunning()) {
+        progress('server', tMain('engine.stoppingServer'));
+        updateHooks.stop();
+        stoppedServer = true;
+      }
+      try {
+        replaceEntries(stageDir, engineDir);
+      } finally {
+        fs.rmSync(stageDir, { recursive: true, force: true });
+      }
+      removeStaleReleaseDirs(engineDir);
 
       const binPath = engineBinPath(engineDir);
       if (!binPath) throw new Error(tMain('engine.unpackError'));
 
-      // 3. ensure uv
+      // 4. ensure uv
       progress('uv', tMain('engine.checkUv'));
       const uv = await ensureUv(engineDir, signal, progress);
       if (signal.aborted) throw new AbortError();
 
-      // 4. uv sync (python env)
+      // 5. uv sync (python env)
       progress('venv', tMain('engine.venv'));
       await runUvSync(engineDir, win, signal, uv);
 
       versionCache = null;
+      if (stoppedServer && updateHooks) {
+        progress('server', tMain('engine.restartingServer'));
+        updateHooks.start();
+        stoppedServer = false;
+      }
       progress('done', tMain('engine.done', rel.tag, engineDir), 100);
       return { ok: true, tag: rel.tag, dir: engineDir };
     } catch (err) {
+      if (stoppedServer && updateHooks) updateHooks.start(); // never leave the server down
       if ((err as Error).name === 'AbortError') {
         progress('cancelled', tMain('engine.cancelled'));
         return { ok: false, cancelled: true };

@@ -2,7 +2,7 @@ import { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu } from 'electron
 import path from 'node:path';
 import fs from 'node:fs';
 import { registerStoreIpc } from './lib/store-ipc';
-import { registerEngineIpc } from './lib/engine';
+import { registerEngineIpc, setEngineUpdateServerHooks } from './lib/engine';
 import { registerModelsIpc } from './lib/models';
 import { registerServerIpc, setServerStateListener, getServerState, startServerFromTray, stopServerQuiet } from './lib/server';
 import { registerBenchIpc } from './lib/bench';
@@ -155,6 +155,15 @@ app.whenReady().then(() => {
   registerEngineIpc(() => win);
   registerModelsIpc(() => win);
   registerServerIpc(() => win);
+  // engine updates replace the engine binary: stop the server around the swap
+  setEngineUpdateServerHooks({
+    isRunning: () => {
+      const st = getServerState();
+      return st === 'starting' || st === 'loading' || st === 'ready';
+    },
+    stop: () => stopServerQuiet(() => win),
+    start: () => startServerFromTray(() => win),
+  });
   registerBenchIpc(() => win);
   registerChatIpc(() => win);
   registerFilesIpc();

@@ -125,6 +125,18 @@ const DICT: Record<string, [string, string, string, string]> = {
     '引擎未返回任何 token——请检查服务器日志，然后重试。',
   ],
   'server.loadingModel': ['Loading model…', 'Модель загружается…', 'Cargando el modelo…', '正在加载模型…'],
+  'engine.stoppingServer': [
+    'Stopping the server for the update…',
+    'Останавливаю сервер на время обновления…',
+    'Deteniendo el servidor para la actualización…',
+    '为更新停止服务器…',
+  ],
+  'engine.restartingServer': [
+    'Restarting the server…',
+    'Перезапускаю сервер…',
+    'Reiniciando el servidor…',
+    '重新启动服务器…',
+  ],
   'server.loadingModelPct': [
     'Loading model… {0}%',
     'Модель загружается… {0}%',
