@@ -194,10 +194,27 @@ function startHealthPolling(getWin: () => BrowserWindow | null) {
     try {
       const res = await fetch(`http://127.0.0.1:${s.port}/health`, { signal: AbortSignal.timeout(4000) });
       if (res.status === 503) {
+        // older engines answer 503 while the model loads
         if (state !== 'loading') setState(getWin, 'loading', tMain('server.loadingModel'));
         return;
       }
-      if (res.ok && state !== 'ready') {
+      if (!res.ok) return;
+      // current engines answer 200 already while the model is still loading:
+      // the body carries loading/loaded/percent, so the status alone lies.
+      let body: { loading?: boolean; loaded?: boolean; percent?: number | null } | null = null;
+      try {
+        body = await res.json();
+      } catch {
+        /* not JSON (old engine) — fall through to the ready check */
+      }
+      if (body && (body.loading === true || body.loaded === false)) {
+        const pct =
+          typeof body.percent === 'number' && body.percent >= 0 ? Math.min(100, Math.round(body.percent)) : null;
+        const detail = pct === null ? tMain('server.loadingModel') : tMain('server.loadingModelPct', pct);
+        if (state !== 'loading' || stateDetail !== detail) setState(getWin, 'loading', detail);
+        return;
+      }
+      if (state !== 'ready') {
         restartAttempts = 0; // healthy again — the watchdog budget refreshes
         gaveUp = false;
         setState(getWin, 'ready', tMain('server.readyDetail'));

@@ -125,6 +125,12 @@ const DICT: Record<string, [string, string, string, string]> = {
     '引擎未返回任何 token——请检查服务器日志，然后重试。',
   ],
   'server.loadingModel': ['Loading model…', 'Модель загружается…', 'Cargando el modelo…', '正在加载模型…'],
+  'server.loadingModelPct': [
+    'Loading model… {0}%',
+    'Модель загружается… {0}%',
+    'Cargando el modelo… {0}%',
+    '正在加载模型… {0}%',
+  ],
   'server.exited': ['Process exited with code {0}', 'Процесс завершился с кодом {0}', 'El proceso finalizó con el código {0}', '进程以代码 {0} 退出'],
   'chat.busy': ['Wait for the current response to finish', 'Дождитесь окончания текущего ответа', 'Espere a que finalice la respuesta actual', '请等待当前回复完成'],
   'update.alreadyDownloading': ['The update download is already in progress', 'Обновление уже скачивается', 'La descarga de la actualización ya está en curso', '更新正在下载中'],
