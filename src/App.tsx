@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { marked } from 'marked';
-import DOMPurify from 'dompurify';
+
 import SetupPage from './pages/SetupPage';
 import ModelsPage from './pages/ModelsPage';
 import ChatPage from './pages/ChatPage';
@@ -10,7 +9,8 @@ import HelpPage from './pages/HelpPage';
 import IntegrationsPage from './pages/IntegrationsPage';
 import ConsolePage from './pages/ConsolePage';
 import { I18nProvider, useI18n, LANGS, LANG_LABELS, type Lang } from './i18n';
-import { findChangelog } from './changelog';
+import { whatsNewMarkdown } from './changelog';
+import { renderReleaseNotes } from './markdown';
 
 export type PageId = 'setup' | 'models' | 'chat' | 'server' | 'console' | 'integrations' | 'settings' | 'help';
 
@@ -269,13 +269,6 @@ function EngineUpdateBanner() {
 
 const RELEASES_API = 'https://api.github.com/repos/Nero-Dark/basalt-hub/releases/latest';
 
-marked.setOptions({ gfm: true, breaks: true });
-
-/** Release notes are untrusted HTML source: parse markdown, then sanitize before inject (same as ChatPage). */
-function renderReleaseNotes(text: string): string {
-  return DOMPurify.sanitize(marked.parse(text, { async: false }) as string);
-}
-
 /**
  * Shown once after the app itself was updated. Prefers the bundled localized
  * notes for the exact running version (instant, correct language, works
@@ -284,12 +277,21 @@ function renderReleaseNotes(text: string): string {
  * fetch fails (offline / rate-limited) the version is marked as seen and the
  * modal is skipped; the parent keeps a session flag so it never nags.
  */
-function WhatsNewModal({ appVersion, onDismiss }: { appVersion: string; onDismiss: () => void }) {
+function WhatsNewModal({
+  appVersion,
+  lastSeenVersion,
+  onDismiss,
+}: {
+  appVersion: string;
+  lastSeenVersion: string;
+  onDismiss: () => void;
+}) {
   const { t, lang } = useI18n();
   const [release, setRelease] = useState<{ tag: string; body: string } | null>(null);
 
-  // bundled notes for this exact version — recomputed on every language switch
-  const bundled = findChangelog(appVersion, lang);
+  // bundled notes: cumulative when versions were skipped between lastSeen and
+  // the running one, bare entry otherwise; recomputed on every language switch
+  const bundled = whatsNewMarkdown(appVersion, lastSeenVersion, lang);
 
   useEffect(() => {
     if (bundled) return; // nothing to fetch, the notes are already here
@@ -575,7 +577,11 @@ function AppInner() {
       {!whatsNewDone &&
         window.basalt?.appVersion &&
         settings.lastSeenVersion !== window.basalt.appVersion && (
-          <WhatsNewModal appVersion={window.basalt.appVersion} onDismiss={dismissWhatsNew} />
+          <WhatsNewModal
+            appVersion={window.basalt.appVersion}
+            lastSeenVersion={settings.lastSeenVersion}
+            onDismiss={dismissWhatsNew}
+          />
         )}
     </div>
   );

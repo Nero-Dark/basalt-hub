@@ -511,6 +511,8 @@ const D: Record<string, Entry> = {
     '最大并行请求数必须是 1 到 64 的整数',
   ],
   'settings.about': ['About the app', 'О приложении', 'Acerca de la app', '关于应用'],
+  'settings.changelogBtn': ['Changelog', 'Ченджлог', 'Registro de cambios', '更新日志'],
+  'settings.changelogTitle': ['All releases', 'Все релизы', 'Todos los lanzamientos', '全部版本'],
   'settings.aboutText': [
     '<b>Basalt Hub</b> is an independent shell for the <a href="https://github.com/jesdga95/basalt">Basalt</a> local inference engine (MIT). The app is not affiliated with the engine authors; the name is used to describe compatibility. The engine and models are downloaded from official sources (GitHub, Hugging Face) and are subject to their licenses.<br/>The engine requires an NVIDIA Blackwell GPU (RTX 50 series) and driver R580+. All processing happens directly on your computer.',
     '<b>Basalt Hub</b> — независимая оболочка для движка локального вывода <a href="https://github.com/jesdga95/basalt">Basalt</a> (MIT). Приложение не аффилировано с авторами движка; название используется для описания совместимости. Движок и модели скачиваются с официальных источников (GitHub, Hugging Face) и подпадают под их лицензии.<br/>Движок требует видеокарту NVIDIA Blackwell (RTX 50-й серии) и драйвер R580+. Всё общение идёт напрямую с вашим компьютером.',

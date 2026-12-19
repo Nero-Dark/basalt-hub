@@ -289,3 +289,54 @@ export function findChangelog(version: string, lang: Lang): string | null {
   if (!entry) return null;
   return entry.notes[lang] ?? entry.notes.en;
 }
+
+function compareSemver(a: string, b: string): number {
+  const pa = a.split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = b.split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+}
+
+/** Entries in the (from, to] version range, newest first. */
+function entriesBetween(from: string, to: string): ChangelogEntry[] {
+  return CHANGELOG.filter((e) => compareSemver(from, e.version) < 0 && compareSemver(e.version, to) <= 0).sort(
+    (a, b) => compareSemver(b.version, a.version),
+  );
+}
+
+function notesOf(e: ChangelogEntry, lang: Lang): string {
+  return e.notes[lang] ?? e.notes.en;
+}
+
+/**
+ * Notes for the (from, to] range, newest first, each block under a "## v…"
+ * header. A single-version range returns the bare entry (what the modal showed
+ * before); an empty range returns null so the caller can fall back.
+ */
+export function changelogBetween(from: string, to: string, lang: Lang): string | null {
+  const entries = entriesBetween(from, to);
+  if (!entries.length) return null;
+  if (entries.length === 1) return notesOf(entries[0], lang);
+  return entries.map((e) => `## v${e.version}\n\n${notesOf(e, lang)}`).join('\n\n');
+}
+
+/**
+ * What the update modal shows: the cumulative range when the user skipped
+ * versions between the last seen one and the running one, the bare entry
+ * otherwise (fresh install included — no "seen" version yet).
+ */
+export function whatsNewMarkdown(appVersion: string, lastSeen: string, lang: Lang): string | null {
+  if (!lastSeen || compareSemver(lastSeen, appVersion) >= 0) return findChangelog(appVersion, lang);
+  return changelogBetween(lastSeen, appVersion, lang) ?? findChangelog(appVersion, lang);
+}
+
+/** Every bundled release, newest first, as one markdown blob for the in-app viewer. */
+export function allChangelogMarkdown(lang: Lang): string {
+  return [...CHANGELOG]
+    .sort((a, b) => compareSemver(b.version, a.version))
+    .map((e) => `## v${e.version}\n\n${notesOf(e, lang)}`)
+    .join('\n\n');
+}

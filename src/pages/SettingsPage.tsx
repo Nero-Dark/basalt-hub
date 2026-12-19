@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useT, useI18n, LANGS, LANG_FULL_LABELS } from '../i18n';
+import { allChangelogMarkdown } from '../changelog';
+import { renderReleaseNotes } from '../markdown';
 import type { Settings } from '../App';
 
 export default function SettingsPage({
@@ -23,6 +25,7 @@ export default function SettingsPage({
   const [updateOk, setUpdateOk] = useState(false);
   const [updatePercent, setUpdatePercent] = useState(0);
   const [openAtLogin, setOpenAtLogin] = useState(false);
+  const [showChangelog, setShowChangelog] = useState(false);
 
   useEffect(() => {
     window.basalt.getLoginItem().then((v) => setOpenAtLogin(Boolean(v)));
@@ -269,6 +272,9 @@ export default function SettingsPage({
             >
               {updateState === 'checking' ? t('update.checking') : t('update.check')}
             </button>
+            <button className="btn small" onClick={() => setShowChangelog(true)}>
+              {t('settings.changelogBtn')}
+            </button>
             {updateState === 'available' && (
               <button className="btn primary small" onClick={downloadUpdate}>
                 {t('update.button')}
@@ -294,6 +300,22 @@ export default function SettingsPage({
           )}
         </div>
       </div>
+
+      {showChangelog && (
+        <div className="modal-overlay" onClick={() => setShowChangelog(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <h2 className="modal-title">{t('settings.changelogTitle')}</h2>
+            <div className="modal-body markdown-body">
+              <div dangerouslySetInnerHTML={{ __html: renderReleaseNotes(allChangelogMarkdown(lang)) }} />
+            </div>
+            <div className="row" style={{ justifyContent: 'flex-end' }}>
+              <button className="btn primary" onClick={() => setShowChangelog(false)}>
+                {t('whatsnew.gotIt')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
