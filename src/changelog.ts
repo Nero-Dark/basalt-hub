@@ -17,6 +17,139 @@ export interface ChangelogEntry {
 
 const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.1.0',
+    notes: {
+      en: `### 🛡 Engine downloads are verified now
+
+Every download is checked before it touches your disk: the engine release archive against the upstream minisign signature (a pinned Ed25519 key), the Python toolchain archive against its SHA-256. A mismatch aborts the install — a tampered or corrupted file can never get extracted.
+
+### ★ Best pack for your machine, plus scenario presets
+
+The Models tab now marks with a ★ which pack actually fits your hardware best — computed from your VRAM, RAM and NVMe, the same honest math as the fit badges. Below it, four scenario presets: **Coding**, **Vision**, **Chat** and **Roleplay**, each with a curated pack. Pick one and the Hub downloads the right file for you.
+
+### 💬 Chat: export and an honest context meter
+
+Any conversation can be exported from the sidebar as Markdown or JSON. The context meter now counts the tokens the engine itself reports — the number is real, not an estimate.
+
+### 🏁 Benchmark leaderboard (opt-in)
+
+The Server tab can share benchmark results to a public leaderboard: off by default, anonymous, no personal data — just model, GPU, engine version and speed. **Share** opens a prefilled GitHub issue you review before sending; **View** shows the top 10 right in the app.
+
+### 🐧 Linux: one-line install
+
+\`\`\`
+curl -fsSL https://raw.githubusercontent.com/Nero-Dark/basalt-hub/main/scripts/install.sh | sh
+\`\`\`
+
+The script picks the .deb when apt is available, otherwise installs the AppImage into \`~/.local/bin\` with a desktop entry — and verifies the download's integrity either way.
+
+### 🐛 Fixed
+
+- Switching conversations mid-reply no longer corrupts messages — the switch waits for the reply to finish.
+- A stalled self-update download no longer spins forever: a 30 s watchdog reports a clear error instead.
+- The sidebar VRAM readout showed «0.0 GB» — now it shows real GiB numbers.
+- Restarting the engine waits for the actual stop instead of a fixed pause.
+- A corrupt settings file falls back to defaults instead of breaking the app.
+- Security hardening: model downloads cannot leave the models folder, only http(s)/mailto links open outside the app, and secret files are written with owner-only permissions.`,
+      ru: `### 🛡 Загрузки движка теперь проверяются
+
+Каждый архив проверяется до того, как коснётся диска: релиз движка — по minisign-подписи (Ed25519, закреплённый ключ), архив Python-окружения — по SHA-256. Несовпадение прерывает установку — подделанный или побитый файл не распакуется.
+
+### ★ Лучшая упаковка для твоей машины + пресеты сценариев
+
+Вкладка Models помечает ★, какая упаковка реально лучше всего ляжет на твоё железо — по тем же честным расчётам из VRAM, RAM и NVMe, что и бейджи размещения. Ниже — четыре пресета сценариев: **Coding**, **Vision**, **Chat** и **Roleplay**, у каждого своя подобранная упаковка. Выбираешь — Hub сам скачивает нужный файл.
+
+### 💬 Чат: экспорт и честный контекст
+
+Любой разговор выгружается из сайдбара в Markdown или JSON. Шкала контекста считает токены, которые сообщает сам движок, — цифра настоящая, а не оценка.
+
+### 🏁 Лидборд бенчмарков (по желанию)
+
+Вкладка Server умеет делиться результатами бенчмарка в публичный лидерборд: по умолчанию выключено, анонимно, без личных данных — только модель, GPU, версия движка и скорость. **Share** открывает заполненный GitHub issue — отправить можно после проверки из браузера; **View** показывает топ-10 прямо в приложении.
+
+### 🐧 Linux: установка в одну строку
+
+\`\`\`
+curl -fsSL https://raw.githubusercontent.com/Nero-Dark/basalt-hub/main/scripts/install.sh | sh
+\`\`\`
+
+Скрипт сам выбирает .deb, когда есть apt, иначе ставит AppImage в \`~/.local/bin\` с записью в меню — и в обоих случаях проверяет целостность загрузки.
+
+### 🐛 Исправлено
+
+- Переключение чата во время ответа больше не портит сообщения — переключение подождёт окончания ответа.
+- Зависшая загрузка апдейта больше не крутится вечно: watchdog на 30 с и понятная ошибка.
+- Сайдбар показывал «0.0 GB» видеопамяти — теперь честные GiB.
+- Перезапуск движка ждёт реальной остановки вместо фиксированной паузы.
+- Повреждённый файл настроек откатывается к дефолтам, а не роняет приложение.
+- Усиление безопасности: загрузки моделей не выходят пределы папки моделей, наружу открываются только http(s)/mailto-ссылки, секретные файлы пишутся с правами только владельца.`,
+      es: `### 🛡 Las descargas del motor ahora se verifican
+
+Cada archivo se comprueba antes de tocar el disco: el lanzamiento del motor contra la firma minisign de origen (clave Ed25519 fijada) y el entorno de Python contra su SHA-256. Si algo no coincide, la instalación se aborta: un archivo manipulado o dañado nunca se extrae.
+
+### ★ El mejor paquete para tu máquina, y presets de escenario
+
+La pestaña Models marca con ★ qué paquete encaja mejor de verdad en tu hardware — con la misma cuenta honesta de VRAM, RAM y NVMe que los badges de encaje. Debajo hay cuatro presets de escenario: **Coding**, **Vision**, **Chat** y **Roleplay**, cada uno con su paquete elegido. Elige uno y el Hub descarga el archivo correcto por ti.
+
+### 💬 Chat: exportación y un medidor de contexto honesto
+
+Cualquier conversación se exporta desde la barra lateral a Markdown o JSON. El medidor de contexto ahora cuenta los tokens que reporta el propio motor: la cifra es real, no una estimación.
+
+### 🏁 Clasificación de benchmarks (opt-in)
+
+La pestaña Server puede compartir resultados del benchmark en una clasificación pública: desactivada por defecto, anónima y sin datos personales — solo modelo, GPU, versión del motor y velocidad. **Share** abre un issue de GitHub precargado que revisas antes de enviar; **View** muestra el top 10 dentro de la app.
+
+### 🐧 Linux: instalación en una línea
+
+\`\`\`
+curl -fsSL https://raw.githubusercontent.com/Nero-Dark/basalt-hub/main/scripts/install.sh | sh
+\`\`\`
+
+El script elige el .deb cuando hay apt; si no, instala el AppImage en \`~/.local/bin\` con entrada de menú — y verifica la integridad de la descarga en ambos casos.
+
+### 🐛 Corregido
+
+- Cambiar de conversación durante una respuesta ya no corrompe los mensajes: el cambio espera a que termine.
+- Una descarga de actualización estancada ya no gira para siempre: un watchdog de 30 s reporta un error claro.
+- La lectura de VRAM de la barra lateral mostraba «0.0 GB» — ahora muestra GiB reales.
+- Reiniciar el motor espera la parada real en vez de una pausa fija.
+- Un archivo de ajustes corrupto vuelve a los valores por defecto en vez de romper la app.
+- Endurecimiento de seguridad: las descargas de modelos no pueden salir de la carpeta de modelos, hacia fuera solo se abren enlaces http(s)/mailto, y los archivos secretos se escriben con permisos de solo propietario.`,
+      zh: `### 🛡 引擎下载现在会验证
+
+每个压缩包在落盘前都会校验：引擎发布包对照上游 minisign 签名（固定的 Ed25519 密钥），Python 环境包对照 SHA-256。不匹配即中止安装——被篡改或损坏的文件绝不会解压。
+
+### ★ 最适合你机器的模型包 + 场景预设
+
+Models 页会用 ★ 标出在你的硬件上真正最合适的模型包——用和适配徽章相同的诚实算法，基于你的 VRAM、RAM 和 NVMe 计算。下面有四个场景预设：**Coding**、**Vision**、**Chat** 和 **Roleplay**，每个都配好了模型包。选一个，Hub 会自动下载对应文件。
+
+### 💬 聊天：导出与诚实的上下文计量
+
+任何对话都能从侧栏导出为 Markdown 或 JSON。上下文计量现在按引擎自报的 token 数计算——数字是真实的，不是估算。
+
+### 🏁 基准测试排行榜（可选加入）
+
+Server 页可以把基准测试结果分享到公开排行榜：默认关闭、匿名、不含个人数据——只有模型、GPU、引擎版本和速度。**Share** 会打开预填好的 GitHub issue，发送前可以先检查；**View** 在应用内显示前十。
+
+### 🐧 Linux：一行命令安装
+
+\`\`\`
+curl -fsSL https://raw.githubusercontent.com/Nero-Dark/basalt-hub/main/scripts/install.sh | sh
+\`\`\`
+
+有 apt 时脚本会自动选择 .deb，否则把 AppImage 装到 \`~/.local/bin\` 并创建菜单项——两种情况都会校验下载完整性。
+
+### 🐛 修复
+
+- 回复进行中切换会话不会再弄乱消息——切换会等当前回复结束。
+- 更新下载卡住不再无限转圈：30 秒 watchdog 会给出明确报错。
+- 侧栏曾显示「0.0 GB」显存——现在显示真实的 GiB。
+- 重启引擎会等待真正停止，而不是固定暂停。
+- 损坏的配置文件会回退到默认值，而不是让应用崩溃。
+- 安全加固：模型下载无法逃出模型文件夹；对外只打开 http(s)/mailto 链接；机密文件以仅所有者可读写的权限写入。`,
+    },
+  },
+  {
     version: '1.0.3',
     notes: {
       en: `### 📜 Changelog you can actually catch up on
