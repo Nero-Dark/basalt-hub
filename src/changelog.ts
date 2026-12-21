@@ -19,26 +19,38 @@ const CHANGELOG: ChangelogEntry[] = [
   {
     version: '1.1.2',
     notes: {
-      en: `### 🔧 Engine updates download cleanly now
+      en: `### 🔧 Engine updates verify signatures again
 
-The update checker downloaded the release manifest and its signature through the resumable-download machinery — a leftover partial file from an interrupted earlier attempt could splice stale bytes into the new one, and the signature check then rejected a perfectly valid release. This is what broke updating to engine 0.10.0 (the 0.10.0 release itself is fine; its signature verifies).
+Updating the engine (e.g. to Basalt 0.10.0) could fail with "Could not verify the release manifest signature" even though the release itself was perfectly fine. Two bugs are fixed:
 
-Manifest and signature are now fetched fresh in one pass, a server that ignores range requests can no longer duplicate a download's prefix, and if verification ever fails the error names the reason instead of a generic refusal.`,
-      ru: `### 🔧 Обновление движка теперь качается начисто
+- The BLAKE2b hash used by release signatures was missing from the app's crypto library, so the signature check could never run inside the app at all. The hash is now implemented in the app itself.
+- The manifest and its signature were downloaded through the resumable-download machinery — a leftover partial file from an interrupted earlier attempt could corrupt them. They are now fetched fresh in one pass.
 
-Проверка обновлений скачивала манифест релиза и его подпись через механизм докачки: остаток от прерванной прошлой попытки мог примешать старые байты к новым — и проверка подписи отвергала заведомовалидный релиз. Именно на этом застопорилось обновление до движка 0.10.0 (сам релиз 0.10.0 в порядке, его подпись сходится).
+The 0.10.0 release itself is fine — its signature verifies.`,
+      ru: `### 🔧 Обновление движка снова корректно проверяет подпись
 
-Манифест и подпись теперь качаются сразу и начисто, сервер, проигнорировавший Range-запрос, больше не удваивает начало файла, а если проверка когда-нибудь не пройдёт — ошибка назовёт причину, а не просто «отклонено».`,
-      es: `### 🔧 Las actualizaciones del motor se descargan ahora de limpio
+Обновление движка (например, до Basalt 0.10.0) могло завершаться ошибкой «Не удалось проверить подпись манифеста релиза», даже когда с самим релизом всё в порядке. Исправлены две ошибки:
 
-El comprobador de actualizaciones descargaba el manifiesto del lanzamiento y su firma con la mecánica de reanudación: un resto de un intento anterior interrumpido podía mezclar bytes viejos en los nuevos, y la verificación de la firma rechazaba un lanzamiento perfectamente válido (así se bloqueó la actualización al motor 0.10.0; el lanzamiento en sí está bien y su firma verifica).
+- В криптобиблиотеке приложения отсутствовал хеш BLAKE2b, которым подписываются релизы, — проверка подписи внутри приложения просто не могла выполниться. Теперь этот хеш вычисляется встроенным кодом приложения.
+- Манифест и подпись качались через механизм докачки — остаток от прерванной прошлой попытки мог их испортить. Теперь они скачиваются сразу и начисто.
 
-El manifiesto y la firma se descargan ahora de una pasada, limpia; un servidor que ignora las peticiones Range ya no puede duplicar el inicio del archivo; y si la verificación falla, el error dirá el motivo en vez de un rechazo genérico.`,
-      zh: `### 🔧 引擎更新现在会干净地下载
+Сам релиз 0.10.0 в порядке — его подпись сходится.`,
+      es: `### 🔧 Las actualizaciones del motor vuelven a verificar la firma
 
-更新检查通过断点续传机制下载发布清单及其签名：上次中断尝试留下的残留文件可能把旧字节混入新文件，导致签名校验拒绝了完全有效的发布（升级到引擎 0.10.0 就是卡在这里；0.10.0 发布本身没有问题，签名是能通过校验的）。
+Actualizar el motor (p. ej. a Basalt 0.10.0) podía fallar con «No se pudo verificar la firma del manifiesto de lanzamiento» aunque el lanzamiento estuviera perfectamente bien. Se arreglan dos errores:
 
-清单和签名现在一次性干净下载；忽略 Range 请求的服务器无法再复制文件开头；如果校验失败，错误会说明原因，而不是笼统地拒绝。`,
+- A la biblioteca criptográfica de la app le faltaba el hash BLAKE2b que usan las firmas de lanzamiento, así que la verificación de la firma no podía ejecutarse dentro de la app en absoluto. El hash ahora está implementado en la propia app.
+- El manifiesto y su firma se descargaban con la mecánica de reanudación: un resto de un intento anterior interrumpido podía corromperlos. Ahora se descargan de una pasada, limpia.
+
+El lanzamiento 0.10.0 en sí está bien: su firma verifica.`,
+      zh: `### 🔧 引擎更新重新正确校验签名
+
+升级引擎（例如升级到 Basalt 0.10.0）可能失败并报「无法验证发布清单签名」，即使发布本身完全正常。修复了两个错误：
+
+- 应用的加密库缺少发布签名所用的 BLAKE2b 哈希——签名校验在应用内根本无从执行。现在该哈希由应用内置代码计算。
+- 清单和签名通过断点续传机制下载——上次中断尝试留下的残留文件可能将其损坏。现在它们一次性干净下载。
+
+0.10.0 发布本身没有问题——签名能通过校验。`,
     },
   },
   {
