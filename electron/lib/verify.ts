@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import { blake2b512 } from './blake2b';
 
 /**
  * Verification of downloaded artifacts before they are used.
@@ -18,7 +19,8 @@ import crypto from 'node:crypto';
  * - astral-sh/uv publishes a `<archive>.sha256` sidecar next to every
  *   archive (sha256sum format: "<hash>  <filename>").
  *
- * minisign (2.x, Ed25519) is verified in pure JS on top of node:crypto —
+ * minisign (2.x, Ed25519) is verified in pure JS — node:crypto for Ed25519,
+ * blake2b.ts for the prehash (Electron's OpenSSL has no BLAKE2b) —
  * zero new dependencies. Signature file layout (jedisct1/minisign, sig_load):
  *   line 1: "untrusted comment: …"   (ignored, untrusted)
  *   line 2: base64(SigStruct) = alg[2] + keynum[8] + sig[64]
@@ -42,8 +44,7 @@ export type VerifyFailReason =
   | 'unsupported-alg' // not an "ED" (prehashed Ed25519) signature
   | 'key-mismatch' // signature was not made by the pinned key
   | 'signature' // Ed25519 signature over the file does not verify
-  | 'comment-signature' // trusted comment is not bound by the signature
-  | 'hash-unavailable'; // this Node build lacks BLAKE2b-512
+  | 'comment-signature'; // trusted comment is not bound by the signature
 
 export type VerifyResult = { ok: true } | { ok: false; reason: VerifyFailReason };
 
@@ -98,13 +99,10 @@ export function verifyMinisign(message: Buffer, sigFileText: string, pinnedKeyB6
     return { ok: false, reason: 'malformed' };
   }
 
-  // "ED" format: the file signature covers BLAKE2b-512 of the message (keyless, 64-byte output)
-  let digest: Buffer;
-  try {
-    digest = crypto.createHash('blake2b512').update(message).digest();
-  } catch {
-    return { ok: false, reason: 'hash-unavailable' };
-  }
+  // "ED" format: the file signature covers BLAKE2b-512 of the message (keyless,
+  // 64-byte output). Computed in pure JS (blake2b.ts) — Electron's OpenSSL has
+  // no BLAKE2b, so node:crypto cannot do it inside the app.
+  const digest = blake2b512(message);
   if (!crypto.verify(null, digest, pkObj, sig)) return { ok: false, reason: 'signature' };
   // the global signature binds the file signature to the trusted comment
   if (!crypto.verify(null, Buffer.concat([sig, Buffer.from(trusted, 'utf8')]), pkObj, globalSig))
