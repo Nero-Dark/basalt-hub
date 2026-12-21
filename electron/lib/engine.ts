@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { loadSettings } from './store';
-import { downloadFile, AbortError } from './http';
+import { downloadFile, downloadFresh, AbortError } from './http';
 import { emit } from './emit';
 import { fetchLatestRelease, compareSemver, type GhRelease } from './ghrelease';
 import { tMain } from './i18n';
@@ -164,14 +164,18 @@ async function resolveExpectedSha256(
     const manifestPath = path.join(tmpDir, 'release.json');
     const sigPath = path.join(tmpDir, 'release.json.minisig');
     try {
-      await downloadFile(manifestAsset.url, manifestPath, () => {}, signal);
-      await downloadFile(sigAsset.url, sigPath, () => {}, signal);
+      // fresh one-pass downloads: these tiny files must never resume over a
+      // stale .part left by an interrupted earlier run in the shared temp dir
+      await downloadFresh(manifestAsset.url, manifestPath, signal);
+      await downloadFresh(sigAsset.url, sigPath, signal);
       const message = fs.readFileSync(manifestPath);
       const sigText = fs.readFileSync(sigPath, 'utf8');
       const v = verifyMinisign(message, sigText);
       if (!v.ok) {
         console.error(`release manifest verification failed: ${v.reason}`);
-        throw new Error(tMain('engine.sigInvalid', rel.tag));
+        // the reason rides along so a support report can tell key rotation
+        // (key-mismatch) from a corrupted download (malformed/signature)
+        throw new Error(`${tMain('engine.sigInvalid', rel.tag)} (${v.reason})`);
       }
       const entry = parseManifestEntry(message.toString('utf8'), wantedName);
       if (!entry) throw new Error(tMain('engine.manifestEntry', wantedName));

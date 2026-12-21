@@ -8,12 +8,13 @@ vi.mock('node:fs', () => {
     statSync: vi.fn(),
     rmSync: vi.fn(),
     renameSync: vi.fn(),
+    writeFileSync: vi.fn(),
     promises: { open: vi.fn() },
   };
   return { __esModule: true, default: fsMock, ...fsMock };
 });
 
-import { downloadFile, AbortError, ssePayloads, reasoningText, type SseChunk } from '../electron/lib/http';
+import { downloadFile, downloadFresh, AbortError, ssePayloads, reasoningText, type SseChunk } from '../electron/lib/http';
 
 const fm = vi.mocked(fs);
 // the factory above makes this a vi.fn, but the real fs types hide that
@@ -41,6 +42,7 @@ beforeEach(() => {
   fm.statSync.mockReset();
   fm.rmSync.mockReset();
   fm.renameSync.mockReset();
+  fm.writeFileSync.mockReset();
   openMock.mockReset();
   // default: no .part file on disk
   fm.statSync.mockImplementation(() => {
@@ -95,6 +97,22 @@ describe('downloadFile', () => {
     fm.statSync.mockReturnValue({ size: 5 } as never);
     fetchMock
       .mockResolvedValueOnce(new Response(null, { status: 416 }))
+      .mockResolvedValueOnce(streamResponse(['abc'], { headers: { 'content-length': '3' } }));
+
+    await downloadFile(url, dest, onProgress);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0][1].headers).toEqual({ Range: 'bytes=5-' });
+    expect(fetchMock.mock.calls[1][1].headers).toBeUndefined();
+    expect(fm.rmSync).toHaveBeenCalledWith(partPath, { force: true });
+    expect(openMock).toHaveBeenCalledWith(partPath, 'w');
+    expect(onProgress).toHaveBeenLastCalledWith({ received: 3, total: 3, speed: 0 });
+  });
+
+  it('200 in answer to a ranged request: the range was ignored — restart from scratch instead of appending', async () => {
+    fm.statSync.mockReturnValue({ size: 5 } as never);
+    fetchMock
+      .mockResolvedValueOnce(streamResponse(['0123456789'], { headers: { 'content-length': '10' } }))
       .mockResolvedValueOnce(streamResponse(['abc'], { headers: { 'content-length': '3' } }));
 
     await downloadFile(url, dest, onProgress);
@@ -194,6 +212,32 @@ describe('downloadFile', () => {
     fetchMock.mockResolvedValue(new Response(body));
 
     await expect(downloadFile(url, dest, onProgress)).rejects.toThrow('disk on fire');
+  });
+});
+
+describe('downloadFresh', () => {
+  const dest = path.join('tmp', 'release.json.minisig');
+  const url = 'https://example.com/release.json.minisig';
+
+  it('writes the whole body in one pass — no .part, no resume, no rename', async () => {
+    fetchMock.mockResolvedValue(new Response('sig-bytes'));
+
+    await downloadFresh(url, dest);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][1].headers).toBeUndefined();
+    expect(fm.mkdirSync).toHaveBeenCalledWith(path.dirname(dest), { recursive: true });
+    expect(fm.writeFileSync).toHaveBeenCalledTimes(1);
+    expect(fm.writeFileSync.mock.calls[0][0]).toBe(dest);
+    expect((fm.writeFileSync.mock.calls[0][1] as Buffer).toString()).toBe('sig-bytes');
+    expect(fm.renameSync).not.toHaveBeenCalled();
+  });
+
+  it('throws on a non-2xx response and never writes the file', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 404 }));
+
+    await expect(downloadFresh(url, dest)).rejects.toThrow('HTTP 404 for ' + url);
+    expect(fm.writeFileSync).not.toHaveBeenCalled();
   });
 });
 

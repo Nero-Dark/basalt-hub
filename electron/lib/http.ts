@@ -59,8 +59,11 @@ export async function downloadFile(
 
   let res = await withAbortNormalization(signal, () => doFetch(startBytes > 0 ? startBytes : undefined));
 
-  // If the server rejects the range (416) or the partial file is invalid, restart from scratch.
-  if (startBytes > 0 && (res.status === 416 || res.status === 403)) {
+  // Restart from scratch when the partial file is unusable: the server rejects
+  // the range (416/403), or answers 200 to a ranged request — a 200 means the
+  // range was ignored and the full body is coming, so appending would duplicate
+  // the prefix and corrupt the file.
+  if (startBytes > 0 && (res.status === 416 || res.status === 403 || res.status === 200)) {
     fs.rmSync(partPath, { force: true });
     startBytes = 0;
     res = await withAbortNormalization(signal, () => doFetch(undefined));
@@ -108,6 +111,22 @@ export async function downloadFile(
 
   onProgress({ received, total, speed: 0 });
   fs.renameSync(partPath, dest);
+}
+
+/**
+ * Download a small file (release manifests, signature sidecars) in one fresh
+ * pass: no .part/resume machinery. The resume logic is for big archives where
+ * a restart is expensive; for tiny files it is only a liability — a leftover
+ * .part from an interrupted earlier run in the shared temp dir would splice
+ * stale bytes into the new download and corrupt a file that is about to be
+ * cryptographically verified.
+ */
+export async function downloadFresh(url: string, dest: string, signal?: AbortSignal): Promise<void> {
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  const res = await withAbortNormalization(signal, () => fetch(url, { signal, redirect: 'follow' }));
+  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+  const buf = Buffer.from(await withAbortNormalization(signal, () => res.arrayBuffer()));
+  fs.writeFileSync(dest, buf);
 }
 
 /** One parsed SSE payload: the delta shape the engine's /v1/chat/completions emits. */
