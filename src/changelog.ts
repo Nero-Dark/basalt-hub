@@ -17,6 +17,31 @@ export interface ChangelogEntry {
 
 const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.1.2',
+    notes: {
+      en: `### 🔧 Engine updates download cleanly now
+
+The update checker downloaded the release manifest and its signature through the resumable-download machinery — a leftover partial file from an interrupted earlier attempt could splice stale bytes into the new one, and the signature check then rejected a perfectly valid release. This is what broke updating to engine 0.10.0 (the 0.10.0 release itself is fine; its signature verifies).
+
+Manifest and signature are now fetched fresh in one pass, a server that ignores range requests can no longer duplicate a download's prefix, and if verification ever fails the error names the reason instead of a generic refusal.`,
+      ru: `### 🔧 Обновление движка теперь качается начисто
+
+Проверка обновлений скачивала манифест релиза и его подпись через механизм докачки: остаток от прерванной прошлой попытки мог примешать старые байты к новым — и проверка подписи отвергала заведомовалидный релиз. Именно на этом застопорилось обновление до движка 0.10.0 (сам релиз 0.10.0 в порядке, его подпись сходится).
+
+Манифест и подпись теперь качаются сразу и начисто, сервер, проигнорировавший Range-запрос, больше не удваивает начало файла, а если проверка когда-нибудь не пройдёт — ошибка назовёт причину, а не просто «отклонено».`,
+      es: `### 🔧 Las actualizaciones del motor se descargan ahora de limpio
+
+El comprobador de actualizaciones descargaba el manifiesto del lanzamiento y su firma con la mecánica de reanudación: un resto de un intento anterior interrumpido podía mezclar bytes viejos en los nuevos, y la verificación de la firma rechazaba un lanzamiento perfectamente válido (así se bloqueó la actualización al motor 0.10.0; el lanzamiento en sí está bien y su firma verifica).
+
+El manifiesto y la firma se descargan ahora de una pasada, limpia; un servidor que ignora las peticiones Range ya no puede duplicar el inicio del archivo; y si la verificación falla, el error dirá el motivo en vez de un rechazo genérico.`,
+      zh: `### 🔧 引擎更新现在会干净地下载
+
+更新检查通过断点续传机制下载发布清单及其签名：上次中断尝试留下的残留文件可能把旧字节混入新文件，导致签名校验拒绝了完全有效的发布（升级到引擎 0.10.0 就是卡在这里；0.10.0 发布本身没有问题，签名是能通过校验的）。
+
+清单和签名现在一次性干净下载；忽略 Range 请求的服务器无法再复制文件开头；如果校验失败，错误会说明原因，而不是笼统地拒绝。`,
+    },
+  },
+  {
     version: '1.1.1',
     notes: {
       en: `### 💬 Replies no longer cut short

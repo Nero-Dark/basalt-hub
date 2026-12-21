@@ -73,7 +73,7 @@ describe('allChangelogMarkdown', () => {
     const md = allChangelogMarkdown('en');
     expect(md.indexOf('## v1.0.2')).toBeLessThan(md.indexOf('## v1.0.1'));
     expect(md).toContain('## v0.8.1');
-    expect(md.split('## v').length).toBe(9); // 8 bundled versions + the leading empty part
+    expect(md.split('## v').length).toBe(10); // 9 bundled versions + the leading empty part
   });
 
   it('follows the requested language', () => {
