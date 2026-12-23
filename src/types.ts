@@ -58,7 +58,9 @@ export interface ServerStatus {
 export interface ServerMetrics {
   tok_s?: number;
   gpu_util?: number;
+  /** VRAM currently used by the engine, in bytes (/metrics hardware.gpus[].mem_used) */
   vram_used?: number;
+  /** total VRAM of the GPU, in bytes (/metrics hardware.gpus[].mem_total) */
   vram_total?: number;
   gpu_temp?: number;
   /** MoE experts currently cached in system RAM, MiB (0 = everything fits VRAM) */

@@ -406,8 +406,8 @@ function AppInner() {
             <div className="side-metrics" title={t('metrics.hint')}>
               <div>
                 ⚡ {typeof metrics.tok_s === 'number' ? metrics.tok_s.toFixed(1) : '—'} tok/s ·{' '}
-                {/* engine reports MiB — binary conversion, same GiB label as the Server tab */}
-                {metrics.vram_used !== undefined ? `${(metrics.vram_used / 1024).toFixed(1)}/${(metrics.vram_total !== undefined ? (metrics.vram_total / 1024).toFixed(1) : '?')}` : '—'} GiB
+                {/* /metrics reports VRAM in bytes (hardware.gpus[].mem_used) — convert to GiB via 1024³ */}
+                {metrics.vram_used !== undefined ? `${(metrics.vram_used / 1024 ** 3).toFixed(1)}/${(metrics.vram_total !== undefined ? (metrics.vram_total / 1024 ** 3).toFixed(1) : '?')}` : '—'} GiB
               </div>
               <div>
                 GPU {metrics.gpu_util ?? '—'}% · {metrics.gpu_temp ?? '—'}°C
