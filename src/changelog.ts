@@ -17,6 +17,23 @@ export interface ChangelogEntry {
 
 const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.1.3',
+    notes: {
+      en: `### 📊 Sidebar VRAM numbers are real GiB now
+
+The sidebar mini-stats showed VRAM as raw bytes under a GiB label: on a 16 GB card it read "15551080.0/16694272.0 GiB". The engine reports those values in bytes; the sidebar was dividing them by 1024 as if they were MiB. They are converted correctly now: the same card reads "14.8/15.9 GiB".`,
+      ru: `### 📊 Числа VRAM в сайдбаре — теперь честные GiB
+
+Мини-статистика в сайдбаре показывала видеопамять сырыми байтами с подписью GiB: на 16-гиговой карте читалось «15551080.0/16694272.0 GiB». Движок отдаёт эти значения в байтах, а сайдбар делил их на 1024, будто это мибибайты. Теперь конвертация правильная: та же карта показывает «14.8/15.9 GiB».`,
+      es: `### 📊 Los números de VRAM de la barra lateral ya son GiB reales
+
+Las mini-métricas de la barra lateral mostraban la VRAM como bytes sin convertir bajo una etiqueta de GiB: en una tarjeta de 16 GB se leía «15551080.0/16694272.0 GiB». El motor notifica esos valores en bytes, pero la barra los dividía por 1024 como si fueran MiB. Ahora la conversión es correcta: la misma tarjeta marca «14.8/15.9 GiB».`,
+      zh: `### 📊 侧栏 VRAM 数字现在是真正的 GiB
+
+侧栏的迷你统计把显存显示为原始字节数，却标着 GiB：16 GB 显卡上显示成「15551080.0/16694272.0 GiB」。引擎以字节报告这些数值，侧栏却当成 MiB 除以 1024。现在转换正确了：同一块显卡显示「14.8/15.9 GiB」。`,
+    },
+  },
+  {
     version: '1.1.2',
     notes: {
       en: `### 🔧 Engine updates verify signatures again
