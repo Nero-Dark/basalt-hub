@@ -5,6 +5,7 @@ import { registerStoreIpc } from './lib/store-ipc';
 import { registerEngineIpc, setEngineUpdateServerHooks } from './lib/engine';
 import { registerModelsIpc } from './lib/models';
 import { registerServerIpc, setServerStateListener, getServerState, startServerFromTray, stopServerQuiet } from './lib/server';
+import { stopWebchat } from './lib/webchat';
 import { registerBenchIpc } from './lib/bench';
 import { registerChatIpc } from './lib/chat';
 import { registerFilesIpc } from './lib/files';
@@ -276,4 +277,6 @@ app.on('window-all-closed', () => {
 
 app.on('before-quit', () => {
   isQuitting = true;
+  // the LAN web chat sidecar listens on 0.0.0.0 — never leave it behind a quit
+  void stopWebchat();
 });

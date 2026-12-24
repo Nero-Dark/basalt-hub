@@ -1225,6 +1225,23 @@ const D: Record<string, Entry> = {
   'leaderboard.colEngine': ['Engine', 'Движок', 'Motor', '引擎'],
   'leaderboard.colTtft': ['first token, ms', 'первый токен, мс', 'primer token, ms', '首 token，ms'],
   'leaderboard.colDate': ['Date', 'Дата', 'Fecha', '日期'],
+
+  // LAN web chat (LanCard): the hub-served phone-friendly chat page on the LAN
+  'server.webchatTitle': ['Web chat', 'Веб-чат', 'Chat web', '网页聊天'],
+  'server.webchatRunning': ['running', 'работает', 'en ejecución', '运行中'],
+  'server.webchatStopped': ['stopped', 'остановлен', 'detenido', '已停止'],
+  'server.webchatUrlsHint': [
+    'Open on any phone, tablet or laptop in this network:',
+    'Откройте на любом телефоне, планшете или ноутбуке в этой сети:',
+    'Abre en cualquier móvil, tablet o portátil de esta red:',
+    '在此网络中的任意手机、平板或笔记本电脑上打开：',
+  ],
+  'server.webchatStoppedHint': [
+    'The chat page is not running right now — its port may be busy.',
+    'Страница чата сейчас не работает — возможно, занят порт.',
+    'La página de chat no se está ejecutando — es posible que el puerto esté ocupado.',
+    '聊天页面当前未运行——端口可能被占用。',
+  ],
 };
 
 const LANG_IDX: Record<Lang, number> = { en: 0, ru: 1, es: 2, zh: 3 };

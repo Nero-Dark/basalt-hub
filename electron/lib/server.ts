@@ -9,6 +9,7 @@ import { loadSettings, saveSettings, getDataDir, engineAuthHeaders } from './sto
 import { engineBinPath } from './engine';
 import { emit } from './emit';
 import { tMain } from './i18n';
+import { getWebchatInfo, syncWebchat } from './webchat';
 
 export type ServerState = 'stopped' | 'starting' | 'loading' | 'ready' | 'error';
 
@@ -41,7 +42,25 @@ function statusPayload() {
     /** the engine really listens on 0.0.0.0 right now (LAN on AND key file written) */
     lanBound,
     lanUrls: s.lanExpose ? lanUrls(s.port) : [],
+    /** LAN web chat sidecar: bound port while it runs (webchat feature) */
+    webchat: getWebchatInfo(),
   };
+}
+
+/**
+ * Bring the web chat sidecar in line with the lanExpose setting and push a
+ * fresh server:status — the chat port can appear/disappear independently of
+ * the engine states. Best effort: a sidecar failure must never break the
+ * engine flow. (webchat feature)
+ */
+function syncWebchatQuiet(getWin: () => BrowserWindow | null): void {
+  void syncWebchat()
+    .then(() => {
+      emit(getWin, 'server:status', statusPayload());
+    })
+    .catch(() => {
+      /* the sidecar is best effort */
+    });
 }
 
 /** Non-internal IPv4 addresses of this machine — what other devices would use to reach us. */
@@ -180,6 +199,9 @@ export function stopServerQuiet(getWin: () => BrowserWindow | null) {
     child = null;
   }
   setState(getWin, 'stopped', '');
+  // LAN exposure may have just been turned off — the web chat sidecar follows
+  // the setting, not the engine state (webchat feature)
+  syncWebchatQuiet(getWin);
 }
 
 function startHealthPolling(getWin: () => BrowserWindow | null) {
@@ -374,6 +396,9 @@ async function doStart(getWin: () => BrowserWindow | null) {
   restartAttempts = 0;
   gaveUp = false;
   if (!spawnEngine(getWin)) return { ok: false, error: stateDetail };
+  // the engine is up with the current lanExpose setting — make sure the web
+  // chat sidecar matches it (covers start button, tray start and autostart)
+  syncWebchatQuiet(getWin);
   return { ok: true };
 }
 
@@ -443,6 +468,10 @@ export function registerServerIpc(getWin: () => BrowserWindow | null) {
   const s = loadSettings();
   if (s.lanExpose && !s.lanApiKey) ensureLanKey();
 
+  // LAN exposure was already on at launch — bring the web chat sidecar up
+  // right away, without waiting for an engine start (webchat feature)
+  syncWebchatQuiet(getWin);
+
   ipcMain.handle('server:status', () => statusPayload());
   ipcMain.handle('server:logs', () => getServerLogs());
   ipcMain.handle('server:metrics', () => sampleMetrics());
@@ -466,7 +495,12 @@ export function registerServerIpc(getWin: () => BrowserWindow | null) {
   ipcMain.handle('server:lan-key', () => {
     const s = loadSettings();
     if (!s.lanExpose) return { ok: false, key: '' };
-    return { ok: true, key: ensureLanKey() };
+    const key = ensureLanKey();
+    // the renderer calls this right after the LAN toggle turns on — the one
+    // main-process signal for that path even while the engine is stopped, so
+    // the web chat sidecar comes up here too (webchat feature)
+    syncWebchatQuiet(getWin);
+    return { ok: true, key };
   });
 
   ipcMain.handle('server:models', async () => {
