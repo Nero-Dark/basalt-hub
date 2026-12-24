@@ -127,7 +127,7 @@ const api = {
     ipcRenderer.invoke('chat:title', req),
   onChatChunk: (cb: (c: { kind: 'text' | 'reasoning'; text: string }) => void) =>
     on('chat:chunk', cb),
-  onChatDone: (cb: (info: { tokensPerSec?: number; totalTokens?: number; promptTokens?: number }) => void) =>
+  onChatDone: (cb: (info: { tokensPerSec?: number; totalTokens?: number; promptTokens?: number; completionTokens?: number }) => void) =>
     on('chat:done', cb),
   onChatError: (cb: (err: string) => void) => on('chat:error', cb),
 

@@ -56,8 +56,11 @@ import {
   filterConversations,
   sortByPinned,
   uid,
+  accumulateTokens,
+  fmtTokens,
   type ChatMessage,
   type Conversation,
+  type TokenUsage,
 } from '../components/chat/model';
 import ConversationSidebar from '../components/chat/ConversationSidebar';
 import ContextMeter from '../components/chat/ContextMeter';
@@ -175,6 +178,12 @@ export default function ChatPage({
   const [presetForm, setPresetForm] = useState<PresetForm | null>(null);
   // engine-reported prompt token counts per conversation (context meter), latest known wins
   const [convUsage, setConvUsage] = useState<Record<string, number>>({});
+  // token usage of the reply that just finished, waiting for persistCurrent to
+  // fold it into the conversation totals. persistCurrent reads it but never
+  // clears it — StrictMode double-invokes the setState updater that calls
+  // persistCurrent, and the delta must survive both runs; the ref is reset
+  // when the next stream starts instead (see runCompletion).
+  const tokensDeltaRef = useRef<TokenUsage | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const messagesRef = useRef<ChatMessage[]>([]);
@@ -306,6 +315,11 @@ export default function ChatPage({
     });
     const offDone = window.basalt.onChatDone((info) => {
       setStreaming(false);
+      // remember the engine's real usage for this conversation — persistCurrent
+      // (called right below) folds the pending delta into the stored totals
+      const pt = typeof info.promptTokens === 'number' && info.promptTokens > 0 ? info.promptTokens : 0;
+      const ct = typeof info.completionTokens === 'number' && info.completionTokens > 0 ? info.completionTokens : 0;
+      if (pt > 0 || ct > 0) tokensDeltaRef.current = { prompt: pt, completion: ct };
       // remember the engine's own prompt-token count for this conversation (context meter)
       if (typeof info.promptTokens === 'number' && info.promptTokens > 0) {
         const id = currentIdRef.current;
@@ -383,6 +397,9 @@ export default function ChatPage({
     const id = convId ?? currentId;
     if (!id || msgs.length === 0) return;
     const existing = conversations.find((c) => c.id === id);
+    // fold the engine-reported usage of the finished reply into the totals
+    // (read-only consume — the ref is cleared when the next stream starts)
+    const tokens = accumulateTokens(existing?.tokens, tokensDeltaRef.current);
     const autoTitle = msgs.find((m) => m.role === 'user')?.content.slice(0, 48) || '…';
     const conv: Conversation = {
       id,
@@ -394,6 +411,8 @@ export default function ChatPage({
       // compaction state lives on the conversation and survives every persist
       summary: existing?.summary,
       summaryUpTo: existing?.summaryUpTo,
+      // engine-reported token usage, accumulated across every reply
+      tokens,
     };
     await window.basalt.saveConversation(conv as never);
     setConversations((prev) => {
@@ -404,6 +423,10 @@ export default function ChatPage({
         ...conv,
         summary: cur?.summary ?? conv.summary,
         summaryUpTo: cur?.summaryUpTo ?? conv.summaryUpTo,
+        // unlike summary, only this function writes tokens and conv.tokens
+        // already includes the pending delta — the freshest state value is
+        // merely the fallback for when this persist had nothing new
+        tokens: conv.tokens ?? cur?.tokens,
       };
       return sortByPinned([merged, ...prev.filter((c) => c.id !== id)]);
     });
@@ -649,6 +672,9 @@ export default function ChatPage({
       return;
     }
     setError('');
+    // a fresh stream starts with no pending token delta (the previous reply's
+    // was already consumed by persistCurrent — see tokensDeltaRef above)
+    tokensDeltaRef.current = null;
     let id = currentId;
     if (!id) {
       id = uid();
@@ -828,6 +854,9 @@ export default function ChatPage({
   // compaction state of the open conversation, for the "summarized" divider
   const curConv = conversations.find((c) => c.id === currentId);
   const sumDividerIdx = curConv?.summary && curConv.summaryUpTo ? curConv.summaryUpTo : 0;
+  // engine-reported token usage of the open conversation, for the topbar badge
+  const curTokens = curConv?.tokens;
+  const curTokenTotal = curTokens ? curTokens.prompt + curTokens.completion : 0;
 
   return (
     <div className="chat-layout">
@@ -865,6 +894,14 @@ export default function ChatPage({
             </span>
           )}
           <ContextMeter used={ctx.used} max={ctx.max} pct={ctx.pct} />
+          {curTokens && curTokenTotal > 0 && (
+            <span
+              className="badge"
+              title={t('chat.tokensHint', curTokenTotal, curTokens.prompt, curTokens.completion)}
+            >
+              {fmtTokens(curTokenTotal)} {t('chat.tokShort')}
+            </span>
+          )}
           <span className="spacer" />
           {exportMsg && <span className="badge green" style={{ fontSize: 12 }}>{exportMsg}</span>}
           {switchBlocked > 0 && (

@@ -12,6 +12,8 @@ export interface StoredConversation {
   pinned?: boolean;
   /** per-conversation system prompt */
   systemPrompt?: string;
+  /** cumulative engine-reported token usage; old files without it need no migration */
+  tokens?: { prompt: number; completion: number };
 }
 
 function convFile(): string {
