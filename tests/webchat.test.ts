@@ -244,3 +244,143 @@ describe('webchat routing and ports', () => {
     expect(res.status).toBe(200);
   });
 });
+
+describe('webchat page markdown renderer', () => {
+  // minimal DOM shim: the page renderer only uses createElement /
+  // createTextNode / appendChild / textContent plus a few plain properties
+  interface FakeNode {
+    tagName: string;
+    children: FakeNode[];
+    href?: string;
+    target?: string;
+    rel?: string;
+    className?: string;
+    _text: string;
+    textContent: string;
+    appendChild(child: FakeNode): FakeNode;
+    setAttribute(name: string, value: string): void;
+  }
+
+  function makeEl(tag: string): FakeNode {
+    const node: any = {
+      tagName: tag,
+      children: [] as FakeNode[],
+      _text: '',
+      appendChild(child: FakeNode) {
+        node.children.push(child);
+        return child;
+      },
+      setAttribute(name: string, value: string) {
+        node[name] = value;
+      },
+    };
+    Object.defineProperty(node, 'textContent', {
+      get: () => node._text,
+      set: (v: string) => {
+        node._text = v;
+        node.children = [];
+      },
+    });
+    return node as FakeNode;
+  }
+
+  function makeDoc() {
+    return {
+      createElement: (tag: string) => makeEl(tag),
+      createTextNode: (text: string) => {
+        const n = makeEl('#text');
+        n._text = text;
+        return n;
+      },
+    };
+  }
+
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  function toHtml(node: FakeNode): string {
+    if (node.tagName === '#text') return esc(node._text);
+    let out = `<${node.tagName}`;
+    const props: [string, string | undefined][] = [
+      ['href', node.href],
+      ['target', node.target],
+      ['rel', node.rel],
+      ['class', node.className],
+    ];
+    for (const [k, v] of props) if (v) out += ` ${k}="${v}"`;
+    out += '>';
+    if (node.children.length) return out + node.children.map(toHtml).join('') + `</${node.tagName}>`;
+    return out + esc(node._text) + `</${node.tagName}>`;
+  }
+
+  function pageScripts(): string[] {
+    const html = buildWebchatPage({ x: ['', '', '', ''] });
+    const scripts: string[] = [];
+    const re = /<script>([\s\S]*?)<\/script>/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(html)) !== null) scripts.push(m[1]);
+    return scripts;
+  }
+
+  // slice the pure renderer functions out of the generated page script and
+  // run them against the shim — no DOM needed, same code the phone executes
+  function loadRenderer() {
+    const scripts = pageScripts();
+    const main = scripts[scripts.length - 1];
+    const start = main.indexOf('function mdItalic');
+    const end = main.indexOf('function assistantBubble');
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const factory = new Function(
+      'document',
+      'scrollDown',
+      `${main.slice(start, end)}\nreturn { mdBlocks, renderSafe };`,
+    );
+    return factory(makeDoc(), () => {});
+  }
+
+  it('embeds only syntactically valid inline scripts', () => {
+    const scripts = pageScripts();
+    expect(scripts.length).toBe(2);
+    for (const src of scripts) {
+      expect(() => new Function(src)).not.toThrow();
+    }
+  });
+
+  it('renders the markdown basics as DOM elements', () => {
+    const { mdBlocks } = loadRenderer();
+    const root = makeEl('div');
+    mdBlocks(
+      root,
+      '## Head\n\n**bold** and `code` and *em*\n\n- one\n- two\n\n1. first\n2. second\n\n> quoted\n\n---\n\n| a | b |\n| --- | --- |\n| 1 | 2 |',
+    );
+    const html = toHtml(root);
+    expect(html).toContain('<h2>Head</h2>');
+    expect(html).toContain('<strong>bold</strong>');
+    expect(html).toContain('<code class="ic">code</code>');
+    expect(html).toContain('<em>em</em>');
+    expect(html).toContain('<ul><li>one</li><li>two</li></ul>');
+    expect(html).toContain('<ol><li>first</li><li>second</li></ol>');
+    expect(html).toContain('<blockquote><div><p>quoted</p></div></blockquote>');
+    expect(html).toContain('<hr></hr>');
+    expect(html).toContain(
+      '<table><thead><tr><th>a</th><th>b</th></tr></thead><tbody><tr><td>1</td><td>2</td></tr></tbody></table>',
+    );
+  });
+
+  it('links only safe schemes and never injects HTML', () => {
+    const { mdBlocks, renderSafe } = loadRenderer();
+    const root = makeEl('div');
+    mdBlocks(root, '[ok](https://example.com) [bad](javascript:alert(1)) <img src=x onerror=alert(1)>');
+    const html = toHtml(root);
+    expect(html).toContain('href="https://example.com"');
+    expect(html).toContain('rel="noopener noreferrer"');
+    expect(html).not.toContain('href="javascript:');
+    expect(html).not.toContain('<img');
+    expect(html).toContain('&lt;img');
+    const root2 = makeEl('div');
+    renderSafe(root2, 'before\n```js\nconst x = 1;\n```\nafter');
+    const html2 = toHtml(root2);
+    expect(html2).toContain('<pre><code>const x = 1;</code></pre>');
+    expect(html2).not.toContain('<b>');
+  });
+});

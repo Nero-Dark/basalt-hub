@@ -17,7 +17,8 @@ import { tMainAll } from './i18n';
  *   localStorage and sends it as a Bearer header; the engine (running with
  *   --api-key-file while bound to 0.0.0.0) is the only key enforcer, and the
  *   proxy below forwards the Authorization header verbatim.
- * - Model output is untrusted: the page renders it with textContent only.
+ * - Model output is untrusted: the page renders it as a safe markdown subset
+ *   built only with DOM APIs (textContent) — never innerHTML.
  */
 
 /** i18n keys the chat page uses — embedded in the HTML for the client-side switcher. */
@@ -131,7 +132,8 @@ const HOP_BY_HOP = new Set(['connection', 'keep-alive', 'proxy-connection', 'te'
 
 /**
  * The chat page: one self-contained string, no external assets (the LAN may be
- * offline). Model output is rendered with textContent only — never innerHTML.
+ * offline). Model output is rendered as a safe markdown subset built with DOM
+ * APIs only — never innerHTML.
  */
 export function buildWebchatPage(strings: Record<string, [string, string, string, string]>): string {
   // '<' and '>' are escaped so a string containing '</script>' or an HTML
@@ -175,7 +177,23 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#141414
 .who{font-size:12px;color:var(--muted);margin-bottom:4px}
 .msg .body{border-radius:12px;padding:9px 13px}
 .msg.user .body{background:var(--panel);border:1px solid var(--line)}
-.para{white-space:pre-wrap;word-break:break-word}
+.msg p{margin:0 0 8px;white-space:pre-wrap;word-break:break-word}
+.msg p:last-child{margin-bottom:0}
+.msg h1,.msg h2,.msg h3,.msg h4,.msg h5,.msg h6{margin:12px 0 6px;line-height:1.3;word-break:break-word}
+.msg h1{font-size:1.35em}
+.msg h2{font-size:1.25em}
+.msg h3{font-size:1.15em}
+.msg h4,.msg h5,.msg h6{font-size:1em}
+.msg ul,.msg ol{margin:6px 0;padding-left:24px}
+.msg li{margin:3px 0;white-space:pre-wrap;word-break:break-word}
+.msg blockquote{border-left:2px solid var(--line);margin:8px 0;padding:2px 12px;color:var(--muted)}
+.msg blockquote p{margin:4px 0}
+.msg hr{border:none;border-top:1px solid var(--line);margin:12px 0}
+.msg a{color:var(--accent);word-break:break-word}
+.msg code.ic{white-space:pre-wrap;word-break:break-word;background:rgba(110,118,129,.25);padding:1px 5px;border-radius:6px}
+.msg table{border-collapse:collapse;margin:8px 0;max-width:100%;display:block;overflow-x:auto}
+.msg th,.msg td{border:1px solid var(--line);padding:5px 9px;text-align:left}
+.msg th{background:var(--panel)}
 .msg pre{background:#0a0e14;border:1px solid var(--line);border-radius:8px;padding:10px;overflow-x:auto;margin:8px 0}
 .msg code{font-family:ui-monospace,Consolas,"Courier New",monospace;font-size:13px;white-space:pre}
 details.reason{margin:0 0 8px}
@@ -285,8 +303,219 @@ function addBubble(role){
   scrollDown();
   return body;
 }
-/* model output is untrusted: textContent only, code fences become pre/code
-   built through DOM APIs — never innerHTML */
+/* model output is untrusted: everything below is built with DOM APIs only —
+   createElement + textContent/createTextNode, never innerHTML. Supports a
+   practical markdown subset: code fences, headings, lists, quotes, tables,
+   rules, bold/italic/strike/inline code and safe links (http/https/mailto). */
+function mdItalic(s,start,c){
+  for(var k=start;k<s.length;k++){
+    if(s.charAt(k)!==c)continue;
+    if(k===start)return -1;
+    if(s.charAt(k+1)===c)return -1;
+    if(/\\s/.test(s.charAt(k-1)))continue;
+    if(c==='_'&&/\\w/.test(s.charAt(k+1)||' '))return -1;
+    return k;
+  }
+  return -1;
+}
+function mdInline(parent,text){
+  var i=0,buf='';
+  function flush(){if(buf){parent.appendChild(document.createTextNode(buf));buf='';}}
+  while(i<text.length){
+    var c=text.charAt(i);
+    if(text.slice(i,i+7)==='http://'||text.slice(i,i+8)==='https://'){
+      var sl=text.slice(i,i+8)==='https://'?8:7;
+      var j=i;
+      while(j<text.length&&!/\\s/.test(text.charAt(j)))j++;
+      var url=text.slice(i,j);
+      var tm=url.match(/[),.!?;:]+$/);
+      if(tm){url=url.slice(0,url.length-tm[0].length);j=i+url.length;}
+      if(url.length>sl){
+        flush();
+        var la=document.createElement('a');
+        la.href=url;la.target='_blank';la.rel='noopener noreferrer';
+        la.textContent=url;
+        parent.appendChild(la);
+        i=j;continue;
+      }
+    }
+    if(c==='\`'){
+      var ce=text.indexOf('\`',i+1);
+      if(ce>i+1){
+        flush();
+        var ic=document.createElement('code');
+        ic.className='ic';
+        ic.textContent=text.slice(i+1,ce);
+        parent.appendChild(ic);
+        i=ce+1;continue;
+      }
+    }
+    if(c==='['){
+      var cb=text.indexOf(']',i+1);
+      if(cb>i&&text.charAt(cb+1)==='('){
+        var pe=text.indexOf(')',cb+2);
+        if(pe>cb+2){
+          var href=text.slice(cb+2,pe).trim();
+          if(/^https?:\\/\\//i.test(href)||/^mailto:\\S+$/i.test(href)){
+            flush();
+            var a=document.createElement('a');
+            a.href=href;a.target='_blank';a.rel='noopener noreferrer';
+            mdInline(a,text.slice(i+1,cb));
+            parent.appendChild(a);
+            i=pe+1;continue;
+          }
+        }
+      }
+    }
+    if((c==='*'||c==='_')&&text.charAt(i+1)===c){
+      var be=text.indexOf(c+c,i+2);
+      if(be>i+2){
+        flush();
+        var st=document.createElement('strong');
+        mdInline(st,text.slice(i+2,be));
+        parent.appendChild(st);
+        i=be+2;continue;
+      }
+    }
+    if(c==='~'&&text.charAt(i+1)==='~'){
+      var de=text.indexOf('~~',i+2);
+      if(de>i+2){
+        flush();
+        var dl=document.createElement('del');
+        mdInline(dl,text.slice(i+2,de));
+        parent.appendChild(dl);
+        i=de+2;continue;
+      }
+    }
+    if(c==='*'||(c==='_'&&(i===0||/\\s/.test(text.charAt(i-1))))){
+      var ie=mdItalic(text,i+1,c);
+      if(ie>i+1){
+        flush();
+        var em=document.createElement('em');
+        mdInline(em,text.slice(i+1,ie));
+        parent.appendChild(em);
+        i=ie+1;continue;
+      }
+    }
+    buf+=c;i++;
+  }
+  flush();
+}
+function mdSplitRow(line){
+  return line.trim().replace(/^\\|/,'').replace(/\\|$/,'').split('|');
+}
+function mdIsTableSep(line){
+  if(line.indexOf('-')<0||line.indexOf('|')<0)return false;
+  var cells=mdSplitRow(line);
+  for(var c=0;c<cells.length;c++){
+    if(!/^\\s*:?-{2,}:?\\s*$/.test(cells[c]))return false;
+  }
+  return true;
+}
+function mdAddCells(tr,line,tag){
+  var cells=mdSplitRow(line);
+  for(var c=0;c<cells.length;c++){
+    var cell=document.createElement(tag);
+    mdInline(cell,cells[c].trim());
+    tr.appendChild(cell);
+  }
+}
+function mdIsBlock(line){
+  var t=line.replace(/^\\s+/,'');
+  if(t.charAt(0)==='\`')return true;
+  return /^\\s{0,3}(#{1,6}\\s|>|((\\*|-|_)\\s*){3,}$)/.test(line);
+}
+function mdBlocks(el,text){
+  var lines=String(text).split('\\n');
+  var i=0;
+  var para=[];
+  function flushPara(){
+    if(!para.length)return;
+    var p=document.createElement('p');
+    mdInline(p,para.join('\\n'));
+    el.appendChild(p);
+    para=[];
+  }
+  function mdMarker(line){
+    var m=line.match(/^(\\s*)(?:([-+*])|(\\d{1,9})[.)])\\s+(.*)$/);
+    if(!m)return null;
+    return {ordered:!!m[3],text:m[4]};
+  }
+  while(i<lines.length){
+    var line=lines[i];
+    if(/^\\s*$/.test(line)){flushPara();i++;continue;}
+    var h=line.match(/^\\s{0,3}(#{1,6})\\s+(.+?)\\s*#*\\s*$/);
+    if(h){
+      flushPara();
+      var hh=document.createElement('h'+h[1].length);
+      mdInline(hh,h[2]);
+      el.appendChild(hh);
+      i++;continue;
+    }
+    if(/^\\s{0,3}((\\*|-|_)\\s*){3,}$/.test(line)){
+      flushPara();
+      el.appendChild(document.createElement('hr'));
+      i++;continue;
+    }
+    if(/^\\s{0,3}>/.test(line)){
+      flushPara();
+      var q=document.createElement('blockquote');
+      var qin=document.createElement('div');
+      var qlines=[];
+      while(i<lines.length&&/^\\s{0,3}>/.test(lines[i])){
+        qlines.push(lines[i].replace(/^\\s{0,3}>\\s?/,''));
+        i++;
+      }
+      mdBlocks(qin,qlines.join('\\n'));
+      q.appendChild(qin);
+      el.appendChild(q);
+      continue;
+    }
+    var mk=mdMarker(line);
+    if(mk){
+      flushPara();
+      var list=document.createElement(mk.ordered?'ol':'ul');
+      while(i<lines.length){
+        var m2=mdMarker(lines[i]);
+        if(!m2||m2.ordered!==mk.ordered)break;
+        var li=document.createElement('li');
+        var item=[m2.text];
+        i++;
+        while(i<lines.length&&!/^\\s*$/.test(lines[i])&&!mdMarker(lines[i])&&!mdIsBlock(lines[i])){
+          item.push(lines[i].replace(/^\\s+/,''));
+          i++;
+        }
+        mdInline(li,item.join('\\n'));
+        list.appendChild(li);
+      }
+      el.appendChild(list);
+      continue;
+    }
+    if(line.indexOf('|')>=0&&i+1<lines.length&&mdIsTableSep(lines[i+1])){
+      flushPara();
+      var tbl=document.createElement('table');
+      var thead=document.createElement('thead');
+      var htr=document.createElement('tr');
+      mdAddCells(htr,line,'th');
+      thead.appendChild(htr);
+      tbl.appendChild(thead);
+      i+=2;
+      var tb=document.createElement('tbody');
+      while(i<lines.length&&lines[i].indexOf('|')>=0&&!/^\\s*$/.test(lines[i])){
+        var tr=document.createElement('tr');
+        mdAddCells(tr,lines[i],'td');
+        tb.appendChild(tr);
+        i++;
+      }
+      tbl.appendChild(tb);
+      el.appendChild(tbl);
+      continue;
+    }
+    para.push(line);
+    i++;
+  }
+  flushPara();
+}
 function renderSafe(el,text){
   el.textContent='';
   var parts=String(text).split('\`\`\`');
@@ -297,14 +526,11 @@ function renderSafe(el,text){
       var pre=document.createElement('pre');
       var code=document.createElement('code');
       var nl=p.indexOf('\\n');
-      code.textContent=nl>=0?p.slice(nl+1):p;
+      code.textContent=(nl>=0?p.slice(nl+1):p).replace(/\\n$/,'');
       pre.appendChild(code);
       el.appendChild(pre);
     }else{
-      var div=document.createElement('div');
-      div.className='para';
-      div.textContent=p;
-      el.appendChild(div);
+      mdBlocks(el,p);
     }
   }
   scrollDown();
@@ -397,6 +623,12 @@ function send(){
   $('input').value='';
   var b=assistantBubble();
   var acc={text:'',reason:''};
+  var paintTimer=null;
+  function paint(){renderSafe(b.content,acc.text);}
+  function schedulePaint(){
+    if(paintTimer!==null)return;
+    paintTimer=setTimeout(function(){paintTimer=null;paint();},120);
+  }
   streaming=true;
   setStopUI(true);
   stopCtrl=new AbortController();
@@ -430,7 +662,7 @@ function send(){
           var d=(ch&&ch.delta)||{};
           if(typeof d.content==='string'&&d.content){
             acc.text+=d.content;
-            renderSafe(b.content,acc.text);
+            schedulePaint();
           }
           var rc=d.reasoning_content;
           var rr=d.reasoning;
@@ -452,6 +684,8 @@ function send(){
     streaming=false;
     setStopUI(false);
     stopCtrl=null;
+    if(paintTimer!==null){clearTimeout(paintTimer);paintTimer=null;}
+    paint();
     if(acc.text)history.push({role:'assistant',content:acc.text});
   });
 }

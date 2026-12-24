@@ -25,7 +25,7 @@ const CHANGELOG: ChangelogEntry[] = [
 
 **Chat with your documents** — pick a folder of .txt, .md or .pdf files from the chat's 📄 panel; the app indexes it on your device, and answers can quote the documents with source citations. Everything stays local.
 
-**Web chat from your phone** — with local network sharing on, the hub serves a phone-friendly chat page: open the address on any device in the network, enter the API key from the Server tab. No installation.
+**Web chat from your phone** — with local network sharing on, the hub serves a phone-friendly chat page: open the address on any device in the network, enter the API key from the Server tab. No installation. Answers arrive formatted — headings, lists, tables and code blocks.
 
 **Model update alerts** — the app notices when a Hugging Face author updates a model file you use, and offers a re-download on the Models page.
 
@@ -40,7 +40,7 @@ const CHANGELOG: ChangelogEntry[] = [
 
 **Общение с документами** — выберите папку с .txt, .md или .pdf в панели 📄 чата: приложение проиндексирует её на вашем устройстве, а ответы смогут цитировать документы со ссылками на источники. Всё остаётся локально.
 
-**Веб-чат с телефона** — при включённом доступе по локальной сети Hub поднимает страницу чата, удобную для телефона: откройте адрес на любом устройстве в сети и введите API-ключ со вкладки «Сервер». Без установки.
+**Веб-чат с телефона** — при включённом доступе по локальной сети Hub поднимает страницу чата, удобную для телефона: откройте адрес на любом устройстве в сети и введите API-ключ со вкладки «Сервер». Без установки. Ответы приходят оформленными: заголовки, списки, таблицы и блоки кода.
 
 **Оповещения об обновлениях моделей** — приложение замечает, когда автор репозитория Hugging Face обновил файл модели, которым вы пользуетесь, и предлагает скачать его заново на вкладке «Модели».
 
@@ -55,7 +55,7 @@ const CHANGELOG: ChangelogEntry[] = [
 
 **Habla con tus documentos** — elige una carpeta con archivos .txt, .md o .pdf desde el panel 📄 del chat: la app la indexa en tu dispositivo y las respuestas pueden citar los documentos con referencias a la fuente. Todo queda local.
 
-**Chat web desde el móvil** — con el acceso por red local activado, el Hub sirve una página de chat cómoda para el móvil: ábrela en cualquier dispositivo de la red e introduce la clave API de la pestaña «Servidor». Sin instalación.
+**Chat web desde el móvil** — con el acceso por red local activado, el Hub sirve una página de chat cómoda para el móvil: ábrela en cualquier dispositivo de la red e introduce la clave API de la pestaña «Servidor». Sin instalación. Las respuestas llegan con formato: encabezados, listas, tablas y bloques de código.
 
 **Avisos de actualizaciones de modelos** — la app nota cuando el autor de un repositorio de Hugging Face actualiza un archivo de modelo que usas, y ofrece volver a descargarlo en la página «Modelos».
 
@@ -70,7 +70,7 @@ const CHANGELOG: ChangelogEntry[] = [
 
 **与文档对话** — 在聊天的 📄 面板中选择 .txt、.md 或 .pdf 文件夹：应用会在你的设备上索引，回答可以引用文档并注明来源。全部在本地完成。
 
-**手机网页聊天** — 开启局域网共享后，Hub 会提供一个适合手机的聊天页面：在局域网中的任意设备上打开地址，输入「服务器」标签页中的 API 密钥。无需安装。
+**手机网页聊天** — 开启局域网共享后，Hub 会提供一个适合手机的聊天页面：在局域网中的任意设备上打开地址，输入「服务器」标签页中的 API 密钥。无需安装。回答带有排版：标题、列表、表格和代码块。
 
 **模型更新提醒** — 当 Hugging Face 仓库作者更新了你正在使用的模型文件时，应用会察觉，并在「模型」页面提供重新下载。
 
