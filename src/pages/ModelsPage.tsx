@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n, useT } from '../i18n';
 import type { Settings } from '../App';
 import {
@@ -10,6 +10,7 @@ import {
   type MachineMemory,
   type ScenarioPreset,
 } from '../presets';
+import { quickPick, type QuickPickResult } from '../quickpick';
 import ProgressBar from '../components/ProgressBar';
 
 /** Catalog strings carry English as the canonical value plus optional
@@ -117,6 +118,30 @@ interface GpuFitInfo {
   ramMiBs: number;
 }
 
+// --- "set it up for me" quick setup ----------------------------------------
+// Local mirrors of the main-process tuning types (electron/lib/tuning.ts) —
+// the renderer talks to the main process only through window.basalt, same
+// convention as TuningWizard.
+type QsUseCase = 'chat' | 'coding' | 'vision' | 'batch';
+type QsPriority = 'speed' | 'balance' | 'quality';
+type QsWarning =
+  | { code: 'vramTight'; packMiB: number }
+  | { code: 'ramSpill'; packMiB: number }
+  | { code: 'packTooBig'; packMiB: number }
+  | { code: 'contextCapped'; requested: number; capped: number };
+interface QsTuning {
+  kv: 'int8' | 'fp16';
+  maxContext: number;
+  maxRunning: number;
+  vision: 'off' | 'dynamic';
+  warnings: QsWarning[];
+}
+
+/** 262144 -> "256K", 8192 -> "8K" — same formatter TuningWizard uses. */
+function fmtCtxK(n: number): string {
+  return n >= 1024 ? `${Math.round(n / 1024)}K` : String(n);
+}
+
 // The pack-fit tier math (packFit / PackFit) and the "best pack for this
 // machine" ranking live in src/presets.ts so the fit badges, the ★ badge and
 // the scenario presets all share ONE implementation.
@@ -159,6 +184,16 @@ export default function ModelsPage({
   // pack files the update check flagged as updated on Hugging Face (amber
   // badge + re-download button on their rows)
   const [updatedFiles, setUpdatedFiles] = useState<Set<string>>(new Set());
+
+  // --- "set it up for me" quick setup ------------------------------------
+  const [qsUseCase, setQsUseCase] = useState<QsUseCase>('chat');
+  const [qsPriority, setQsPriority] = useState<QsPriority>('balance');
+  const [qsSearched, setQsSearched] = useState(false);
+  const [qsResult, setQsResult] = useState<QuickPickResult | null>(null);
+  const [qsTuning, setQsTuning] = useState<QsTuning | null>(null);
+  // set when Apply starts a download; the effect below activates the model
+  // the moment the file lands on disk (fresh closure → current settings)
+  const qsAutoRef = useRef<{ model: CatalogModel; packFile: string } | null>(null);
 
   const eta = (received: number, total: number, speed: number): string => {
     if (total <= 0 || speed <= 0) return '';
@@ -347,6 +382,149 @@ export default function ModelsPage({
     refreshDownloaded();
   };
 
+  // --- "set it up for me" quick setup ----------------------------------------
+
+  /** Rank the whole catalog for the current machine + answers, show the one
+   *  best pick, then fetch its tuning suggestion (kv/context/vision/
+   *  maxRunning). Graceful degradation: no GPU info → no pick, never a throw. */
+  const runQuickPick = async (useCase: QsUseCase, priority: QsPriority) => {
+    const res = quickPick({
+      models: catalog ?? [],
+      machine,
+      useCase,
+      priority,
+      downloadedFiles: [...downloaded],
+    });
+    setQsResult(res);
+    setQsSearched(true);
+    if (!res || !gpuFit?.ok) {
+      setQsTuning(null);
+      return;
+    }
+    const model = catalog?.find((m) => m.id === res.modelId);
+    if (!model) {
+      setQsTuning(null);
+      return;
+    }
+    const pack = (model.packsLive ?? model.packs).find((p) => p.file === res.packFile);
+    try {
+      const s = (await window.basalt.tuningSuggest({
+        hardware: { vramMiBs: gpuFit.vramMiBs, ramMiBs: gpuFit.ramMiBs },
+        useCase,
+        priority,
+        packBytes: pack && pack.size > 0 ? pack.size : undefined,
+        modelSupportsVision: model.vision,
+        moe: model.moe,
+      })) as QsTuning;
+      setQsTuning(s);
+    } catch {
+      setQsTuning(null);
+    }
+  };
+
+  /** The selectors stay live: changing an answer while a pick is shown
+   *  re-runs the ranking right away. */
+  const changeQsUseCase = (uc: QsUseCase) => {
+    setQsUseCase(uc);
+    if (qsResult) void runQuickPick(uc, qsPriority);
+  };
+  const changeQsPriority = (p: QsPriority) => {
+    setQsPriority(p);
+    if (qsResult) void runQuickPick(qsUseCase, p);
+  };
+
+  /** Persist the quick-setup activation: the model entry with the suggested
+   *  params plus maxRunning when the batch use case raises it — both in ONE
+   *  saveSettings call. Mirrors persistActivation's FFmpeg fetch for vision. */
+  const quickSaveEntry = async (model: CatalogModel, packFile: string, tuning: QsTuning) => {
+    const pack = (model.packsLive ?? model.packs).find((p) => p.file === packFile);
+    const entry: ActivationEntry = {
+      alias: aliasFor(model.id),
+      file: packFile,
+      repo: model.repo,
+      kv: tuning.kv,
+      maxContext: tuning.maxContext,
+      // suggestTuning only proposes dynamic vision for a vision-capable model
+      // under the vision use case; keep that guard explicit here too
+      vision: tuning.vision === 'dynamic' && model.vision ? 'dynamic' : 'off',
+      sourceOid: pack?.oid,
+      sourceSize: pack && pack.size > 0 ? pack.size : undefined,
+    };
+    const next = settings.activatedModels.filter((m) => m.file !== entry.file);
+    next.push(entry);
+    const patch: Record<string, unknown> = { activatedModels: next };
+    if (tuning.maxRunning !== settings.maxRunning) patch.maxRunning = tuning.maxRunning;
+    await window.basalt.saveSettings(patch);
+    onSettingsChanged();
+    if (entry.vision !== 'off') {
+      const st = (await window.basalt.ffmpegStatus()) as { ok: boolean };
+      if (!st.ok) {
+        setFfmpegNote(t('models.ffmpegStarting'));
+        window.basalt.installFfmpeg();
+      }
+    }
+  };
+
+  /** Apply the quick-setup pick: activate right away when the pack is already
+   *  on disk; otherwise make sure the transfer runs and let the effect below
+   *  activate it the moment the file lands. */
+  const applyQuickSetup = (model: CatalogModel, packFile: string) => {
+    if (!qsTuning) return;
+    setSelectedPack((prev) => ({ ...prev, [model.id]: packFile }));
+    if (downloaded.has(packFile)) {
+      void quickSaveEntry(model, packFile, qsTuning);
+      return;
+    }
+    qsAutoRef.current = { model, packFile };
+    if (!downloads[packFile]) startPackDownload(model, packFile);
+    document.getElementById(`model-card-${model.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  // When the quick-setup pack finishes downloading, activate it with the same
+  // params the card suggested. The effect runs in the render that sees the
+  // fresh `downloaded` state, so quickSaveEntry closes over current settings.
+  // Changing the answers (qsResult) cancels a pending auto-activation — the
+  // user moved on.
+  useEffect(() => {
+    const target = qsAutoRef.current;
+    if (!target) return;
+    if (qsResult && qsResult.packFile !== target.packFile) {
+      qsAutoRef.current = null;
+      return;
+    }
+    if (!qsTuning || !downloaded.has(target.packFile)) return;
+    qsAutoRef.current = null;
+    void quickSaveEntry(target.model, target.packFile, qsTuning);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [downloaded, qsResult, qsTuning]);
+
+  const qsWarningText = (w: QsWarning) => {
+    if (w.code === 'contextCapped') return t('tuning.warn.contextCapped', fmtCtxK(w.requested), fmtCtxK(w.capped));
+    const gb = (w.packMiB / 1024).toFixed(1);
+    if (w.code === 'packTooBig') return t('tuning.warn.packTooBig', gb);
+    if (w.code === 'ramSpill') return t('tuning.warn.ramSpill', gb);
+    return t('tuning.warn.vramTight', gb);
+  };
+
+  /** View model of the quick-setup pick — same phase logic as presetView, so
+   *  the card's button/progress states behave exactly like a preset card. */
+  const qsView = (() => {
+    if (!qsResult) return null;
+    const model = catalog?.find((m) => m.id === qsResult.modelId) ?? null;
+    if (!model) return null;
+    const packs = model.packsLive ?? model.packs;
+    const pack = packs.find((p) => p.file === qsResult.packFile);
+    const dl = downloads[qsResult.packFile];
+    const phase: 'ready' | 'downloading' | 'downloaded' | 'idle' = activated.has(qsResult.packFile)
+      ? 'ready'
+      : dl && !dl.error
+        ? 'downloading'
+        : downloaded.has(qsResult.packFile)
+          ? 'downloaded'
+          : 'idle';
+    return { model, packFile: qsResult.packFile, pack, dl, phase };
+  })();
+
   // --- scenario presets -----------------------------------------------------
 
   /** Preset click while the pack is missing: select the preset's pack on the
@@ -444,6 +622,111 @@ export default function ModelsPage({
           {ffmpegNote}
         </div>
       )}
+
+      <section className="card" style={{ marginBottom: 20 }}>
+        <h3 style={{ margin: '0 0 4px' }}>{t('quickpick.title')}</h3>
+        <p className="muted" style={{ fontSize: 13, margin: '0 0 10px' }}>
+          {t('quickpick.sub')}
+        </p>
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+          {(['chat', 'coding', 'vision', 'batch'] as const).map((uc) => (
+            <button
+              key={uc}
+              className={`btn small${qsUseCase === uc ? ' primary' : ''}`}
+              onClick={() => changeQsUseCase(uc)}
+            >
+              {t(`tuning.useCase.${uc}`)}
+            </button>
+          ))}
+          <span className="spacer" />
+          {(['speed', 'balance', 'quality'] as const).map((p) => (
+            <button
+              key={p}
+              className={`btn small${qsPriority === p ? ' primary' : ''}`}
+              onClick={() => changeQsPriority(p)}
+            >
+              {t(`tuning.priority.${p}`)}
+            </button>
+          ))}
+        </div>
+
+        {!qsSearched && (
+          <>
+            <button
+              className="btn primary"
+              disabled={!gpuFit?.ok}
+              onClick={() => void runQuickPick(qsUseCase, qsPriority)}
+            >
+              {t('quickpick.run')}
+            </button>
+            {!gpuFit?.ok && (
+              <div className="badge yellow" style={{ marginTop: 10 }}>
+                {t('quickpick.noGpu')}
+              </div>
+            )}
+          </>
+        )}
+
+        {qsSearched && !qsView && <div className="badge yellow">{t('quickpick.noPick')}</div>}
+
+        {qsView && (
+          <div>
+            <div style={{ fontSize: 14.5, marginBottom: 4 }}>
+              <b>{qsView.model.name}</b>
+              <span className="muted" style={{ marginLeft: 8 }}>
+                {qsView.packFile} · {fmtBytes(qsView.pack && qsView.pack.size > 0 ? qsView.pack.size : 0)}
+              </span>
+            </div>
+            {qsResult && (
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+                <span className="badge green">
+                  {qsResult.tier === 'fits'
+                    ? t('quickpick.tierFits')
+                    : qsResult.tier === 'part'
+                      ? t('quickpick.tierPart')
+                      : t('quickpick.tierSsd')}
+                </span>
+                <span className="muted" style={{ fontSize: 12 }}>
+                  {fitBreakdown(qsResult)}
+                </span>
+              </div>
+            )}
+            {qsTuning && (
+              <div className="muted" style={{ fontSize: 13, lineHeight: 1.7, marginBottom: 8 }}>
+                <div>
+                  {t('models.kvLabel')}: {qsTuning.kv} · {t('models.ctxLabel')}: {fmtCtxK(qsTuning.maxContext)} ·{' '}
+                  {t('models.visionLabel')}: {qsTuning.vision}
+                </div>
+                {qsTuning.maxRunning !== settings.maxRunning && (
+                  <div>{t('tuning.maxRunning', settings.maxRunning, qsTuning.maxRunning)}</div>
+                )}
+              </div>
+            )}
+            {qsTuning?.warnings.map((w, wi) => (
+              <div key={wi} className="badge yellow" style={{ marginBottom: 6 }}>
+                {qsWarningText(w)}
+              </div>
+            ))}
+            {qsView.phase === 'ready' && <span className="badge green">✓ {t('quickpick.ready')}</span>}
+            {qsView.phase === 'downloading' && qsView.dl && (
+              <div>
+                <div className="muted" style={{ fontSize: 12 }}>
+                  {t('quickpick.downloading')}
+                  {qsView.dl.total > 0
+                    ? ` — ${fmtBytes(qsView.dl.received)} / ${fmtBytes(qsView.dl.total)}`
+                    : ''}
+                </div>
+                <ProgressBar received={qsView.dl.received} total={qsView.dl.total} />
+              </div>
+            )}
+            {(qsView.phase === 'downloaded' || qsView.phase === 'idle') && (
+              <button className="btn primary small" onClick={() => applyQuickSetup(qsView.model, qsView.packFile)}>
+                {qsView.phase === 'downloaded' ? t('quickpick.activate') : t('quickpick.apply')}
+              </button>
+            )}
+          </div>
+        )}
+      </section>
 
       <section style={{ marginBottom: 24 }}>
         <h2 style={{ fontSize: 17, fontWeight: 650, letterSpacing: '-0.015em', margin: '0 0 2px' }}>

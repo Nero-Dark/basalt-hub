@@ -1277,6 +1277,36 @@ const D: Record<string, Entry> = {
     'La página de chat no se está ejecutando — es posible que el puerto esté ocupado.',
     '聊天页面当前未运行——端口可能被占用。',
   ],
+
+  // "set it up for me" quick setup (Models page card): one-button model +
+  // params pick for non-technical users
+  'quickpick.title': ['Set it up for me', 'Настроить за меня', 'Configúralo por mí', '帮我配置'],
+  'quickpick.sub': [
+    'Answer two questions — the app picks the best model and settings for your machine, download included.',
+    'Ответьте на два вопроса — приложение само подберёт лучшую модель и параметры под вашу машину, включая скачивание.',
+    'Responde dos preguntas: la app elegirá el mejor modelo y los ajustes para tu máquina, descarga incluida.',
+    '回答两个问题——应用会为你的机器挑选最佳模型和参数，包括下载。',
+  ],
+  'quickpick.run': ['Pick for me', 'Подобрать за меня', 'Elegir por mí', '帮我挑选'],
+  'quickpick.noGpu': [
+    'GPU memory could not be read — the pick needs it.',
+    'Не удалось прочитать память GPU — для подбора она нужна.',
+    'No se pudo leer la memoria de la GPU: la selección la necesita.',
+    '无法读取 GPU 显存——挑选需要它。',
+  ],
+  'quickpick.noPick': [
+    'No pack fits this machine for that combination — try another use case or priority.',
+    'Для такой комбинации ни один пакет не подходит — попробуй другой сценарий или приоритет.',
+    'Ningún paquete encaja para esa combinación — prueba otro caso de uso o prioridad.',
+    '这种组合没有适配的模型包——试试其他用例或优先级。',
+  ],
+  'quickpick.tierFits': ['Fits your GPU', 'Вмещается в GPU', 'Cabe en tu GPU', '适配显卡'],
+  'quickpick.tierPart': ['Partly in RAM', 'Частично в RAM', 'Parcialmente en RAM', '部分占用内存'],
+  'quickpick.tierSsd': ['Spills to SSD (slow)', 'Выход на SSD (медленно)', 'Desborda a SSD (lento)', '溢出到 SSD（较慢）'],
+  'quickpick.apply': ['Download & enable', 'Скачать и включить', 'Descargar y activar', '下载并启用'],
+  'quickpick.activate': ['Enable', 'Включить', 'Activar', '启用'],
+  'quickpick.ready': ['Set up', 'Настроено', 'Configurado', '已配置'],
+  'quickpick.downloading': ['Downloading the pick…', 'Скачиваю подобранную модель…', 'Descargando la selección…', '正在下载所选模型…'],
 };
 
 const LANG_IDX: Record<Lang, number> = { en: 0, ru: 1, es: 2, zh: 3 };
