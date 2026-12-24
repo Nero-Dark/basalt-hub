@@ -1,16 +1,19 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 
-import SetupPage from './pages/SetupPage';
-import ModelsPage from './pages/ModelsPage';
-import ChatPage from './pages/ChatPage';
-import ServerPage from './pages/ServerPage';
-import SettingsPage from './pages/SettingsPage';
-import HelpPage from './pages/HelpPage';
-import IntegrationsPage from './pages/IntegrationsPage';
-import ConsolePage from './pages/ConsolePage';
+// Pages load on demand: each becomes its own chunk, so the startup bundle
+// stays small and the heaviest deps (highlight.js, marked) only ship with the
+// page that imports them.
+const SetupPage = lazy(() => import('./pages/SetupPage'));
+const ModelsPage = lazy(() => import('./pages/ModelsPage'));
+const ChatPage = lazy(() => import('./pages/ChatPage'));
+const ServerPage = lazy(() => import('./pages/ServerPage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const HelpPage = lazy(() => import('./pages/HelpPage'));
+const IntegrationsPage = lazy(() => import('./pages/IntegrationsPage'));
+const ConsolePage = lazy(() => import('./pages/ConsolePage'));
+// the only startup-path importer of the markdown stack — see WhatsNewModal.tsx
+const WhatsNewModal = lazy(() => import('./components/WhatsNewModal'));
 import { I18nProvider, useI18n, LANGS, LANG_LABELS } from './i18n';
-import { whatsNewMarkdown } from './changelog';
-import { renderReleaseNotes } from './markdown';
 import { useAppUpdater } from './hooks/useAppUpdater';
 import type { PageId, Settings, ServerMetrics, ServerStatus } from './types';
 
@@ -144,82 +147,6 @@ function EngineUpdateBanner() {
           </button>
         </>
       )}
-    </div>
-  );
-}
-
-const RELEASES_API = 'https://api.github.com/repos/Nero-Dark/basalt-hub/releases/latest';
-
-/**
- * Shown once after the app itself was updated. Prefers the bundled localized
- * notes for the exact running version (instant, correct language, works
- * offline); only versions without a bundled entry fall back to fetching the
- * latest GitHub release of basalt-hub. Never blocks the user — when the
- * fetch fails (offline / rate-limited) the version is marked as seen and the
- * modal is skipped; the parent keeps a session flag so it never nags.
- */
-function WhatsNewModal({
-  appVersion,
-  lastSeenVersion,
-  onDismiss,
-}: {
-  appVersion: string;
-  lastSeenVersion: string;
-  onDismiss: () => void;
-}) {
-  const { t, lang } = useI18n();
-  const [release, setRelease] = useState<{ tag: string; body: string } | null>(null);
-
-  // bundled notes: cumulative when versions were skipped between lastSeen and
-  // the running one, bare entry otherwise; recomputed on every language switch
-  const bundled = whatsNewMarkdown(appVersion, lastSeenVersion, lang);
-
-  useEffect(() => {
-    if (bundled) return; // nothing to fetch, the notes are already here
-    let alive = true;
-    fetch(RELEASES_API, { headers: { Accept: 'application/vnd.github+json' } })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`GitHub API: HTTP ${r.status}`))))
-      .then((rel: { tag_name?: string; body?: string }) => {
-        if (alive) setRelease({ tag: rel.tag_name ?? '', body: rel.body ?? '' });
-      })
-      .catch(() => {
-        if (!alive) return;
-        // offline or rate-limited: mark the version as seen so the user is never blocked
-        window.basalt.saveSettings({ lastSeenVersion: appVersion });
-        onDismiss();
-      });
-    return () => {
-      alive = false;
-    };
-  }, [appVersion, onDismiss, bundled]);
-
-  const gotIt = () => {
-    window.basalt.saveSettings({ lastSeenVersion: appVersion });
-    onDismiss();
-  };
-
-  return (
-    <div className="modal-overlay">
-      <div className="modal-card">
-        <h2 className="modal-title">
-          {t('whatsnew.title')}
-          <span className="badge blue">{release?.tag ?? `v${appVersion}`}</span>
-        </h2>
-        <div className="modal-body markdown-body">
-          {bundled ? (
-            <div dangerouslySetInnerHTML={{ __html: renderReleaseNotes(bundled) }} />
-          ) : release ? (
-            <div dangerouslySetInnerHTML={{ __html: renderReleaseNotes(release.body) }} />
-          ) : (
-            <div className="muted">{t('whatsnew.loading')}</div>
-          )}
-        </div>
-        <div className="row" style={{ justifyContent: 'flex-end' }}>
-          <button className="btn primary" onClick={gotIt}>
-            {t('whatsnew.gotIt')}
-          </button>
-        </div>
-      </div>
     </div>
   );
 }
@@ -420,50 +347,54 @@ function AppInner() {
         <UpdateBanner />
         <EngineUpdateBanner />
         <CrashBanner status={serverStatus} onGoServer={() => setPage('server')} />
-        {page === 'setup' && (
-          <SetupPage
-            settings={settings}
-            onSettingsChanged={onSettingsChanged}
-            goModels={() => setPage('models')}
-            goHelp={() => setPage('help')}
-          />
-        )}
-        {page === 'models' && (
-          <ModelsPage settings={settings} onSettingsChanged={onSettingsChanged} />
-        )}
-        {page === 'chat' && (
-          <ChatPage settings={settings} serverStatus={serverStatus} goSetup={() => setPage('setup')} />
-        )}
-        {page === 'server' && (
-          <ServerPage
-            settings={settings}
-            serverStatus={serverStatus}
-            metrics={metrics}
-            onSettingsChanged={onSettingsChanged}
-            goSettings={() => setPage('settings')}
-            goModels={() => setPage('models')}
-            goSetup={() => setPage('setup')}
-          />
-        )}
-        {page === 'console' && (
-          <ConsolePage
-            serverStatus={serverStatus}
-            goServer={() => setPage('server')}
-            lanApiKey={settings && settings.lanExpose ? settings.lanApiKey : ''}
-          />
-        )}
-        {page === 'integrations' && <IntegrationsPage settings={settings} serverStatus={serverStatus} />}
-        {page === 'settings' && <SettingsPage settings={settings} onSettingsChanged={onSettingsChanged} />}
-        {page === 'help' && <HelpPage />}
+        <Suspense fallback={<div className="boot">{t('app.loading')}</div>}>
+          {page === 'setup' && (
+            <SetupPage
+              settings={settings}
+              onSettingsChanged={onSettingsChanged}
+              goModels={() => setPage('models')}
+              goHelp={() => setPage('help')}
+            />
+          )}
+          {page === 'models' && (
+            <ModelsPage settings={settings} onSettingsChanged={onSettingsChanged} />
+          )}
+          {page === 'chat' && (
+            <ChatPage settings={settings} serverStatus={serverStatus} goSetup={() => setPage('setup')} />
+          )}
+          {page === 'server' && (
+            <ServerPage
+              settings={settings}
+              serverStatus={serverStatus}
+              metrics={metrics}
+              onSettingsChanged={onSettingsChanged}
+              goSettings={() => setPage('settings')}
+              goModels={() => setPage('models')}
+              goSetup={() => setPage('setup')}
+            />
+          )}
+          {page === 'console' && (
+            <ConsolePage
+              serverStatus={serverStatus}
+              goServer={() => setPage('server')}
+              lanApiKey={settings && settings.lanExpose ? settings.lanApiKey : ''}
+            />
+          )}
+          {page === 'integrations' && <IntegrationsPage settings={settings} serverStatus={serverStatus} />}
+          {page === 'settings' && <SettingsPage settings={settings} onSettingsChanged={onSettingsChanged} />}
+          {page === 'help' && <HelpPage />}
+        </Suspense>
       </main>
       {!whatsNewDone &&
         window.basalt?.appVersion &&
         settings.lastSeenVersion !== window.basalt.appVersion && (
-          <WhatsNewModal
-            appVersion={window.basalt.appVersion}
-            lastSeenVersion={settings.lastSeenVersion}
-            onDismiss={dismissWhatsNew}
-          />
+          <Suspense fallback={null}>
+            <WhatsNewModal
+              appVersion={window.basalt.appVersion}
+              lastSeenVersion={settings.lastSeenVersion}
+              onDismiss={dismissWhatsNew}
+            />
+          </Suspense>
         )}
     </div>
   );
