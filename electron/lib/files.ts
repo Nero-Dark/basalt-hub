@@ -114,35 +114,55 @@ async function extractPdfText(bytes: Uint8Array): Promise<{ text: string; trunca
   return { text, truncated };
 }
 
+/** Machine-readable failure code, so callers that localize themselves (the
+ *  documents indexer) can map the reason to their own i18n instead of
+ *  receiving an already-translated string. */
+export type FileExtractCode = 'pdfNoText' | 'binary' | 'empty' | 'pdfError' | 'readError';
+
+export interface FileExtractResult {
+  ok: boolean;
+  text?: string;
+  truncated?: boolean;
+  /** localized message — only meaningful when ok is false */
+  error?: string;
+  code?: FileExtractCode;
+}
+
+/**
+ * Extract readable text from one file's bytes: PDFs go through pdfjs (headless
+ * legacy build), everything else is decoded as UTF-8. Shared by the chat
+ * attachment flow ('files:read') and the documents indexer.
+ */
+export async function extractFileText(name: string, bytes: Uint8Array): Promise<FileExtractResult> {
+  const isPdf = looksLikePdf(bytes) || name.toLowerCase().endsWith('.pdf');
+  try {
+    if (isPdf) {
+      const r = await extractPdfText(bytes);
+      if (!r.text.trim()) return { ok: false, error: tMain('files.pdfNoText'), code: 'pdfNoText' };
+      return { ok: true, text: r.text, truncated: r.truncated };
+    }
+    let text = new TextDecoder('utf-8').decode(bytes);
+    if (text.charCodeAt(0) === 0xfeff) text = text.slice(1); // strip BOM
+    if (text.includes('\u0000')) return { ok: false, error: tMain('files.binary'), code: 'binary' };
+    if (!text.trim()) return { ok: false, error: tMain('files.empty'), code: 'empty' };
+    let truncated = false;
+    if (text.length > MAX_CHARS) {
+      text = text.slice(0, MAX_CHARS);
+      truncated = true;
+    }
+    return { ok: true, text, truncated };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return {
+      ok: false,
+      error: isPdf ? tMain('files.pdfError', msg) : tMain('files.readError', msg),
+      code: isPdf ? 'pdfError' : 'readError',
+    };
+  }
+}
+
 export function registerFilesIpc() {
-  ipcMain.handle(
-    'files:read',
-    async (
-      _e,
-      req: { name: string; bytes: ArrayBuffer },
-    ): Promise<{ ok: boolean; text?: string; truncated?: boolean; error?: string }> => {
-      const bytes = new Uint8Array(req.bytes);
-      const isPdf = looksLikePdf(bytes) || req.name.toLowerCase().endsWith('.pdf');
-      try {
-        if (isPdf) {
-          const r = await extractPdfText(bytes);
-          if (!r.text.trim()) return { ok: false, error: tMain('files.pdfNoText') };
-          return { ok: true, text: r.text, truncated: r.truncated };
-        }
-        let text = new TextDecoder('utf-8').decode(bytes);
-        if (text.charCodeAt(0) === 0xfeff) text = text.slice(1); // strip BOM
-        if (text.includes('\u0000')) return { ok: false, error: tMain('files.binary') };
-        if (!text.trim()) return { ok: false, error: tMain('files.empty') };
-        let truncated = false;
-        if (text.length > MAX_CHARS) {
-          text = text.slice(0, MAX_CHARS);
-          truncated = true;
-        }
-        return { ok: true, text, truncated };
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        return { ok: false, error: isPdf ? tMain('files.pdfError', msg) : tMain('files.readError', msg) };
-      }
-    },
+  ipcMain.handle('files:read', async (_e, req: { name: string; bytes: ArrayBuffer }) =>
+    extractFileText(req.name, new Uint8Array(req.bytes)),
   );
 }
