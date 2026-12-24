@@ -75,12 +75,12 @@ describe('files:read — plain text', () => {
 
   it('detects binary content by a NUL byte', async () => {
     const res = await handler('files:read')({}, { name: 'x.bin', bytes: bytes('a\u0000b') });
-    expect(res).toEqual({ ok: false, error: 'This file is not plain text' });
+    expect(res).toEqual({ ok: false, error: 'This file is not plain text', code: 'binary' });
   });
 
   it('rejects empty/whitespace-only files', async () => {
     const res = await handler('files:read')({}, { name: 'x.txt', bytes: bytes('   \n ') });
-    expect(res).toEqual({ ok: false, error: 'The file is empty' });
+    expect(res).toEqual({ ok: false, error: 'The file is empty', code: 'empty' });
   });
 
   it('truncates at 30000 chars and flags it', async () => {
@@ -149,7 +149,11 @@ describe('files:read — PDF', () => {
   it('a scanned PDF with no text is an error', async () => {
     fakePdf([[{ width: 10 }]]);
     const res = await handler('files:read')({}, { name: 'scan.pdf', bytes: bytes(PDF_MAGIC, 'x') });
-    expect(res).toEqual({ ok: false, error: 'No text found in this PDF — it looks like a scanned image' });
+    expect(res).toEqual({
+      ok: false,
+      error: 'No text found in this PDF — it looks like a scanned image',
+      code: 'pdfNoText',
+    });
   });
 
   it('reads at most 300 pages and flags truncation', async () => {
@@ -164,6 +168,6 @@ describe('files:read — PDF', () => {
   it('a failing PDF load is reported as a PDF read error', async () => {
     gm.mockReturnValue({ promise: Promise.reject(new Error('boom')), destroy: vi.fn() } as never);
     const res = await handler('files:read')({}, { name: 'bad.pdf', bytes: bytes(PDF_MAGIC, 'x') });
-    expect(res).toEqual({ ok: false, error: 'Could not read the PDF: boom' });
+    expect(res).toEqual({ ok: false, error: 'Could not read the PDF: boom', code: 'pdfError' });
   });
 });
