@@ -1307,6 +1307,53 @@ const D: Record<string, Entry> = {
   'quickpick.activate': ['Enable', 'Включить', 'Activar', '启用'],
   'quickpick.ready': ['Set up', 'Настроено', 'Configurado', '已配置'],
   'quickpick.downloading': ['Downloading the pick…', 'Скачиваю подобранную модель…', 'Descargando la selección…', '正在下载所选模型…'],
+
+  // "chat with your documents" (RAG phase 1): docs panel in the chat topbar +
+  // the system-prompt instruction wrapping the keyword-search hits
+  'chat.docsBtn': ['Docs', 'Документы', 'Documentos', '文档'],
+  'chat.docsTitle': ['Chat with your documents', 'Общение с документами', 'Habla con tus documentos', '与文档对话'],
+  'chat.docsPanel': ['Your documents', 'Ваши документы', 'Tus documentos', '你的文档'],
+  'chat.docsHint': [
+    'Pick a folder of .txt, .md or .pdf files — the app indexes it on this device, and answers can cite it.',
+    'Выберите папку с .txt, .md или .pdf — приложение проиндексирует её на этом устройстве, и ответы смогут ссылаться на документы.',
+    'Elige una carpeta con archivos .txt, .md o .pdf: la app la indexará en este dispositivo y las respuestas podrán citarla.',
+    '选择包含 .txt、.md 或 .pdf 文件的文件夹——应用会在本设备上索引，回答可引用其中内容。',
+  ],
+  'chat.docsPick': ['Choose folder', 'Выбрать папку', 'Elegir carpeta', '选择文件夹'],
+  'chat.docsIndexing': ['Indexing…', 'Индексирую…', 'Indexando…', '索引中…'],
+  'chat.docsIndexed': ['{0} files · {1} passages', '{0} файлов · {1} фрагментов', '{0} archivos · {1} pasajes', '{0} 个文件 · {1} 个片段'],
+  'chat.docsSearchToggle': [
+    'Search the documents in every message',
+    'Искать в документах в каждом сообщении',
+    'Buscar en los documentos en cada mensaje',
+    '每条消息都搜索文档',
+  ],
+  'chat.docsReindex': ['Re-index', 'Переиндексировать', 'Reindexar', '重新索引'],
+  'chat.docsClear': ['Remove index', 'Убрать индекс', 'Quitar índice', '移除索引'],
+  'chat.docsEmpty': [
+    'No readable documents found (.txt, .md, .pdf).',
+    'Не найдено читаемых документов (.txt, .md, .pdf).',
+    'No se encontraron documentos legibles (.txt, .md, .pdf).',
+    '未找到可读文档（.txt、.md、.pdf）。',
+  ],
+  'chat.docsErr': [
+    'Could not index the folder.',
+    'Не удалось проиндексировать папку.',
+    'No se pudo indexar la carpeta.',
+    '无法索引该文件夹。',
+  ],
+  'chat.docsLimit': [
+    'The folder holds more files — indexed the first {0}.',
+    'В папке больше файлов — проиндексированы первые {0}.',
+    'La carpeta tiene más archivos: se indexaron los primeros {0}.',
+    '文件夹中文件更多——已索引前 {0} 个。',
+  ],
+  'chat.ragInstruction': [
+    'Use the document excerpts below to answer. When a fact comes from them, cite the source file in square brackets, e.g. [notes.md]. If the excerpts do not contain the answer, say so.',
+    'Используй приведённые ниже фрагменты документов для ответа. Если факт взят из них — укажи файл в квадратных скобках, например [notes.md]. Если ответа в фрагментах нет — так и скажи.',
+    'Usa los extractos de documentos siguientes para responder. Si un hecho procede de ellos, cita el archivo entre corchetes, p. ej. [notes.md]. Si los extractos no contienen la respuesta, dilo.',
+    '使用下面的文档片段回答。如果事实来自其中，请用方括号引用来源文件，例如 [notes.md]。如果片段中没有答案，请直接说明。',
+  ],
 };
 
 const LANG_IDX: Record<Lang, number> = { en: 0, ru: 1, es: 2, zh: 3 };

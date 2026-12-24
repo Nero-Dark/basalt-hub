@@ -140,6 +140,13 @@ const api = {
     ipcRenderer.invoke('conv:save', c),
   deleteConversation: (id: string) => ipcRenderer.invoke('conv:delete', id),
 
+  // documents (RAG phase 1): folder indexing + keyword search; the folder
+  // itself is picked with the existing pickFolder dialog
+  docsIndexFolder: (folder: string) => ipcRenderer.invoke('docs:indexFolder', { folder }),
+  docsStatus: () => ipcRenderer.invoke('docs:status'),
+  docsSearch: (query: string, topK?: number) => ipcRenderer.invoke('docs:search', { query, topK }),
+  docsClear: () => ipcRenderer.invoke('docs:clear'),
+
   // app
   openExternal: (url: string) => ipcRenderer.invoke('app:open-external', url),
   openPath: (p: string) => ipcRenderer.invoke('app:open-path', p),

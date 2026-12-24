@@ -10,6 +10,7 @@ import { registerBenchIpc } from './lib/bench';
 import { registerChatIpc } from './lib/chat';
 import { registerFilesIpc } from './lib/files';
 import { registerConversationsIpc } from './lib/conversations';
+import { registerDocumentsIpc } from './lib/documents';
 import { registerIntegrationsIpc } from './lib/integrations';
 import { registerFfmpegIpc } from './lib/ffmpeg';
 import { registerChecksIpc } from './lib/checks';
@@ -184,6 +185,7 @@ app.whenReady().then(() => {
   registerChatIpc(() => win);
   registerFilesIpc();
   registerConversationsIpc();
+  registerDocumentsIpc();
   registerIntegrationsIpc();
   registerFfmpegIpc(() => win);
   registerChecksIpc();

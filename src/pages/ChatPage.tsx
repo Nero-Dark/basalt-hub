@@ -81,6 +81,31 @@ const DOC_EXTS = ['txt', 'md', 'csv', 'json', 'log', 'pdf'];
 const fileExt = (name: string) => (name.split('.').pop() ?? '').toLowerCase();
 const fmtSize = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
 
+// RAG (phase 1): "chat with your documents" — local keyword search over a
+// user-picked folder. Local mirrors of the main-process shapes
+// (electron/lib/documents.ts); the renderer talks to it only through window.basalt.
+// NB: the `docs` state above is the CHAT ATTACHMENT list — unrelated to this.
+interface RagStatus {
+  folder: string;
+  indexedAt: number;
+  files: number;
+  chunkCount: number;
+}
+interface RagIndexResult {
+  ok: boolean;
+  error?: string;
+  folder?: string;
+  files?: number;
+  chunkCount?: number;
+  limited?: boolean;
+}
+interface RagHit {
+  file: string;
+  index: number;
+  text: string;
+  score: number;
+}
+
 /**
  * Markdown view with syntax highlighting (highlight.js) and a copy button on
  * every code block. Highlighting runs only once the message is complete —
@@ -170,6 +195,12 @@ export default function ChatPage({
   const [showPrompt, setShowPrompt] = useState(false);
   const [systemPrompt, setSystemPrompt] = useState('');
   const [presetSel, setPresetSel] = useState('');
+  // RAG: documents panel state (see the Rag* types above)
+  const [showDocs, setShowDocs] = useState(false);
+  const [ragStatus, setRagStatus] = useState<RagStatus | null>(null);
+  const [ragOn, setRagOn] = useState(false);
+  const [ragBusy, setRagBusy] = useState(false);
+  const [ragNote, setRagNote] = useState('');
   // saved prompt presets (persisted in app settings) + which one is active
   const [prompts, setPrompts] = useState<PromptPreset[]>(settings.prompts ?? []);
   const [activePresetId, setActivePresetId] = useState(() => localStorage.getItem('chat-active-preset') ?? '');
@@ -216,6 +247,20 @@ export default function ChatPage({
   useEffect(() => {
     docsRef.current = docs;
   }, [docs]);
+
+  // RAG: restore the indexed-folder status on mount; an existing index means
+  // the user opted in before, so document search stays on
+  useEffect(() => {
+    window.basalt
+      .docsStatus()
+      .then((s) => {
+        if (s) {
+          setRagStatus(s as RagStatus);
+          setRagOn(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // attachment errors explain themselves for a few seconds, then fade out
   useEffect(() => {
@@ -615,7 +660,7 @@ export default function ChatPage({
     });
   };
 
-  const buildApiMessages = (history: ChatMessage[]) => {
+  const buildApiMessages = (history: ChatMessage[], ragContext?: string) => {
     // when this conversation has a compaction summary, send only the recent
     // tail (the summary covers everything before it); the full history never
     // leaves the machine, it just stops being re-sent to the engine
@@ -654,18 +699,55 @@ export default function ChatPage({
     // it is sent to the engine only — never stored in the conversation nor rendered
     const activePreset = prompts.find((p) => p.id === activePresetId);
     const sysText = activePreset ? activePreset.text.trim() : systemPrompt.trim();
-    if (useSummary) {
-      list.unshift({
-        role: 'system',
-        content: [sysText, t('chat.summaryBlock', sumText as string)].filter(Boolean).join('\n\n'),
-      });
-    } else if (sysText) {
-      list.unshift({ role: 'system', content: sysText });
-    }
+    const sysParts = [sysText];
+    if (useSummary) sysParts.push(t('chat.summaryBlock', sumText as string));
+    // RAG: document excerpts for this reply ride in the same system message
+    if (ragContext) sysParts.push(ragContext);
+    const sysFull = sysParts.filter(Boolean).join('\n\n');
+    if (sysFull) list.unshift({ role: 'system', content: sysFull });
     return list;
   };
 
   /** Send the given history (ending with a user message) and stream the answer. */
+  // --- RAG actions -----------------------------------------------------------
+
+  /** Pick a folder, index it, and turn document search on. Failures land in
+   *  ragNote (localized) instead of throwing. */
+  const ragPickFolder = async () => {
+    const folder = (await window.basalt.pickFolder()) as string | null;
+    if (!folder) return;
+    setRagBusy(true);
+    setRagNote('');
+    try {
+      const r = (await window.basalt.docsIndexFolder(folder)) as RagIndexResult;
+      if (r.ok) {
+        setRagStatus({
+          folder: r.folder ?? folder,
+          indexedAt: Date.now(),
+          files: r.files ?? 0,
+          chunkCount: r.chunkCount ?? 0,
+        });
+        setRagOn(true);
+        if (r.limited) setRagNote(t('chat.docsLimit', r.files ?? 0));
+      } else {
+        setRagStatus(null);
+        setRagOn(false);
+        setRagNote(r.error === 'indexFailed' ? t('chat.docsErr') : t('chat.docsEmpty'));
+      }
+    } catch {
+      setRagNote(t('chat.docsErr'));
+    } finally {
+      setRagBusy(false);
+    }
+  };
+
+  const ragClear = async () => {
+    await window.basalt.docsClear();
+    setRagStatus(null);
+    setRagOn(false);
+    setRagNote('');
+  };
+
   const runCompletion = async (history: ChatMessage[]) => {
     if (!model) {
       setError(t('chat.noModelError'));
@@ -683,9 +765,41 @@ export default function ChatPage({
     setMessages([...history, { role: 'assistant', content: '' }]);
     setStreaming(true);
 
+    // RAG phase 1: keyword-search the indexed documents with the latest user
+    // message and inject the hits into the system prompt as citable context.
+    // A failed search must never block the reply.
+    let ragContext = '';
+    if (ragOn && ragStatus) {
+      let q = '';
+      for (let i = history.length - 1; i >= 0; i--) {
+        if (history[i].role === 'user') {
+          q = history[i].content.trim();
+          break;
+        }
+      }
+      if (q) {
+        try {
+          const hits = (await window.basalt.docsSearch(q, 5)) as RagHit[];
+          if (hits.length > 0) {
+            ragContext = [
+              t('chat.ragInstruction'),
+              '',
+              hits
+                .map((h) =>
+                  `[${h.file} (chunk ${h.index})]\n${h.text.length > 1200 ? `${h.text.slice(0, 1200)}…` : h.text}`,
+                )
+                .join('\n\n'),
+            ].join('\n');
+          }
+        } catch {
+          /* offline index or IPC hiccup — answer without the context */
+        }
+      }
+    }
+
     const res = (await window.basalt.chatSend({
       model,
-      messages: buildApiMessages(history) as never,
+      messages: buildApiMessages(history, ragContext) as never,
       maxTokens,
       temperature,
       reasoningEffort: effort !== 'none' ? effort : undefined,
@@ -922,6 +1036,10 @@ export default function ChatPage({
             🎭 {t('chat.promptBtn')}
             {systemPrompt.trim() && !showPrompt && <span className="prompt-dot" />}
           </button>
+          <button className="btn small" title={t('chat.docsTitle')} onClick={() => setShowDocs((v) => !v)}>
+            📄 {t('chat.docsBtn')}
+            {ragOn && ragStatus && !showDocs && <span className="prompt-dot" />}
+          </button>
           <button className="btn small" onClick={() => setShowParams((v) => !v)}>
             {t('chat.params')} {showParams ? '▲' : '▼'}
           </button>
@@ -962,6 +1080,46 @@ export default function ChatPage({
                 setPresetSel('custom');
               }}
             />
+          </div>
+        )}
+
+        {showDocs && (
+          <div className="prompt-panel">
+            <div className="row" style={{ gap: 10, marginBottom: 8 }}>
+              <b style={{ fontSize: 13 }}>{t('chat.docsPanel')}</b>
+              <span className="spacer" />
+              <button className="btn small" onClick={() => void ragPickFolder()} disabled={ragBusy}>
+                {ragBusy ? t('chat.docsIndexing') : t('chat.docsPick')}
+              </button>
+            </div>
+            {ragStatus ? (
+              <>
+                <div className="muted" style={{ fontSize: 12.5, marginBottom: 8 }}>
+                  {ragStatus.folder} — {t('chat.docsIndexed', ragStatus.files, ragStatus.chunkCount)}
+                </div>
+                <label className="check-row" style={{ fontSize: 13 }}>
+                  <input type="checkbox" checked={ragOn} onChange={(e) => setRagOn(e.target.checked)} />
+                  {t('chat.docsSearchToggle')}
+                </label>
+                <div className="row" style={{ gap: 8, marginTop: 8 }}>
+                  <button className="btn small" onClick={() => void ragPickFolder()} disabled={ragBusy}>
+                    {t('chat.docsReindex')}
+                  </button>
+                  <button className="btn small" onClick={() => void ragClear()}>
+                    {t('chat.docsClear')}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="muted" style={{ fontSize: 12.5 }}>
+                {t('chat.docsHint')}
+              </div>
+            )}
+            {ragNote && (
+              <div className="badge yellow" style={{ marginTop: 8 }}>
+                {ragNote}
+              </div>
+            )}
           </div>
         )}
 
