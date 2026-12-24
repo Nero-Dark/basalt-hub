@@ -15,6 +15,12 @@ export interface ChatMessage {
   files?: { name: string; text: string; truncated?: boolean }[];
 }
 
+/** Engine-reported token usage: prompt (input) + completion (output). */
+export interface TokenUsage {
+  prompt: number;
+  completion: number;
+}
+
 export interface Conversation {
   id: string;
   title: string;
@@ -26,6 +32,8 @@ export interface Conversation {
   summary?: string;
   /** number of leading messages covered by `summary` */
   summaryUpTo?: number;
+  /** cumulative engine-reported token usage across all replies in this conversation */
+  tokens?: TokenUsage;
 }
 
 /** One streamed engine chunk from window.basalt.onChatChunk. */
@@ -68,4 +76,39 @@ export function appendStreamChunk(prev: ChatMessage[], chunk: ChatChunk): ChatMe
         : { ...last, content: last.content + chunk.text };
   }
   return next;
+}
+
+/**
+ * Compact token count for badges and list rows: 999 -> '999', 1234 -> '1.2K',
+ * 1_500_000 -> '1.5M' (one decimal, K/M suffixes).
+ */
+export function fmtTokens(n: number): string {
+  if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
+  if (n >= 1e3) return `${(n / 1e3).toFixed(1)}K`;
+  return String(n);
+}
+
+/**
+ * Sum a delta into a base usage. Always returns a NEW object — neither
+ * `base` nor `delta` is mutated; an undefined base counts as zero.
+ */
+export function addTokens(base: TokenUsage | undefined, delta: TokenUsage): TokenUsage {
+  return {
+    prompt: (base?.prompt ?? 0) + delta.prompt,
+    completion: (base?.completion ?? 0) + delta.completion,
+  };
+}
+
+/**
+ * The persistCurrent accumulation step, extracted as a pure function so it
+ * can be unit-tested without React: fold the engine-reported delta of the
+ * finished reply into the usage already stored on the conversation. No
+ * pending delta (null/undefined) -> keep `existing` untouched.
+ */
+export function accumulateTokens(
+  existing: TokenUsage | undefined,
+  delta: TokenUsage | null | undefined,
+): TokenUsage | undefined {
+  if (!delta) return existing;
+  return addTokens(existing, delta);
 }

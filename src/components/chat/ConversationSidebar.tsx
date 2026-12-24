@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useT } from '../../i18n';
-import type { Conversation } from './model';
+import { fmtTokens, type Conversation } from './model';
 
 interface ConversationSidebarProps {
   /** already filtered + sorted conversation list */
@@ -72,6 +72,19 @@ export default function ConversationSidebar({
               {c.pinned && <span className="conv-pin">📌</span>}
               {c.title}
             </span>
+            {c.tokens && c.tokens.prompt + c.tokens.completion > 0 && (
+              <span
+                style={{ fontSize: 11, color: 'var(--text-dim)', flexShrink: 0 }}
+                title={t(
+                  'chat.tokensHint',
+                  c.tokens.prompt + c.tokens.completion,
+                  c.tokens.prompt,
+                  c.tokens.completion,
+                )}
+              >
+                {fmtTokens(c.tokens.prompt + c.tokens.completion)} {t('chat.tokShort')}
+              </span>
+            )}
             <span className="conv-actions">
               <button
                 className="conv-btn"

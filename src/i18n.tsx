@@ -1236,6 +1236,15 @@ const D: Record<string, Entry> = {
     'Se aplica al instante en toda la app y se recuerda en este dispositivo.',
     '立即应用于整个应用，并记住此设备上的选择。',
   ],
+
+  // per-conversation token usage statistics (sidebar rows + chat topbar badge)
+  'chat.tokensHint': [
+    'Tokens: {0} total ({1} in / {2} out)',
+    'Токенов: {0} всего ({1} вх. / {2} исх.)',
+    'Tokens: {0} en total ({1} de entrada / {2} de salida)',
+    'Token 数：共 {0}（输入 {1} / 输出 {2}）',
+  ],
+  'chat.tokShort': ['tok', 'ток', 'tok', 'tok'],
 };
 
 const LANG_IDX: Record<Lang, number> = { en: 0, ru: 1, es: 2, zh: 3 };
