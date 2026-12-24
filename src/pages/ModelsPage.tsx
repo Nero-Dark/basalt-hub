@@ -25,6 +25,10 @@ interface Pack {
   size: number;
   label?: string;
   recommended?: boolean;
+  /** Content identity from the HF API (lfs.sha256, falling back to blobId);
+   *  recorded on activation so models:checkUpdates can spot repo-side
+   *  updates. Absent on curated (offline) packs. */
+  oid?: string;
 }
 
 interface CatalogModel {
@@ -99,6 +103,12 @@ interface ActivationEntry {
   kv: 'int8' | 'fp16';
   maxContext: number;
   vision: 'off' | 'dynamic' | 'gpu0' | 'cpu';
+  /** Content identity of the file as fetched — lets models:checkUpdates spot
+   *  repo-side updates later. Omitted when the pack data carries no signal
+   *  (e.g. the curated offline catalog); the main process baselines those
+   *  lazily on the first check. */
+  sourceOid?: string;
+  sourceSize?: number;
 }
 
 interface GpuFitInfo {
@@ -146,6 +156,9 @@ export default function ModelsPage({
   const [formError, setFormError] = useState('');
   const [ffmpegNote, setFfmpegNote] = useState('');
   const [gpuFit, setGpuFit] = useState<GpuFitInfo | null>(null);
+  // pack files the update check flagged as updated on Hugging Face (amber
+  // badge + re-download button on their rows)
+  const [updatedFiles, setUpdatedFiles] = useState<Set<string>>(new Set());
 
   const eta = (received: number, total: number, speed: number): string => {
     if (total <= 0 || speed <= 0) return '';
@@ -158,6 +171,19 @@ export default function ModelsPage({
   const refreshDownloaded = async () => {
     const files = (await window.basalt.listDownloaded()) as { name: string }[];
     setDownloaded(new Set(files.map((f) => f.name)));
+  };
+
+  /** Ask the main process whether any activated pack was updated on HF.
+   *  force=true after a download completes — it bypasses the ~1 h cache so
+   *  the fresh state (and the signal the download flow just recorded) is
+   *  visible. Failures are silent: no badges rather than errors. */
+  const refreshUpdates = async (force = false) => {
+    try {
+      const res = (await window.basalt.checkModelUpdates(force)) as { file: string; updated: boolean }[];
+      setUpdatedFiles(new Set(res.filter((r) => r.updated).map((r) => r.file)));
+    } catch {
+      /* offline or IPC error — keep the previous badges */
+    }
   };
 
   useEffect(() => {
@@ -175,6 +201,7 @@ export default function ModelsPage({
       })
       .catch((e) => setCatalogError(String(e)));
     refreshDownloaded();
+    refreshUpdates();
     const off = window.basalt.onDownloadProgress((p) => {
       setDownloads((prev) => {
         const next = { ...prev };
@@ -189,7 +216,10 @@ export default function ModelsPage({
         }
         return next;
       });
-      if (p.done) refreshDownloaded();
+      if (p.done) {
+        refreshDownloaded();
+        refreshUpdates(true);
+      }
     });
     return () => off();
   }, []);
@@ -226,6 +256,26 @@ export default function ModelsPage({
     const file = selectedPack[m.id];
     if (!file || !m.repo) return;
     startPackDownload(m, file);
+  };
+
+  /** Re-download of an updated pack. The download flow refuses a file that is
+   *  already on disk, so the old file is deleted first (the same deleteModel
+   *  the card's Delete button uses), then the card's own download flow runs.
+   *  When the download completes the main process re-records the new signal
+   *  and the forced update check clears the badge. If the delete fails (e.g.
+   *  the server still has the file open) the error lands in the download
+   *  state, exactly like a failed download. */
+  const startRedownload = async (m: CatalogModel, packFile: string) => {
+    if (!confirm(t('models.redownloadConfirm', packFile))) return;
+    setSelectedPack((prev) => ({ ...prev, [m.id]: packFile }));
+    try {
+      await window.basalt.deleteModel({ path: `${settings.modelsDir}/${packFile}` });
+    } catch (e) {
+      setDownloads((prev) => ({ ...prev, [packFile]: { received: 0, total: 0, speed: 0, error: String(e) } }));
+      return;
+    }
+    refreshDownloaded();
+    startPackDownload(m, packFile);
   };
 
   const openActivate = (m: CatalogModel) => {
@@ -265,8 +315,21 @@ export default function ModelsPage({
       setFormError(t('models.aliasError'));
       return;
     }
+    // record the fetched file's content identity so models:checkUpdates can
+    // spot repo-side updates later (omitted when the pack carries no signal —
+    // the main process baselines those lazily on the first check)
+    const pack = (activateFor.packsLive ?? activateFor.packs).find((p) => p.file === file);
     await persistActivation(
-      { alias: aliasDraft.trim(), file, repo: activateFor.repo, kv: kvDraft, maxContext: ctxDraft, vision: visionDraft },
+      {
+        alias: aliasDraft.trim(),
+        file,
+        repo: activateFor.repo,
+        kv: kvDraft,
+        maxContext: ctxDraft,
+        vision: visionDraft,
+        sourceOid: pack?.oid,
+        sourceSize: pack && pack.size > 0 ? pack.size : undefined,
+      },
       () => setActivateFor(null),
     );
   };
@@ -303,6 +366,8 @@ export default function ModelsPage({
    *  it. FFmpeg is fetched when vision turns on, exactly like doActivate. */
   const activatePreset = async (preset: ScenarioPreset, model: CatalogModel, packFile: string) => {
     const vision: 'off' | 'dynamic' = preset.vision === 'dynamic' && model.vision ? 'dynamic' : 'off';
+    // record the fetched file's content identity (see doActivate)
+    const pack = (model.packsLive ?? model.packs).find((p) => p.file === packFile);
     await persistActivation({
       alias: aliasFor(model.id),
       file: packFile,
@@ -310,6 +375,8 @@ export default function ModelsPage({
       kv: 'int8',
       maxContext: 8192,
       vision,
+      sourceOid: pack?.oid,
+      sourceSize: pack && pack.size > 0 ? pack.size : undefined,
     });
   };
 
@@ -490,6 +557,10 @@ export default function ModelsPage({
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                     {packs.map((p) => {
                       const fit = packFit(p.size, vramBytes, ramBytes, m.moe);
+                      // amber "update available" badge + re-download button:
+                      // only for an ACTIVATED pack the update check flagged
+                      const rowAct = activated.get(p.file);
+                      const isUpdated = !!rowAct && updatedFiles.has(p.file);
                       return (
                         <label className={`pack-row ${selFile === p.file ? 'selected' : ''}`} key={p.file}>
                           <input
@@ -526,6 +597,16 @@ export default function ModelsPage({
                           {downloaded.has(p.file) && <span className="badge green">{t('models.downloaded')}</span>}
                           {p.recommended && !downloaded.has(p.file) && (
                             <span className="badge blue">{t('models.recommended')}</span>
+                          )}
+                          {isUpdated && (
+                            <span className="badge yellow" title={t('models.updateHint')}>
+                              ⬆ {t('models.updateAvailable')}
+                            </span>
+                          )}
+                          {isUpdated && (
+                            <button className="btn small" onClick={() => startRedownload(m, p.file)}>
+                              {t('models.redownload')}
+                            </button>
                           )}
                         </label>
                       );
