@@ -1225,7 +1225,6 @@ const D: Record<string, Entry> = {
   'leaderboard.colEngine': ['Engine', 'Движок', 'Motor', '引擎'],
   'leaderboard.colTtft': ['first token, ms', 'первый токен, мс', 'primer token, ms', '首 token，ms'],
   'leaderboard.colDate': ['Date', 'Дата', 'Fecha', '日期'],
-
   // ===== light theme toggle (Settings appearance card) =====
   'settings.theme': ['Appearance', 'Оформление', 'Apariencia', '外观'],
   'settings.themeDark': ['🌙 Dark', '🌙 Тёмная', '🌙 Oscuro', '🌙 深色'],
@@ -1245,6 +1244,22 @@ const D: Record<string, Entry> = {
     'Token 数：共 {0}（输入 {1} / 输出 {2}）',
   ],
   'chat.tokShort': ['tok', 'ток', 'tok', 'tok'],
+
+  // model pack update checking (re-download offers on the Models page)
+  'models.updateAvailable': ['update available', 'есть обновление', 'actualización disponible', '有更新'],
+  'models.updateHint': [
+    'The repository author updated this file — re-download it to get the new version.',
+    'Автор репозитория обновил этот файл — скачайте его заново, чтобы получить новую версию.',
+    'El autor del repositorio actualizó este archivo: vuelve a descargarlo para obtener la nueva versión.',
+    '仓库作者更新了此文件——重新下载即可获取新版本。',
+  ],
+  'models.redownload': ['⬇ Re-download', '⬇ Скачать заново', '⬇ Volver a descargar', '⬇ 重新下载'],
+  'models.redownloadConfirm': [
+    'The Hugging Face repository has a newer version of {0}. The old file will be deleted and the new one downloaded — continue?',
+    'В репозитории Hugging Face вышла новая версия файла {0}. Старый файл будет удалён, а новый скачан. Продолжить?',
+    'El repositorio de Hugging Face tiene una versión más nueva de {0}. Se eliminará el archivo antiguo y se descargará el nuevo. ¿Continuar?',
+    'Hugging Face 仓库中 {0} 有更新的版本。旧文件将被删除，然后下载新文件——是否继续？',
+  ],
 };
 
 const LANG_IDX: Record<Lang, number> = { en: 0, ru: 1, es: 2, zh: 3 };

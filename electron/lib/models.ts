@@ -2,10 +2,11 @@ import { ipcMain, Notification, type BrowserWindow } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { CATALOG, type CatalogModel, type CatalogPack } from './catalog';
-import { loadSettings } from './store';
+import { loadSettings, saveSettings, type ActivatedModel } from './store';
 import { downloadFile, AbortError } from './http';
 import { emit } from './emit';
 import { tMain } from './i18n';
+import { signalFromSibling, comparePackUpdate } from './model-updates';
 
 interface ActiveDownload {
   id: string;
@@ -17,7 +18,29 @@ interface ActiveDownload {
 
 const active = new Map<string, ActiveDownload>();
 
-async function fetchRepoPacks(repo: string): Promise<CatalogPack[]> {
+/** A live pack as reported by the HF API — the curated CatalogPack plus the
+ *  content identity used by the update checker (`models:checkUpdates`). */
+export interface LivePack extends CatalogPack {
+  /** sha256 of the file content (lfs.sha256), falling back to the git
+   *  blobId; undefined when the API exposes neither. */
+  oid?: string;
+}
+
+/** Result of one `models:checkUpdates` run, per activated model. */
+export interface ModelUpdateInfo {
+  alias: string;
+  file: string;
+  updated: boolean;
+  currentSize?: number;
+}
+
+// update-check cache — mirrors the engine update check in engine.ts: results
+// live for an hour so page remounts do not hammer the HF API. Invalidated by
+// a forced check (force=true, sent after a download completes).
+const MODEL_UPDATE_CACHE_MS = 3600_000; // 1 hour
+let modelUpdateCache: { results: ModelUpdateInfo[]; checkedAt: number } | null = null;
+
+async function fetchRepoPacks(repo: string): Promise<LivePack[]> {
   const res = await fetch(`https://huggingface.co/api/models/${repo}?blobs=true`, {
     headers: { 'User-Agent': 'basalt-hub' },
   });
@@ -28,12 +51,15 @@ async function fetchRepoPacks(repo: string): Promise<CatalogPack[]> {
     data !== null && typeof data === 'object' && Array.isArray((data as { siblings?: unknown }).siblings)
       ? ((data as { siblings: unknown[] }).siblings)
       : [];
-  const files: { file: string; size: number }[] = [];
+  const files: LivePack[] = [];
   for (const entry of siblings) {
     if (entry === null || typeof entry !== 'object') continue;
-    const s = entry as { rfilename?: unknown; size?: unknown };
+    const s = entry as { rfilename?: unknown };
     if (typeof s.rfilename !== 'string' || !s.rfilename.endsWith('.basalt')) continue;
-    files.push({ file: s.rfilename, size: typeof s.size === 'number' ? s.size : -1 });
+    // signal parsing (lfs.sha256 / lfs.oid / blobId / size) lives in the pure
+    // module so the update checker is unit-testable without electron
+    const sig = signalFromSibling(entry);
+    files.push(sig.hash !== undefined ? { file: s.rfilename, size: sig.size, oid: sig.hash } : { file: s.rfilename, size: sig.size });
   }
   files.sort((a, b) => a.size - b.size);
   return files;
@@ -72,6 +98,78 @@ export function registerModelsIpc(getWin: () => BrowserWindow | null) {
   });
 
   ipcMain.handle('models:repo-packs', (_e, repo: string) => fetchRepoPacks(repo));
+
+  // --- model pack update checking ------------------------------------------
+  // Compares the signal recorded for each activated model against the current
+  // Hugging Face state and offers a re-download when the repo author updated
+  // the file. Cached for ~1 hour (MODEL_UPDATE_CACHE_MS, mirrors the engine
+  // update check); force=true bypasses the cache — sent after a download
+  // completes so the fresh state (and the recording above) is visible.
+  ipcMain.handle('models:checkUpdates', async (_e, force?: boolean): Promise<ModelUpdateInfo[]> => {
+    if (!force && modelUpdateCache && Date.now() - modelUpdateCache.checkedAt < MODEL_UPDATE_CACHE_MS) {
+      return modelUpdateCache.results;
+    }
+    const s = loadSettings();
+    const results: ModelUpdateInfo[] = [];
+    // Legacy entries (activated before this feature existed) carry no recorded
+    // signal — rather than reporting a false "updated", the current signal is
+    // recorded lazily here so future updates ARE detected. Trade-off: an
+    // update that landed between the download and this first check is not
+    // reported (documented in the ActivatedModel.sourceOid comment).
+    let baselined: ActivatedModel[] | null = null;
+    for (const m of s.activatedModels) {
+      if (!m.repo || !m.file) continue;
+      let live: LivePack[];
+      try {
+        live = await fetchRepoPacks(m.repo);
+      } catch {
+        continue; // offline or the repo is gone — no verdict for this model
+      }
+      const current = live.find((p) => p.file === m.file);
+      if (!current) continue; // file no longer in the repo — nothing to offer
+      const hasRecord =
+        (typeof m.sourceOid === 'string' && m.sourceOid !== '') ||
+        (typeof m.sourceSize === 'number' && m.sourceSize > 0);
+      if (!hasRecord) {
+        if (current.oid !== undefined || current.size > 0) {
+          if (!baselined) baselined = [...s.activatedModels];
+          const idx = baselined.findIndex((e) => e === m);
+          if (idx >= 0) {
+            baselined[idx] = {
+              ...m,
+              ...(current.oid !== undefined ? { sourceOid: current.oid } : {}),
+              ...(current.size > 0 ? { sourceSize: current.size } : {}),
+            };
+          }
+        }
+        continue; // silently skip — no false "updated" reports
+      }
+      const verdict = comparePackUpdate(m, { hash: current.oid, size: current.size });
+      results.push({
+        alias: m.alias,
+        file: m.file,
+        updated: verdict === 'updated',
+        currentSize: current.size > 0 ? current.size : undefined,
+      });
+    }
+    if (baselined) saveSettings({ activatedModels: baselined });
+    modelUpdateCache = { results, checkedAt: Date.now() };
+    const updatedFiles = results.filter((r) => r.updated).map((r) => r.file);
+    if (updatedFiles.length > 0) {
+      // system notification — mirrors the download notification; wrapped in
+      // try/catch because headless Linux has no notification daemon. Fires on
+      // fresh checks only (the cached path returns early), so it never spams.
+      try {
+        new Notification({
+          title: tMain('notify.modelUpdateTitle'),
+          body: tMain('notify.modelUpdateBody', updatedFiles.join(', ')),
+        }).show();
+      } catch {
+        /* no notification daemon (e.g. headless Linux) */
+      }
+    }
+    return results;
+  });
 
   ipcMain.handle('models:downloaded', () => {
     const s = loadSettings();
@@ -157,6 +255,33 @@ export function registerModelsIpc(getWin: () => BrowserWindow | null) {
                 tMain('models.sizeMismatch', (actual / 1e6).toFixed(0), (expected / 1e6).toFixed(0)),
               );
             }
+          }
+          // Record the content identity of the file just fetched so the update
+          // checker (models:checkUpdates) can compare against it later. Best
+          // effort: offline, or a repo that no longer lists the file, simply
+          // leaves the entry as-is. Only record when the current size matches
+          // what was just downloaded — if the repo was updated mid-transfer the
+          // file on disk is the OLD one and must not be baselined to the new
+          // oid (the checker will then flag it and offer a re-download).
+          try {
+            const live = await fetchRepoPacks(req.repo);
+            const cur = live.find((p) => p.file === req.file);
+            if (cur && (expected <= 0 || cur.size === expected)) {
+              const st = loadSettings();
+              let changed = false;
+              const nextActivated = st.activatedModels.map((m) => {
+                if (m.file !== req.file || (cur.oid === undefined && cur.size <= 0)) return m;
+                changed = true;
+                return {
+                  ...m,
+                  ...(cur.oid !== undefined ? { sourceOid: cur.oid } : {}),
+                  ...(cur.size > 0 ? { sourceSize: cur.size } : {}),
+                };
+              });
+              if (changed) saveSettings({ activatedModels: nextActivated });
+            }
+          } catch {
+            /* best effort — the download itself succeeded */
           }
           emit(win, 'download:progress', { id, received: -1, total: -1, speed: 0, done: true });
           // system notification — downloads take a long time, users may be away

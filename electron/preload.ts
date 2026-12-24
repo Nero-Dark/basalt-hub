@@ -66,6 +66,9 @@ const api = {
   listCatalog: () => ipcRenderer.invoke('models:catalog'),
   listRepoPacks: (repo: string) => ipcRenderer.invoke('models:repo-packs', repo),
   listDownloaded: () => ipcRenderer.invoke('models:downloaded'),
+  // activated-model pack update check (Hugging Face re-download offers);
+  // force=true bypasses the ~1 h main-process cache (used after a download)
+  checkModelUpdates: (force?: boolean) => ipcRenderer.invoke('models:checkUpdates', force),
   downloadModel: (req: { repo: string; file: string; destDir?: string; size?: number }) =>
     ipcRenderer.invoke('models:download', req),
   cancelDownload: (id: string) => ipcRenderer.invoke('models:cancel-download', id),

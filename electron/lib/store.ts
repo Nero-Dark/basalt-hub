@@ -39,6 +39,15 @@ export interface ActivatedModel {
   maxContext: number;
   /** Basalt "vision" model setting: 'gpu0' maps to the GPU number 0 in the config. */
   vision?: 'off' | 'dynamic' | 'gpu0' | 'cpu';
+  /** Content identity of the file as fetched from Hugging Face at download /
+   *  activation time (lfs.sha256, falling back to the git blobId). Recorded
+   *  by the models page / download flow so `models:checkUpdates` can spot
+   *  repo-side updates. Absent on models activated before the update checker
+   *  existed — those are skipped (lazily baselined) until the next fetch. */
+  sourceOid?: string;
+  /** File size in bytes recorded together with sourceOid; omitted when the
+   *  API did not report a size. Used as the fallback comparison signal. */
+  sourceSize?: number;
 }
 
 const defaults: AppSettings = {
@@ -68,6 +77,29 @@ export function getDataDir(): string {
 let cached: AppSettings | null = null;
 
 /**
+ * Adopt one activatedModels entry defensively (same known-shape rule as
+ * sanitize below): the identity fields must be strings, the rest fall back to
+ * defaults or are dropped when their type does not match — including the
+ * update-checker signals sourceOid / sourceSize.
+ */
+function sanitizeActivatedModel(src: unknown): ActivatedModel | null {
+  if (src === null || typeof src !== 'object' || Array.isArray(src)) return null;
+  const e = src as Record<string, unknown>;
+  if (typeof e.alias !== 'string' || typeof e.file !== 'string' || typeof e.repo !== 'string') return null;
+  const out: ActivatedModel = {
+    alias: e.alias,
+    file: e.file,
+    repo: e.repo,
+    kv: e.kv === 'fp16' ? 'fp16' : 'int8',
+    maxContext: typeof e.maxContext === 'number' && Number.isFinite(e.maxContext) ? e.maxContext : 8192,
+  };
+  if (e.vision === 'off' || e.vision === 'dynamic' || e.vision === 'gpu0' || e.vision === 'cpu') out.vision = e.vision;
+  if (typeof e.sourceOid === 'string' && e.sourceOid !== '') out.sourceOid = e.sourceOid;
+  if (typeof e.sourceSize === 'number' && Number.isFinite(e.sourceSize) && e.sourceSize > 0) out.sourceSize = e.sourceSize;
+  return out;
+}
+
+/**
  * settings.json lives on disk and can be corrupted by a crash or edited by
  * hand: adopt only values whose type matches the known schema, everything
  * else falls back to the default.
@@ -85,7 +117,10 @@ function sanitize(parsed: unknown): AppSettings {
       : defaults.language;
   const prompts = Array.isArray(src.prompts) ? (src.prompts as PromptPreset[]) : defaults.prompts;
   const activatedModels = Array.isArray(src.activatedModels)
-    ? (src.activatedModels as ActivatedModel[])
+    ? src.activatedModels.flatMap((e) => {
+        const m = sanitizeActivatedModel(e);
+        return m ? [m] : [];
+      })
     : defaults.activatedModels;
   const defaultServerAutostart =
     typeof src.defaultServerAutostart === 'boolean' ? src.defaultServerAutostart : defaults.defaultServerAutostart;

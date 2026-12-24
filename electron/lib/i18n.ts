@@ -282,6 +282,15 @@ const DICT: Record<string, [string, string, string, string]> = {
     'Inicio de la conversación:\nUsuario: {0}\nAsistente: {1}',
     '对话开始：\n用户：{0}\n助手：{1}',
   ],
+
+  // model pack update checking (models:checkUpdates notification)
+  'notify.modelUpdateTitle': ['Basalt Hub', 'Basalt Hub', 'Basalt Hub', 'Basalt Hub'],
+  'notify.modelUpdateBody': [
+    'Model file updated on Hugging Face: {0} — re-download it on the Models page.',
+    'Файл модели обновлён на Hugging Face: {0} — скачайте его заново на вкладке «Модели».',
+    'El archivo del modelo se actualizó en Hugging Face: {0} — vuelve a descargarlo en la página «Modelos».',
+    'Hugging Face 上的模型文件已更新：{0}——请在“模型”页面重新下载。',
+  ],
 };
 
 /** Tuple position of each language inside a DICT entry; unknown values fall back to English. */
