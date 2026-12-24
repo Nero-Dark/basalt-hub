@@ -24,6 +24,8 @@
   --bg-panel: var(--basalt-900);
   --bg-panel2: var(--basalt-800);
   --bg-hover: var(--basalt-800);
+  /* inset surfaces — inputs, console panes, code blocks, url readouts */
+  --bg-inset: #06080a;
   --border: #1a2026;
   --border-soft: #14191e;
   --text: #e9ecee;
@@ -39,6 +41,7 @@
   --font-sans: 'Geist Variable', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace;
   font-size: 15px;
+  color-scheme: dark;
 }
 
 * {
@@ -469,7 +472,7 @@ button {
 
 .input,
 .select {
-  background: #06080a;
+  background: var(--bg-inset);
   border: 1px solid var(--border);
   color: var(--text);
   border-radius: 8px;
@@ -542,7 +545,7 @@ a:hover {
 }
 
 .console {
-  background: #06080a;
+  background: var(--bg-inset);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 12px;
@@ -735,7 +738,7 @@ a:hover {
 }
 
 .markdown-body pre {
-  background: #06080a;
+  background: var(--bg-inset);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 10px 12px;
@@ -997,7 +1000,7 @@ a:hover {
 }
 
 .url-code {
-  background: #06080a;
+  background: var(--bg-inset);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 6px 12px;
@@ -1343,4 +1346,153 @@ a:hover {
   color: var(--text-dim);
   border-top: 1px solid var(--border-soft);
   padding-top: 6px;
+}
+
+/* ===== light theme =====
+   Same basalt mineral hues, inverted lightness: cool paper-grey strata with
+   the ember accent kept at full strength. Keyed off the data attribute App
+   sets on <html> (src/theme.ts); dark stays the :root default. Deliberately
+   unchanged in light: --ember/--ember-deep/--ember-hot and the --heat
+   gradient (brand identity, reads on both grounds), the rgba(0,0,0,…)
+   shadows and the modal-overlay / console-frame dark washes (backdrops and
+   the embedded Basalt console keep their own dark theme). */
+html[data-theme='light'] {
+  color-scheme: light;
+  /* the two basalt steps component classes reference directly (active nav/
+     conv rows, progress track, hover borders, dashed separators, scrollbar) */
+  --basalt-700: #c6ccd2;
+  --basalt-800: #e4e7ea;
+  /* mapped app tokens */
+  --bg: #f0f1f2;
+  --bg-panel: #ffffff;
+  --bg-panel2: #e9ebee;
+  --bg-hover: #e5e8ea;
+  --bg-inset: #f6f7f8;
+  --border: #d2d7db;
+  --border-soft: #e0e4e7;
+  --text: #1d232a;
+  --text-2: #48525c;
+  --text-dim: #6b7580;
+  --accent: #ff7a3d; /* brand accent is identical in both themes */
+  --accent-hover: #e05e1f; /* darker ember so hover states read on light surfaces */
+  --accent-line: rgba(255, 122, 61, 0.6);
+  --green: #5c7a1e; /* olivine, darkened for white backgrounds */
+  --yellow: #8a6d02; /* sulfur, darkened */
+  --red: #c22a4c; /* garnet, darkened */
+}
+
+/* soften the ember radial wash for the light ground */
+html[data-theme='light'] body {
+  background:
+    radial-gradient(900px 420px at 88% -8%, rgba(242, 102, 43, 0.04), transparent 60%),
+    var(--bg);
+}
+
+/* the sidebar keeps its near-solid stratum, lightened */
+html[data-theme='light'] .sidebar {
+  background: rgba(252, 252, 253, 0.94);
+}
+
+/* markdown: the dark sheet tints inline code and table headers with white —
+   flip those tints for light surfaces */
+html[data-theme='light'] .markdown-body code {
+  background: rgba(29, 35, 42, 0.06);
+}
+
+html[data-theme='light'] .markdown-body th {
+  background: rgba(29, 35, 42, 0.05);
+}
+
+/* highlight.js repaint — ChatPage imports github-dark (dark-only). These
+   scoped selectors outrank the sheet's plain .hljs-* rules and re-voice the
+   same token roles (keyword/entity/constant/string/comment/tag) on light. */
+html[data-theme='light'] .hljs {
+  color: #24292f;
+  background: transparent;
+}
+
+html[data-theme='light'] .hljs-keyword,
+html[data-theme='light'] .hljs-meta .hljs-keyword,
+html[data-theme='light'] .hljs-template-tag,
+html[data-theme='light'] .hljs-template-variable,
+html[data-theme='light'] .hljs-type,
+html[data-theme='light'] .hljs-variable.language_ {
+  color: #cf222e; /* keywords */
+}
+
+html[data-theme='light'] .hljs-title,
+html[data-theme='light'] .hljs-title.class_,
+html[data-theme='light'] .hljs-title.class_.inherited__,
+html[data-theme='light'] .hljs-title.function_ {
+  color: #8250df; /* entities */
+}
+
+html[data-theme='light'] .hljs-attr,
+html[data-theme='light'] .hljs-attribute,
+html[data-theme='light'] .hljs-literal,
+html[data-theme='light'] .hljs-meta,
+html[data-theme='light'] .hljs-number,
+html[data-theme='light'] .hljs-operator,
+html[data-theme='light'] .hljs-variable,
+html[data-theme='light'] .hljs-selector-attr,
+html[data-theme='light'] .hljs-selector-class,
+html[data-theme='light'] .hljs-selector-id {
+  color: #0550ae; /* constants */
+}
+
+html[data-theme='light'] .hljs-regexp,
+html[data-theme='light'] .hljs-string,
+html[data-theme='light'] .hljs-meta .hljs-string {
+  color: #0a3069; /* strings */
+}
+
+html[data-theme='light'] .hljs-built_in,
+html[data-theme='light'] .hljs-symbol {
+  color: #953800; /* built-ins — the ember-adjacent role */
+}
+
+html[data-theme='light'] .hljs-comment,
+html[data-theme='light'] .hljs-code,
+html[data-theme='light'] .hljs-formula {
+  color: #57606a; /* comments */
+}
+
+html[data-theme='light'] .hljs-name,
+html[data-theme='light'] .hljs-quote,
+html[data-theme='light'] .hljs-selector-tag,
+html[data-theme='light'] .hljs-selector-pseudo {
+  color: #116329; /* tags */
+}
+
+html[data-theme='light'] .hljs-subst {
+  color: #24292f;
+}
+
+html[data-theme='light'] .hljs-section {
+  color: #0550ae;
+  font-weight: bold;
+}
+
+html[data-theme='light'] .hljs-bullet {
+  color: #8a6d02;
+}
+
+html[data-theme='light'] .hljs-emphasis {
+  color: #24292f;
+  font-style: italic;
+}
+
+html[data-theme='light'] .hljs-strong {
+  color: #24292f;
+  font-weight: bold;
+}
+
+html[data-theme='light'] .hljs-addition {
+  color: #116329;
+  background-color: rgba(31, 136, 60, 0.12);
+}
+
+html[data-theme='light'] .hljs-deletion {
+  color: #a40e26;
+  background-color: rgba(164, 14, 38, 0.08);
 }

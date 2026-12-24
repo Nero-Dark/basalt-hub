@@ -3,14 +3,19 @@ import { useT, useI18n, LANGS, LANG_FULL_LABELS } from '../i18n';
 import { allChangelogMarkdown } from '../changelog';
 import { renderReleaseNotes } from '../markdown';
 import { useAppUpdater } from '../hooks/useAppUpdater';
+import type { Theme } from '../theme';
 import type { Settings } from '../App';
 
 export default function SettingsPage({
   settings,
   onSettingsChanged,
+  theme,
+  onThemeChange,
 }: {
   settings: Settings;
   onSettingsChanged: () => void;
+  theme: Theme;
+  onThemeChange: (t: Theme) => void;
 }) {
   const t = useT();
   const { lang, setLang } = useI18n();
@@ -142,6 +147,27 @@ export default function SettingsPage({
               </button>
             ))}
           </div>
+        </div>
+
+        <div className="card">
+          <h3>{t('settings.theme')}</h3>
+          <div className="row">
+            <button
+              className={`btn ${theme === 'dark' ? 'primary' : ''}`}
+              onClick={() => onThemeChange('dark')}
+            >
+              {t('settings.themeDark')}
+            </button>
+            <button
+              className={`btn ${theme === 'light' ? 'primary' : ''}`}
+              onClick={() => onThemeChange('light')}
+            >
+              {t('settings.themeLight')}
+            </button>
+          </div>
+          <p className="muted" style={{ fontSize: 13, margin: '10px 0 0' }}>
+            {t('settings.themeHint')}
+          </p>
         </div>
 
         <div className="card">

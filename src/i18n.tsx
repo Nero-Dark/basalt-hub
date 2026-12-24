@@ -1225,6 +1225,17 @@ const D: Record<string, Entry> = {
   'leaderboard.colEngine': ['Engine', 'Движок', 'Motor', '引擎'],
   'leaderboard.colTtft': ['first token, ms', 'первый токен, мс', 'primer token, ms', '首 token，ms'],
   'leaderboard.colDate': ['Date', 'Дата', 'Fecha', '日期'],
+
+  // ===== light theme toggle (Settings appearance card) =====
+  'settings.theme': ['Appearance', 'Оформление', 'Apariencia', '外观'],
+  'settings.themeDark': ['🌙 Dark', '🌙 Тёмная', '🌙 Oscuro', '🌙 深色'],
+  'settings.themeLight': ['☀️ Light', '☀️ Светлая', '☀️ Claro', '☀️ 浅色'],
+  'settings.themeHint': [
+    'Applies instantly across the whole app and is remembered on this device.',
+    'Применяется сразу во всём приложении и запоминается на этом устройстве.',
+    'Se aplica al instante en toda la app y se recuerda en este dispositivo.',
+    '立即应用于整个应用，并记住此设备上的选择。',
+  ],
 };
 
 const LANG_IDX: Record<Lang, number> = { en: 0, ru: 1, es: 2, zh: 3 };
