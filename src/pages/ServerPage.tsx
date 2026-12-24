@@ -328,6 +328,7 @@ export default function ServerPage({
         port={settings.port}
         serverState={serverStatus.state}
         lanUrls={serverStatus.lanUrls}
+        webchat={serverStatus.webchat}
         lanRestarting={lanRestarting}
         onToggleLan={toggleLan}
         onRegenerateKey={regenerateKey}

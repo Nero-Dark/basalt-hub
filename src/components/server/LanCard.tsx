@@ -11,6 +11,7 @@ export default function LanCard({
   port,
   serverState,
   lanUrls,
+  webchat,
   lanRestarting,
   onToggleLan,
   onRegenerateKey,
@@ -25,6 +26,8 @@ export default function LanCard({
   serverState: ServerStatus['state'];
   /** serverStatus.lanUrls */
   lanUrls?: string[];
+  /** serverStatus.webchat — the hub-served chat page sidecar (webchat feature) */
+  webchat?: { running: boolean; port: number | null };
   /** a LAN-triggered engine restart is in flight */
   lanRestarting: boolean;
   onToggleLan: () => void;
@@ -45,6 +48,15 @@ export default function LanCard({
   const fwCommand = isWindows
     ? `netsh advfirewall firewall add rule name="Basalt Hub" dir=in action=allow protocol=TCP localport=${port} profile=private`
     : `sudo ufw allow ${port}/tcp`;
+
+  // the web chat page listens on its own port — same LAN IPs as the engine
+  // URLs above (webchat feature); captured as a const so the narrowing below
+  // survives into the map callback
+  const webchatPort = webchat?.running ? webchat.port : null;
+  const webchatUrls =
+    webchatPort !== null && webchatPort !== undefined
+      ? (lanUrls ?? []).map((u) => u.replace(/:\d+$/, `:${webchatPort}`))
+      : [];
 
   return (
     <div className="card">
@@ -99,6 +111,35 @@ export default function LanCard({
               </button>
             </div>
           ))}
+        </div>
+      )}
+      {lanExpose && (
+        <div style={{ marginTop: 12 }}>
+          <div className="row" style={{ gap: 8 }}>
+            <h3 style={{ margin: 0, fontSize: 14 }}>{t('server.webchatTitle')}</h3>
+            <span className={`badge ${webchat?.running ? 'green' : ''}`}>
+              {webchat?.running ? t('server.webchatRunning') : t('server.webchatStopped')}
+            </span>
+          </div>
+          {webchatUrls.length > 0 ? (
+            <>
+              <p className="muted" style={{ fontSize: 13, lineHeight: 1.5, margin: '6px 0 0' }}>
+                {t('server.webchatUrlsHint')}
+              </p>
+              {webchatUrls.map((u) => (
+                <div className="row" key={u} style={{ gap: 8, marginTop: 6 }}>
+                  <code className="url-code">{u}</code>
+                  <button className="btn small" onClick={() => copyUrl(u)}>
+                    {copiedUrl === u ? '✓' : t('integrations.copy')}
+                  </button>
+                </div>
+              ))}
+            </>
+          ) : (
+            <p className="muted" style={{ fontSize: 13, lineHeight: 1.5, margin: '6px 0 0' }}>
+              {t('server.webchatStoppedHint')}
+            </p>
+          )}
         </div>
       )}
       {lanExpose && !lanRestarting && serverState !== 'stopped' && serverState !== 'error' && serverState !== 'ready' && (

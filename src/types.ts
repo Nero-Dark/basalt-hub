@@ -52,6 +52,9 @@ export interface ServerStatus {
   /** the engine really listens on 0.0.0.0 right now (LAN on AND key file written;
    *  false when LAN exposure was downgraded to loopback-only) */
   lanBound?: boolean;
+  /** LAN web chat sidecar (phone-friendly chat page served by the hub);
+   *  `port` is the bound web port while it runs, null when stopped */
+  webchat?: { running: boolean; port: number | null };
 }
 
 /** Live engine metrics sampled from the Basalt /metrics endpoint. */

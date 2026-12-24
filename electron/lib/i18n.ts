@@ -291,6 +291,48 @@ const DICT: Record<string, [string, string, string, string]> = {
     'El archivo del modelo se actualizó en Hugging Face: {0} — vuelve a descargarlo en la página «Modelos».',
     'Hugging Face 上的模型文件已更新：{0}——请在“模型”页面重新下载。',
   ],
+
+  // LAN web chat page (electron/lib/webchat.ts): every string below is embedded
+  // in the served HTML as a [en, ru, es, zh] tuple — the page switches
+  // languages client-side, so all four languages travel together.
+  'webchat.title': ['Basalt Chat', 'Чат Basalt', 'Chat de Basalt', 'Basalt 聊天'],
+  'webchat.keyHint': [
+    'Enter the API key shown in the Basalt Hub — Server tab, "Local network" card.',
+    'Введите API-ключ из Basalt Hub — вкладка «Сервер», карточка «Локальная сеть».',
+    'Introduce la clave API que aparece en Basalt Hub — pestaña «Servidor», tarjeta «Red local».',
+    '请输入 Basalt Hub 中显示的 API 密钥——「服务器」标签页的「局域网」卡片。',
+  ],
+  'webchat.keyPlaceholder': ['API key', 'API-ключ', 'Clave API', 'API 密钥'],
+  'webchat.keySave': ['Save', 'Сохранить', 'Guardar', '保存'],
+  'webchat.keyWrong': ['Wrong key — ask the Hub for the current one.', 'Неверный ключ — возьмите актуальный в Hub.', 'Clave incorrecta — obtén la actual en el Hub.', '密钥错误——请从 Hub 获取最新密钥。'],
+  'webchat.settings': ['Settings', 'Настройки', 'Ajustes', '设置'],
+  'webchat.keyChange': ['Change key', 'Сменить ключ', 'Cambiar clave', '更换密钥'],
+  'webchat.keyForget': ['Forget key', 'Забыть ключ', 'Olvidar clave', '清除密钥'],
+  'webchat.model': ['Model', 'Модель', 'Modelo', '模型'],
+  'webchat.modelLoading': ['Loading models…', 'Загружаю список моделей…', 'Cargando modelos…', '正在加载模型列表…'],
+  'webchat.modelNone': ['No models — enable one in the Hub.', 'Нет моделей — включите одну в Hub.', 'No hay modelos — activa uno en el Hub.', '没有模型——请在 Hub 中启用一个。'],
+  'webchat.modelError': ['Could not load models.', 'Не удалось загрузить модели.', 'No se pudieron cargar los modelos.', '模型加载失败。'],
+  'webchat.placeholder': ['Message…', 'Сообщение…', 'Mensaje…', '消息…'],
+  'webchat.send': ['Send', 'Отправить', 'Enviar', '发送'],
+  'webchat.stop': ['Stop', 'Стоп', 'Detener', '停止'],
+  'webchat.clear': ['Clear', 'Очистить', 'Vaciar', '清空'],
+  'webchat.thinking': ['Thinking', 'Размышление', 'Pensando', '思考中'],
+  'webchat.you': ['You', 'Вы', 'Tú', '你'],
+  'webchat.bot': ['Assistant', 'Ассистент', 'Asistente', '助手'],
+  'webchat.errAuth': [
+    'Wrong API key — open Settings and enter the key from the Hub.',
+    'Неверный API-ключ — откройте настройки и введите ключ из Hub.',
+    'Clave API incorrecta — abre Ajustes e introduce la clave del Hub.',
+    'API 密钥错误——请打开设置并输入 Hub 中的密钥。',
+  ],
+  'webchat.errModel': ['Model not found — pick another one.', 'Модель не найдена — выберите другую.', 'Modelo no encontrado — elige otro.', '未找到模型——请换一个。'],
+  'webchat.errNetwork': [
+    'Cannot reach the engine — check that the Basalt server is running.',
+    'Движок недоступен — проверьте, запущен ли сервер Basalt.',
+    'No se puede conectar al motor — comprueba que el servidor Basalt está en ejecución.',
+    '无法连接引擎——请检查 Basalt 服务器是否正在运行。',
+  ],
+  'webchat.errGeneric': ['Request failed: {0}', 'Запрос не выполнен: {0}', 'La solicitud falló: {0}', '请求失败：{0}'],
 };
 
 /** Tuple position of each language inside a DICT entry; unknown values fall back to English. */
@@ -305,4 +347,14 @@ export function tMain(key: string, ...args: (string | number)[]): string {
     s = s.replace(`{${i}}`, String(a));
   });
   return s;
+}
+
+/**
+ * The full 4-language tuple of a dictionary entry ([en, ru, es, zh]) — the LAN
+ * web chat page embeds every language in the served HTML and switches
+ * client-side, so it needs all four at once instead of the current one.
+ * Empty tuple for unknown keys. (webchat feature)
+ */
+export function tMainAll(key: string): [string, string, string, string] {
+  return DICT[key] ?? ['', '', '', ''];
 }

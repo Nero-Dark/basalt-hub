@@ -260,7 +260,7 @@ function AppInner() {
       if (done) setPage((p) => (p === 'setup' ? 'models' : p));
     });
     window.basalt.getServerStatus().then((s) => setServerStatus(s as ServerStatus));
-    const off1 = window.basalt.onServerStatus((s: { state?: string; detail?: string; gaveUp?: boolean; crashCount?: number; port?: number; lanUrls?: string[]; lanBound?: boolean }) =>
+    const off1 = window.basalt.onServerStatus((s: { state?: string; detail?: string; gaveUp?: boolean; crashCount?: number; port?: number; lanUrls?: string[]; lanBound?: boolean; webchat?: { running: boolean; port: number | null } }) =>
       setServerStatus((prev) => ({
         ...prev,
         state: (s.state as ServerStatus['state']) ?? prev.state,
@@ -270,6 +270,7 @@ function AppInner() {
         port: s.port ?? prev.port,
         lanUrls: s.lanUrls ?? prev.lanUrls,
         lanBound: s.lanBound ?? prev.lanBound,
+        webchat: s.webchat ?? prev.webchat,
       })),
     );
     window.basalt.maybeAutostart();
