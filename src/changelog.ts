@@ -17,6 +17,71 @@ export interface ChangelogEntry {
 
 const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.2.0',
+    notes: {
+      en: `### ✨ Seven new features in one release
+
+**Set it up for me** — a new card on the Models tab picks the best model and settings for your machine: answer two questions (use case, speed vs. quality), press one button, and the app downloads and enables the right model.
+
+**Chat with your documents** — pick a folder of .txt, .md or .pdf files from the chat's 📄 panel; the app indexes it on your device, and answers can quote the documents with source citations. Everything stays local.
+
+**Web chat from your phone** — with local network sharing on, the hub serves a phone-friendly chat page: open the address on any device in the network, enter the API key from the Server tab. No installation.
+
+**Model update alerts** — the app notices when a Hugging Face author updates a model file you use, and offers a re-download on the Models page.
+
+**Token usage stats** — conversations show their token usage (sidebar and chat header), with the input/output split.
+
+**Light theme** — Settings → Appearance switches the whole app between dark and light; the orange accent stays in both.
+
+**Faster startup** — the app is split into smaller chunks: the window opens faster and loads only what you need.`,
+      ru: `### ✨ Семь новых функций одним релизом
+
+**Настроить за меня** — новая карточка на вкладке «Модели» сама подбирает модель и параметры под вашу машину: ответьте на два вопроса (сценарий, скорость или качество), нажмите одну кнопку — приложение скачает и включит подходящую модель.
+
+**Общение с документами** — выберите папку с .txt, .md или .pdf в панели 📄 чата: приложение проиндексирует её на вашем устройстве, а ответы смогут цитировать документы со ссылками на источники. Всё остаётся локально.
+
+**Веб-чат с телефона** — при включённом доступе по локальной сети Hub поднимает страницу чата, удобную для телефона: откройте адрес на любом устройстве в сети и введите API-ключ со вкладки «Сервер». Без установки.
+
+**Оповещения об обновлениях моделей** — приложение замечает, когда автор репозитория Hugging Face обновил файл модели, которым вы пользуетесь, и предлагает скачать его заново на вкладке «Модели».
+
+**Статистика токенов** — диалоги показывают расход токенов (в сайдбаре и в шапке чата) с разделением на входные и выходные.
+
+**Светлая тема** — Настройки → Оформление переключает всё приложение между тёмной и светлой; оранжевый акцент сохраняется в обеих.
+
+**Более быстрый запуск** — код приложения разбит на небольшие части: окно открывается быстрее и загружает только необходимое.`,
+      es: `### ✨ Siete funciones nuevas en un solo lanzamiento
+
+**Configúralo por mí** — una tarjeta nueva en la pestaña «Modelos» elige el mejor modelo y los ajustes para tu máquina: responde dos preguntas (uso, velocidad o calidad), pulsa un botón y la app descarga y activa el modelo adecuado.
+
+**Habla con tus documentos** — elige una carpeta con archivos .txt, .md o .pdf desde el panel 📄 del chat: la app la indexa en tu dispositivo y las respuestas pueden citar los documentos con referencias a la fuente. Todo queda local.
+
+**Chat web desde el móvil** — con el acceso por red local activado, el Hub sirve una página de chat cómoda para el móvil: ábrela en cualquier dispositivo de la red e introduce la clave API de la pestaña «Servidor». Sin instalación.
+
+**Avisos de actualizaciones de modelos** — la app nota cuando el autor de un repositorio de Hugging Face actualiza un archivo de modelo que usas, y ofrece volver a descargarlo en la página «Modelos».
+
+**Estadísticas de tokens** — las conversaciones muestran su consumo de tokens (en la barra lateral y la cabecera del chat), con el desglose de entrada/salida.
+
+**Tema claro** — Ajustes → Apariencia cambia toda la app entre oscuro y claro; el acento naranja se mantiene en ambos.
+
+**Arranque más rápido** — el código de la app se divide en piezas más pequeñas: la ventana se abre más rápido y carga solo lo necesario.`,
+      zh: `### ✨ 一个版本，七项新功能
+
+**帮我配置** — 「模型」标签页新增一张卡片，为你的机器挑选最佳模型和参数：回答两个问题（用途、速度还是质量），按一个按钮，应用就会下载并启用合适的模型。
+
+**与文档对话** — 在聊天的 📄 面板中选择 .txt、.md 或 .pdf 文件夹：应用会在你的设备上索引，回答可以引用文档并注明来源。全部在本地完成。
+
+**手机网页聊天** — 开启局域网共享后，Hub 会提供一个适合手机的聊天页面：在局域网中的任意设备上打开地址，输入「服务器」标签页中的 API 密钥。无需安装。
+
+**模型更新提醒** — 当 Hugging Face 仓库作者更新了你正在使用的模型文件时，应用会察觉，并在「模型」页面提供重新下载。
+
+**Token 用量统计** — 对话会显示 token 用量（侧栏和聊天头部），并区分输入/输出。
+
+**浅色主题** — 设置 → 外观可在深色和浅色之间切换整个应用；橙色强调色在两种主题中都保留。
+
+**更快启动** — 应用代码拆分为更小的块：窗口打开更快，只加载需要的部分。`,
+    },
+  },
+  {
     version: '1.1.3',
     notes: {
       en: `### 📊 Sidebar VRAM numbers are real GiB now
