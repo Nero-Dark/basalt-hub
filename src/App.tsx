@@ -14,6 +14,7 @@ const ConsolePage = lazy(() => import('./pages/ConsolePage'));
 // the only startup-path importer of the markdown stack — see WhatsNewModal.tsx
 const WhatsNewModal = lazy(() => import('./components/WhatsNewModal'));
 import { I18nProvider, useI18n, LANGS, LANG_LABELS } from './i18n';
+import { resolveTheme, THEME_KEY, type Theme } from './theme';
 import { useAppUpdater } from './hooks/useAppUpdater';
 import type { PageId, Settings, ServerMetrics, ServerStatus } from './types';
 
@@ -177,6 +178,16 @@ function CrashBanner({ status, onGoServer }: { status: ServerStatus; onGoServer:
 function AppInner() {
   const { t, lang, setLang, syncLang } = useI18n();
   const [page, setPage] = useState<PageId>('setup');
+  // renderer-only theme preference (localStorage, not electron settings)
+  const [theme, setTheme] = useState<Theme>(() => resolveTheme(localStorage.getItem(THEME_KEY)));
+  const changeTheme = useCallback((next: Theme) => {
+    setTheme(next);
+    try {
+      localStorage.setItem(THEME_KEY, next);
+    } catch {
+      /* storage unavailable (private mode etc.) — the theme just won't persist */
+    }
+  }, []);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [serverStatus, setServerStatus] = useState<ServerStatus>({ state: 'stopped', detail: '', port: 8080 });
   // engine installed + Python env ready + a suitable GPU → the Setup wizard is no longer needed
@@ -184,6 +195,12 @@ function AppInner() {
   // session flag: the "what's new" modal appears at most once per app start
   const [whatsNewDone, setWhatsNewDone] = useState(false);
   const dismissWhatsNew = useCallback(() => setWhatsNewDone(true), []);
+
+  // apply the theme to the document element on mount and whenever it changes
+  // (styles.css keys the light palette off html[data-theme='light'])
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
 
   const refreshSettings = useCallback(async () => {
     const s = (await window.basalt.getSettings()) as Settings;
@@ -381,7 +398,14 @@ function AppInner() {
             />
           )}
           {page === 'integrations' && <IntegrationsPage settings={settings} serverStatus={serverStatus} />}
-          {page === 'settings' && <SettingsPage settings={settings} onSettingsChanged={onSettingsChanged} />}
+          {page === 'settings' && (
+            <SettingsPage
+              settings={settings}
+              onSettingsChanged={onSettingsChanged}
+              theme={theme}
+              onThemeChange={changeTheme}
+            />
+          )}
           {page === 'help' && <HelpPage />}
         </Suspense>
       </main>
