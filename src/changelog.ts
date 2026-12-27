@@ -17,6 +17,55 @@ export interface ChangelogEntry {
 
 const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.3.0',
+    notes: {
+      en: `### ✨ RPM package, benchmark history, smarter document search
+
+**RPM for Linux** — Fedora, openSUSE and other RPM-based distributions can now install Basalt Hub with a native package, alongside deb and AppImage.
+
+**Benchmark history** — the Server tab keeps the last finished runs: date, model, speed and the delta against the run before it. Clear it with one button.
+
+**Smarter document search** — answers with citations now rank chunks with BM25: rare terms count more than common words, and verbose chunks no longer win by sheer length.
+
+**A new face** — the hexhub icon now ships in every package and is used for the window and the system tray as well.
+
+**Linux window association** — desktop environments group the running window with the application entry again.`,
+      ru: `### ✨ RPM-пакет, история тестов и умный поиск по документам
+
+**RPM для Linux** — Fedora, openSUSE и другие RPM-дистрибутивы могут ставить Basalt Hub нативным пакетом, наравне с deb и AppImage.
+
+**История тестов скорости** — вкладка «Сервер» хранит последние завершённые прогоны: дата, модель, скорость и разница с предыдущим прогоном. Очистить — одной кнопкой.
+
+**Умный поиск по документам** — ответы с цитатами теперь ранжируются по BM25: редкие термины весят больше общих слов, длинные болтливые фрагменты больше не выигрывают за счёт объёма.
+
+**Новое лицо** — иконка hexhub теперь едет в каждом пакете и используется для окна и системного трея.
+
+**Связь окна с приложением в Linux** — десктоп-окружения снова группируют рабочее окно с записью приложения в меню.`,
+      es: `### ✨ Paquete RPM, historial de pruebas y búsqueda de documentos más inteligente
+
+**RPM para Linux** — Fedora, openSUSE y otras distribuciones RPM ya instalan Basalt Hub con un paquete nativo, junto a deb y AppImage.
+
+**Historial de pruebas** — la pestaña «Servidor» guarda las últimas ejecuciones finalizadas: fecha, modelo, velocidad y la diferencia frente a la anterior. Se borra con un botón.
+
+**Búsqueda de documentos más inteligente** — las respuestas con citas ordenan los fragmentos con BM25: los términos raros pesan más que las palabras comunes y los fragmentos verbosos ya no ganan por longitud.
+
+**Una nueva cara** — el icono hexhub ahora viaja en cada paquete y también se usa en la ventana y en la bandeja del sistema.
+
+**Asociación de ventana en Linux** — los entornos de escritorio vuelven a agrupar la ventana en ejecución con su entrada de aplicación.`,
+      zh: `### ✨ RPM 包、基准测试历史与更聪明的文档搜索
+
+**Linux RPM 包** — Fedora、openSUSE 等 RPM 发行版现在可以用原生包安装 Basalt Hub，与 deb 和 AppImage 并列。
+
+**基准测试历史** — 「服务器」标签页保存最近完成的运行记录：日期、模型、速度，以及与上一次运行的差值。一键清除。
+
+**更聪明的文档搜索** — 带引用的回答现在使用 BM25 排序：稀有词比常见词权重更高，冗长的片段不再靠长度取胜。
+
+**新面孔** — hexhub 图标现在随每个安装包发布，并用于窗口和系统托盘。
+
+**Linux 窗口关联** — 桌面环境重新将运行中的窗口与应用条目归组。`,
+    },
+  },
+  {
     version: '1.2.0',
     notes: {
       en: `### ✨ Seven new features in one release
