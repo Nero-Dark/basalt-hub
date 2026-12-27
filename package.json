@@ -60,6 +60,7 @@
     "compression": "normal",
     "executableName": "basalt-hub",
     "win": {
+      "icon": "build/icon.ico",
       "target": [
         {
           "target": "nsis",
@@ -77,6 +78,7 @@
       "createDesktopShortcut": true
     },
     "linux": {
+      "icon": "build/icon.png",
       "target": [
         {
           "target": "deb",
