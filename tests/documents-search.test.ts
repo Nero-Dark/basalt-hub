@@ -114,14 +114,33 @@ describe('searchChunks', () => {
     expect(hits[0].score).toBeGreaterThan(hits[1].score);
   });
 
-  it('term frequency saturates at 3', () => {
+  it('term frequency saturates: a 10x chunk is barely ahead of a 3x chunk', () => {
     const chunks = [
       chunk('s.txt', 0, 'kilo kilo kilo'),
       chunk('s.txt', 1, Array.from({ length: 10 }, () => 'kilo').join(' ')),
     ];
     const hits = searchChunks('kilo', chunks);
     expect(hits.length).toBe(2);
-    expect(hits[0].score).toBeCloseTo(hits[1].score);
+    // BM25 saturation + length normalization: repeating the word 10 times
+    // buys only a few percent over 3 times, never a multiples-of-3 leap
+    const [top, rest] = hits; // sorted by score, descending
+    expect(top.score).toBeGreaterThan(0);
+    expect(rest.score).toBeGreaterThan(0);
+    expect(top.score / rest.score).toBeLessThan(1.15);
+  });
+
+  it('rare terms dominate common ones (idf)', () => {
+    const chunks = [
+      chunk('c.txt', 0, 'internet connectivity basics'),
+      chunk('c.txt', 1, 'router firmware update'),
+      chunk('c.txt', 2, 'internet speed tests'),
+      chunk('c.txt', 3, 'internet security basics'),
+    ];
+    const hits = searchChunks('router internet', chunks);
+    // 'router' appears in one chunk of four, 'internet' in three — the chunk
+    // with the rare term must outrank the common-term-only chunks
+    expect(hits[0].index).toBe(1);
+    expect(hits.length).toBe(4);
   });
 
   it('respects topK and sorts by score descending', () => {

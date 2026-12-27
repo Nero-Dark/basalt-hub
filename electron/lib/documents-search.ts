@@ -1,7 +1,7 @@
 /**
  * Pure document chunking + keyword search for the "chat with your documents"
- * feature (phase 1: no embeddings, no external services — everything runs
- * locally on plain TypeScript).
+ * feature (phase 2: BM25-ranked keyword search — no embeddings, no external
+ * services, everything runs locally on plain TypeScript).
  *
  * PURE by contract: no electron, no node:fs, no network — plain TypeScript
  * only, so vitest can unit-test it in the node environment
@@ -167,14 +167,19 @@ export function chunkText(text: string, opts: ChunkOptions = {}): string[] {
 // search
 // --------------------------------------------------------------------------
 
+/** BM25 tuning: k1 saturates term frequency, b normalizes chunk length. */
+const BM25_K1 = 1.5;
+const BM25_B = 0.75;
+
 /**
- * Keyword search over the chunk index. Score of a chunk:
- *  - each distinct query token found in the chunk contributes its term
- *    frequency, saturated at 3 (a token repeated 30 times is not 10x more
- *    relevant than one repeated 3 times);
- *  - the sum is multiplied by coverage — the share of distinct query tokens
- *    the chunk actually contains — so a chunk matching every query word
- *    beats one matching a single frequent word.
+ * Keyword search over the chunk index (phase 2: BM25 ranking). Score of a
+ * chunk = the sum of BM25 term scores over the query tokens it contains —
+ * idf-weighted (rare terms dominate common ones), term-frequency saturated
+ * (repeating a word does not multiply relevance) and chunk-length normalized
+ * (long chunks are not rewarded for mere verbosity) — multiplied by coverage,
+ * the share of distinct query tokens the chunk contains, so a chunk matching
+ * every query word still beats one matching a single frequent word.
+ *
  * Chunks with zero overlap score nothing and are dropped. Ties break by
  * file name then chunk index, so results are stable across runs.
  */
@@ -183,24 +188,43 @@ export function searchChunks(query: string, chunks: DocChunk[], topK = 5): DocHi
   if (qTokens.length === 0 || chunks.length === 0) return [];
   const unique = [...new Set(qTokens)];
 
-  const scored: DocHit[] = [];
+  // one pass over the corpus: per-chunk term counts, document frequency and
+  // the average chunk length BM25 normalizes against
+  const chunkCounts: number[] = [];
+  const chunkTf: Map<string, number>[] = [];
+  const docFreq = new Map<string, number>();
+  let totalLen = 0;
   for (const c of chunks) {
     const cTokens = tokenize(c.text);
-    if (cTokens.length === 0) continue;
+    chunkCounts.push(cTokens.length);
+    totalLen += cTokens.length;
     const counts = new Map<string, number>();
     for (const t of cTokens) counts.set(t, (counts.get(t) ?? 0) + 1);
+    chunkTf.push(counts);
+    for (const t of counts.keys()) docFreq.set(t, (docFreq.get(t) ?? 0) + 1);
+  }
+  const n = chunks.length;
+  const avgLen = totalLen / Math.max(1, n);
+
+  const scored: DocHit[] = [];
+  for (let i = 0; i < n; i++) {
+    const counts = chunkTf[i];
+    if (counts.size === 0) continue;
+    // denser-than-average chunks get a mild boost, verbose ones a mild penalty
+    const lenNorm = 1 - BM25_B + (BM25_B * chunkCounts[i]) / Math.max(1, avgLen);
     let sum = 0;
     let present = 0;
     for (const t of unique) {
-      const n = counts.get(t);
-      if (n) {
-        sum += Math.min(n, 3);
-        present++;
-      }
+      const tf = counts.get(t);
+      if (!tf) continue;
+      present++;
+      const df = docFreq.get(t) ?? 0;
+      const idf = Math.log(1 + (n - df + 0.5) / (df + 0.5));
+      sum += (idf * tf * (BM25_K1 + 1)) / (tf + BM25_K1 * lenNorm);
     }
     if (present === 0) continue;
     const coverage = present / unique.length;
-    scored.push({ ...c, score: sum * (0.5 + 0.5 * coverage) });
+    scored.push({ ...chunks[i], score: sum * (0.5 + 0.5 * coverage) });
   }
   scored.sort(
     (a, b) => b.score - a.score || (a.file < b.file ? -1 : a.file > b.file ? 1 : a.index - b.index),
