@@ -14,6 +14,7 @@ const ConsolePage = lazy(() => import('./pages/ConsolePage'));
 // the only startup-path importer of the markdown stack — see WhatsNewModal.tsx
 const WhatsNewModal = lazy(() => import('./components/WhatsNewModal'));
 import { I18nProvider, useI18n, LANGS, LANG_LABELS } from './i18n';
+import brandIcon from '../build/icon-ui.png';
 import { resolveTheme, THEME_KEY, type Theme } from './theme';
 import { useAppUpdater } from './hooks/useAppUpdater';
 import type { PageId, Settings, ServerMetrics, ServerStatus } from './types';
@@ -312,7 +313,7 @@ function AppInner() {
     <div className="app">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-mark">B</div>
+          <img className="brand-mark" src={brandIcon} alt="" />
           <div>
             <div className="brand-name">Basalt Hub</div>
             <div className="brand-sub">{t('brand.sub')}</div>

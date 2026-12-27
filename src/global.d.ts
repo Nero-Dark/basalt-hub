@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import type { BasaltApi } from '../electron/preload';
 import type { DetailedHTMLProps, HTMLAttributes } from 'react';
 

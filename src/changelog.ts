@@ -27,7 +27,7 @@ const CHANGELOG: ChangelogEntry[] = [
 
 **Smarter document search** — answers with citations now rank chunks with BM25: rare terms count more than common words, and verbose chunks no longer win by sheer length.
 
-**A new face** — the hexhub icon now ships in every package and is used for the window and the system tray as well.
+**A new face** — the hexhub icon now ships in every package and is used for the window, the system tray and the sidebar logo as well.
 
 **Linux window association** — desktop environments group the running window with the application entry again.`,
       ru: `### ✨ RPM-пакет, история тестов и умный поиск по документам
@@ -38,7 +38,7 @@ const CHANGELOG: ChangelogEntry[] = [
 
 **Умный поиск по документам** — ответы с цитатами теперь ранжируются по BM25: редкие термины весят больше общих слов, длинные болтливые фрагменты больше не выигрывают за счёт объёма.
 
-**Новое лицо** — иконка hexhub теперь едет в каждом пакете и используется для окна и системного трея.
+**Новое лицо** — иконка hexhub теперь едет в каждом пакете и используется для окна, системного трея и логотипа в сайдбаре.
 
 **Связь окна с приложением в Linux** — десктоп-окружения снова группируют рабочее окно с записью приложения в меню.`,
       es: `### ✨ Paquete RPM, historial de pruebas y búsqueda de documentos más inteligente
@@ -49,7 +49,7 @@ const CHANGELOG: ChangelogEntry[] = [
 
 **Búsqueda de documentos más inteligente** — las respuestas con citas ordenan los fragmentos con BM25: los términos raros pesan más que las palabras comunes y los fragmentos verbosos ya no ganan por longitud.
 
-**Una nueva cara** — el icono hexhub ahora viaja en cada paquete y también se usa en la ventana y en la bandeja del sistema.
+**Una nueva cara** — el icono hexhub ahora viaja en cada paquete y también se usa en la ventana, en la bandeja del sistema y en el logotipo de la barra lateral.
 
 **Asociación de ventana en Linux** — los entornos de escritorio vuelven a agrupar la ventana en ejecución con su entrada de aplicación.`,
       zh: `### ✨ RPM 包、基准测试历史与更聪明的文档搜索
@@ -60,7 +60,7 @@ const CHANGELOG: ChangelogEntry[] = [
 
 **更聪明的文档搜索** — 带引用的回答现在使用 BM25 排序：稀有词比常见词权重更高，冗长的片段不再靠长度取胜。
 
-**新面孔** — hexhub 图标现在随每个安装包发布，并用于窗口和系统托盘。
+**新面孔** — hexhub 图标现在随每个安装包发布，并用于窗口、系统托盘和侧边栏标志。
 
 **Linux 窗口关联** — 桌面环境重新将运行中的窗口与应用条目归组。`,
     },
