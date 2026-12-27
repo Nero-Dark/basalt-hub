@@ -1,6 +1,7 @@
 {
   "name": "basalt-ui",
   "productName": "Basalt Hub",
+  "desktopName": "basalt-hub",
   "version": "1.2.0",
   "description": "Desktop app for the Basalt local LLM engine: download, install and chat",
   "author": "Nero-Dark <darknero1337@gmail.com>",
@@ -79,6 +80,7 @@
     },
     "linux": {
       "icon": "build/icon.png",
+      "syncDesktopName": true,
       "target": [
         {
           "target": "deb",
