@@ -101,6 +101,9 @@ const api = {
   // the test keeps running in the main process while this tab is unmounted —
   // the UI re-attaches to its state (running / progress / last result) on mount
   benchStatus: () => ipcRenderer.invoke('bench:status'),
+  // persistent recent-runs history (bench-history.json in the data dir)
+  benchHistory: () => ipcRenderer.invoke('bench:history'),
+  clearBenchHistory: () => ipcRenderer.invoke('bench:clearHistory'),
   onBenchProgress: (cb: (p: {
     elapsedMs: number;
     runsDone: number;

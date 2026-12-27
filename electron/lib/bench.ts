@@ -1,5 +1,6 @@
 import { ipcMain, type BrowserWindow } from 'electron';
 import { loadSettings, engineAuthHeaders } from './store';
+import { appendHistory, readHistory, clearHistory, type BenchHistoryEntry } from './bench-history';
 import { getEngineStatus } from './engine';
 import { ssePayloads, reasoningText, type SseDelta } from './http';
 import { emit } from './emit';
@@ -117,6 +118,12 @@ export function registerBenchIpc(getWin: () => BrowserWindow | null) {
     return true;
   });
   ipcMain.handle('bench:status', () => getBenchStatus());
+  // persistent run history (bench-history.json): recent runs + clear
+  ipcMain.handle('bench:history', (): BenchHistoryEntry[] => readHistory());
+  ipcMain.handle('bench:clearHistory', () => {
+    clearHistory();
+    return true;
+  });
 }
 
 interface GpuSample {
@@ -237,6 +244,19 @@ export async function runBenchmark(
   try {
     const result = await measureSoak(getWin, durationSec);
     lastResult = result;
+    // remember finished runs for the "recent runs" list; cancelled or failed
+    // runs are not history (a cancel says nothing about machine speed)
+    if (result.ok && !result.cancelled && typeof result.tokPerSec === 'number') {
+      appendHistory({
+        at: new Date().toISOString(),
+        model: loadSettings().activatedModels[0]?.alias ?? '',
+        gpuName: result.gpuName,
+        engineVersion: result.engineVersion,
+        tokPerSec: result.tokPerSec,
+        firstTokenMs: result.firstTokenMs,
+        durationSec: result.durationSec,
+      });
+    }
     return result;
   } finally {
     benchRunning = false;

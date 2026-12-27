@@ -430,6 +430,15 @@ const D: Record<string, Entry> = {
     'La GPU se limitó en {0} muestras — alcanzó su límite de potencia o temperatura',
     'GPU 在 {0} 次采样中降频——触及功耗或温度限制',
   ],
+  // server: benchmark history (recent runs + delta against the previous one)
+  'server.benchHistory': ['Recent runs', 'Последние прогоны', 'Ejecuciones recientes', '最近的成绩'],
+  'server.benchHistoryClear': ['Clear history', 'Очистить историю', 'Borrar historial', '清除记录'],
+  'server.benchDelta': [
+    '{0}% vs previous run',
+    '{0}% к предыдущему прогону',
+    '{0}% vs la ejecución anterior',
+    '较上次 {0}%',
+  ],
 
   // server: memory layout (what lives in VRAM vs system RAM)
   'server.memTitle': ['Memory layout', 'Раскладка памяти', 'Distribución de memoria', '内存布局'],

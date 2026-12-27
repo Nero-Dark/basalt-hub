@@ -40,6 +40,23 @@ interface BenchStatusSnapshot {
   result: BenchResult | null;
 }
 
+/** One persisted run from the bench history (electron/lib/bench-history.ts). */
+interface BenchHistoryEntry {
+  at: string;
+  model: string;
+  gpuName?: string;
+  engineVersion?: string;
+  tokPerSec: number;
+  firstTokenMs?: number;
+  durationSec?: number;
+}
+
+/** How many recent runs the card shows. */
+const HISTORY_SHOWN = 5;
+
+/** Date formatting locale per app language. */
+const DATE_LOCALES: Record<string, string> = { en: 'en-US', ru: 'ru-RU', es: 'es-ES', zh: 'zh-CN' };
+
 /** Bench card of the Server tab: duration picker, run/cancel, live progress,
  *  the result stats and the anonymous leaderboard panel. Owns the whole
  *  benchmark state machine — the test runs in the main process and this tab
@@ -56,6 +73,17 @@ export default function BenchCard({
   const [benchResult, setBenchResult] = useState<BenchResult | null>(null);
   const [benchDuration, setBenchDuration] = useState(120);
   const [benchProgress, setBenchProgress] = useState<BenchProgress | null>(null);
+  const [history, setHistory] = useState<BenchHistoryEntry[]>([]);
+
+  // recent runs persist in the main process (bench-history.json) — pull the
+  // list on mount and after every finished test
+  const refreshHistory = () => {
+    window.basalt
+      .benchHistory()
+      .then((h) => setHistory(Array.isArray(h) ? (h as BenchHistoryEntry[]) : []))
+      .catch(() => {});
+  };
+  useEffect(refreshHistory, []);
 
   useEffect(() => {
     const off = window.basalt.onBenchProgress((p) => setBenchProgress(p));
@@ -86,6 +114,7 @@ export default function BenchCard({
       setBenchRunning(false);
       setBenchProgress(null);
       setBenchResult(r as unknown as BenchResult);
+      refreshHistory();
     });
     return () => {
       alive = false;
@@ -107,6 +136,26 @@ export default function BenchCard({
 
   const cancelBench = () => {
     window.basalt.benchCancel();
+  };
+
+  const clearHistoryClicked = async () => {
+    await window.basalt.clearBenchHistory();
+    setHistory([]);
+  };
+
+  // newest first; the delta of each row compares it with the row below (the
+  // run before it in time), taken from the full list so the 5th row still
+  // has something to compare against
+  const newestFirst = [...history].reverse();
+  const fmtDate = (iso: string) => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleString(DATE_LOCALES[settings.language] ?? 'en-US', {
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
   };
 
   const toggleLeaderboardOptIn = async () => {
@@ -214,6 +263,57 @@ export default function BenchCard({
             </div>
           ) : null}
         </>
+      )}
+
+      {/* recent runs: date · model · tok/s · delta vs the run before it */}
+      {history.length > 0 && (
+        <div style={{ marginTop: 16 }}>
+          <div className="row" style={{ alignItems: 'center' }}>
+            <span className="muted" style={{ fontSize: 12.5, textTransform: 'uppercase', letterSpacing: 0.4 }}>
+              {t('server.benchHistory')}
+            </span>
+            <span className="spacer" />
+            <button className="btn small" style={{ padding: '2px 8px', fontSize: 12 }} onClick={clearHistoryClicked}>
+              {t('server.benchHistoryClear')}
+            </button>
+          </div>
+          <div style={{ marginTop: 4 }}>
+            {newestFirst.slice(0, HISTORY_SHOWN).map((e, i) => {
+              const prev = newestFirst[i + 1];
+              const delta =
+                prev && prev.tokPerSec > 0 ? ((e.tokPerSec - prev.tokPerSec) / prev.tokPerSec) * 100 : null;
+              return (
+                <div
+                  key={`${e.at}-${i}`}
+                  className="row"
+                  style={{
+                    gap: 8,
+                    padding: '5px 0',
+                    borderBottom: i < HISTORY_SHOWN - 1 ? '1px solid rgba(127,127,127,0.18)' : 'none',
+                    fontSize: 13,
+                    alignItems: 'center',
+                  }}
+                >
+                  <span className="muted" style={{ minWidth: 96, whiteSpace: 'nowrap' }}>{fmtDate(e.at)}</span>
+                  <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {e.model || '—'}
+                  </span>
+                  <span style={{ whiteSpace: 'nowrap' }}>
+                    <b>{e.tokPerSec.toFixed(1)}</b> <span className="muted">tok/s</span>
+                  </span>
+                  {delta !== null && (
+                    <span
+                      className={`badge ${delta >= 0 ? 'green' : 'red'}`}
+                      style={{ fontSize: 11.5, whiteSpace: 'nowrap' }}
+                    >
+                      {delta >= 0 ? '▲' : '▼'} {t('server.benchDelta', Math.abs(delta).toFixed(1))}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
       )}
 
       {/* anonymous leaderboard: opt-in sharing + top scores (src/leaderboard.ts) */}
