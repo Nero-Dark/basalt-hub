@@ -1,10 +1,13 @@
-import { nativeImage, type NativeImage } from 'electron';
+import { app, nativeImage, type NativeImage } from 'electron';
+import path from 'node:path';
 import zlib from 'node:zlib';
 
 /**
- * App icon generated in code (no external asset): a dark basalt square with an
- * ember "B" monogram. Used for the system tray and the window/taskbar icon.
- * Encoded as a 32x32 RGBA PNG with a minimal hand-rolled encoder.
+ * The app icon everywhere: the bundled hexhub master (build/icon.png, 512 px)
+ * is downscaled for the tray and passed as-is for the window/taskbar icon, so
+ * packages, window and tray all show the same artwork. The code-generated
+ * basalt "B" below is only a fallback for a missing asset (dev tree without
+ * build/, corrupted package) — the app never ends up icon-less.
  */
 
 const CRC_TABLE = (() => {
@@ -90,9 +93,34 @@ function buildIconPng(): Buffer {
   ]);
 }
 
-let cached: NativeImage | null = null;
+/** The bundled master, or null when the asset cannot be read. */
+function masterImage(): NativeImage | null {
+  try {
+    // works in dev (project dir) and packaged (asar path) alike
+    const img = nativeImage.createFromPath(path.join(app.getAppPath(), 'build', 'icon.png'));
+    return img.isEmpty() ? null : img;
+  } catch {
+    return null;
+  }
+}
 
+let cached: NativeImage | null = null;
+let cachedTray: NativeImage | null = null;
+
+/** Window/taskbar icon: the master at full size. */
 export function appIcon(): NativeImage {
-  if (!cached) cached = nativeImage.createFromBuffer(buildIconPng());
+  if (!cached) cached = masterImage() ?? nativeImage.createFromBuffer(buildIconPng());
   return cached;
+}
+
+/** Tray icon: the same artwork downscaled to what each platform wants. */
+export function trayIcon(): NativeImage {
+  if (!cachedTray) {
+    const size = process.platform === 'win32' ? 32 : 24;
+    const master = masterImage();
+    cachedTray = master
+      ? master.resize({ width: size, height: size, quality: 'best' })
+      : nativeImage.createFromBuffer(buildIconPng());
+  }
+  return cachedTray;
 }

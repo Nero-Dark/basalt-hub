@@ -17,7 +17,7 @@ import { registerChecksIpc } from './lib/checks';
 import { registerDiagIpc } from './lib/diag';
 import { registerUpdaterIpc, autoCheckAndNotify } from './lib/updater';
 import { suggestTuning, type TuningInput } from './lib/tuning';
-import { appIcon } from './lib/icon';
+import { appIcon, trayIcon } from './lib/icon';
 import { tMain } from './lib/i18n';
 import { loadSettings, saveSettings } from './lib/store';
 
@@ -84,7 +84,7 @@ function createTray() {
   if (tray) return;
   if (!loadSettings().minimizeToTray) return;
   try {
-    tray = new Tray(appIcon());
+    tray = new Tray(trayIcon());
   } catch {
     // no system tray on this desktop (e.g. headless Linux) — the window close
     // handler falls back to quitting normally
