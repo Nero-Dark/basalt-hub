@@ -38,7 +38,13 @@ jobs:
         if: matrix.label == 'win'
         run: npx electron-builder --win --x64 --publish never
 
-      - name: Package (Linux deb + AppImage)
+      # the rpm target of electron-builder drives fpm (downloaded automatically)
+      # but needs the system rpmbuild tool to actually build the package
+      - name: Install rpmbuild (for the rpm target)
+        if: matrix.label == 'linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y rpm
+
+      - name: Package (Linux deb + AppImage + rpm)
         if: matrix.label == 'linux'
         run: npx electron-builder --linux --x64 --publish never
 
@@ -49,6 +55,7 @@ jobs:
           cp release/*.exe artifacts/ 2>/dev/null || true
           cp release/*.dmg artifacts/ 2>/dev/null || true
           cp release/*.deb artifacts/ 2>/dev/null || true
+          cp release/*.rpm artifacts/ 2>/dev/null || true
           cp release/*.AppImage artifacts/ 2>/dev/null || true
           ls -la artifacts/
 
