@@ -142,8 +142,41 @@ describe('models:catalog', () => {
     const glm = out.find((m: any) => m.id === 'glm-53-flash');
     expect(glm.packs).toEqual([]);
     expect(glm.packsLive).toBeUndefined();
-    // 9 repos were queried, the empty-repo model was not
-    expect(fetchMock).toHaveBeenCalledTimes(CATALOG.filter((m) => m.repo).length);
+    // 9 repos were queried, the empty-repo model was not; +1 for the
+    // upstream docs feed (fails here, so the curated list passes through)
+    expect(fetchMock).toHaveBeenCalledTimes(CATALOG.filter((m) => m.repo).length + 1);
+  });
+
+  it('appends models from the upstream docs feed that the curated list does not know', async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.includes('raw.githubusercontent.com')) {
+        return jsonResponse([
+          {
+            id: 'Mistral-5-Nano',
+            name: 'Mistral-5-Nano',
+            type: 'moe',
+            maxContext: 1048576,
+            input: ['text', 'image'],
+            pack: 'https://huggingface.co/jesdga/Mistral-5-Nano-Basalt',
+            packs: ['Mistral-5-Nano-Preview-MXFP4.basalt'],
+            guide: 'mistral5.md',
+          },
+        ]);
+      }
+      if (url.includes('Mistral-5-Nano-Basalt')) {
+        return jsonResponse({ siblings: [{ rfilename: 'Mistral-5-Nano-Preview-MXFP4.basalt', size: 59214119810 }] });
+      }
+      return new Response('', { status: 404 });
+    });
+    const out = await handler('models:catalog')();
+    const mistral = out.find((m: any) => m.id === 'mistral-5-nano');
+    expect(mistral).toBeDefined();
+    expect(mistral.vision).toBe(true);
+    expect(mistral.moe).toBe(true);
+    expect(mistral.context).toBe('1M');
+    expect(mistral.packsLive).toHaveLength(1);
+    expect(mistral.packsLive[0].label).toBe('59.2 GB');
+    expect(mistral.packsLive[0].recommended).toBe(true);
   });
 });
 

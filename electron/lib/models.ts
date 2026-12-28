@@ -2,6 +2,7 @@ import { ipcMain, Notification, type BrowserWindow } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { CATALOG, type CatalogModel, type CatalogPack } from './catalog';
+import { buildAutoModels, fetchUpstreamModels } from './catalog-sync';
 import { loadSettings, saveSettings, type ActivatedModel } from './store';
 import { downloadFile, AbortError } from './http';
 import { emit } from './emit';
@@ -75,8 +76,10 @@ function humanSize(n: number): string {
 export function registerModelsIpc(getWin: () => BrowserWindow | null) {
   ipcMain.handle('models:catalog', async (): Promise<(CatalogModel & { packsLive?: CatalogPack[] })[]> => {
     // enrich curated catalog with live HF data (sizes refresh, new packs appear)
+    // and append models the upstream docs feed knows but the curated list does not
+    const auto = buildAutoModels(await fetchUpstreamModels(), CATALOG);
     const out: (CatalogModel & { packsLive?: CatalogPack[] })[] = [];
-    for (const m of CATALOG) {
+    for (const m of [...CATALOG, ...auto]) {
       if (!m.repo) {
         out.push(m);
         continue;
