@@ -17,6 +17,40 @@ export interface ChangelogEntry {
 
 const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.3.3',
+    notes: {
+      en: `### 🧩 KV cache: only what your model supports
+
+The KV selector in the enable dialog now lists just the cache formats your model's architecture accepts — fp16, fp8, int8, nvfp4, k8v4, k8v5 or f32, exactly as the engine declares them — with default and experimental markers. Models that arrive from the docs feed get their recommended formats automatically. The tuning wizard and quick setup no longer suggest a format the engine would refuse at load.`,
+      ru: `### 🧩 KV-кэш: только то, что поддерживает модель
+
+Селект KV в диалоге включения показывает лишь форматы кэша, которые принимает архитектура твоей модели: fp16, fp8, int8, nvfp4, k8v4, k8v5 или f32, с пометками «по умолчанию» и «экспериментально». Список берётся прямо из декларации движка. Модели, пришедшие из фида документации, автоматически получают свои рекомендованные форматы. Мастер настройки и быстрый сетап больше не предложат формат, который движок отвергнет при загрузке.`,
+      es: `### 🧩 Caché KV: solo lo que admite tu modelo
+
+El selector de KV del diálogo de activación ahora lista únicamente los formatos que acepta la arquitectura de tu modelo — fp16, fp8, int8, nvfp4, k8v4, k8v5 o f32, exactamente como los declara el motor — con marcas de predeterminado y experimental. Los modelos que llegan del feed de documentación reciben automáticamente sus formatos recomendados. El asistente de ajuste y la configuración rápida ya no sugieren un formato que el motor rechazaría al cargar.`,
+      zh: `### 🧩 KV 缓存：只列出模型支持的格式
+
+启用对话框中的 KV 选择器现在只显示你的模型架构实际接受的缓存格式——fp16、fp8、int8、nvfp4、k8v4、k8v5 或 f32，与引擎声明完全一致——并带有默认和实验性标记。从文档订阅源到来的新模型会自动获得其推荐格式。调优向导和快速配置不会再建议引擎在加载时拒绝的格式。`,
+    },
+  },
+  {
+    version: '1.3.2',
+    notes: {
+      en: `### 🔧 opencode integration works again
+
+"Apply to opencode config" used to write a stale config shape the current opencode ignores — your local models never showed up there. It now writes the current schema and merges into your existing config: your keys, other providers and hand-added models stay untouched, old V1 blocks are migrated in place, and a config that does not parse is reported instead of overwritten. The engine key travels in an Authorization header; a key you set by hand is kept when LAN sharing is off.`,
+      ru: `### 🔧 Интеграция с opencode снова работает
+
+«Применить к конфигу opencode» писала устаревший формат конфига, который актуальный opencode игнорирует, — локальные модели там не появлялись. Теперь пишется актуальная схема, а запись мержится в существующий конфиг: твои ключи, другие провайдеры и вручную добавленные модели не трогаются, старые V1-блоки мигрируют на месте, а битый JSON сообщается как ошибка, а не перезаписывается. Ключ движка передаётся в Authorization-заголовке; ключ, заданный вручную, сохраняется при выключенном LAN-доступе.`,
+      es: `### 🔧 La integración con opencode vuelve a funcionar
+
+«Aplicar a la config de opencode» escribía un formato antiguo que el opencode actual ignora: tus modelos locales nunca aparecían. Ahora escribe el esquema vigente y combina con tu config existente: tus claves, otros proveedores y los modelos añadidos a mano quedan intactos, los bloques V1 antiguos se migran en el sitio, y una config que no se puede analizar se reporta en vez de sobrescribirse. La clave del motor viaja en la cabecera Authorization; una clave propia se conserva con el acceso LAN desactivado.`,
+      zh: `### 🔧 opencode 集成恢复正常
+
+「应用到 opencode 配置」以前写入的是过时格式，当前版本 opencode 会忽略它——本地模型一直不显示。现在写入当前模式，并与现有配置合并：你的键、其他提供商和手动添加的模型都不受影响，旧 V1 块就地迁移，无法解析的配置会报错而不是被覆盖。引擎密钥通过 Authorization 头传递；LAN 共享关闭时，你手动设置的密钥会保留。`,
+    },
+  },
+  {
     version: '1.3.1',
     notes: {
       en: `### ✨ New models show up on their own
