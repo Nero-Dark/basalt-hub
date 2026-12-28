@@ -17,6 +17,23 @@ export interface ChangelogEntry {
 
 const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.3.1',
+    notes: {
+      en: `### ✨ New models show up on their own
+
+**Self-updating catalog** — the Models tab now syncs with the Basalt documentation: models the engine team publishes appear automatically, no app update needed. Mistral-5-Nano, Muse-Glimmer-1.5-30B and Hy4.1-flash are already visible; descriptions of freshly added models stay in English until translated.`,
+      ru: `### ✨ Новые модели появляются сами
+
+**Самообновление каталога** — вкладка «Модели» теперь синхронизируется с документацией Basalt: новые модели, которые выкладывает команда движка, появляются автоматически, без обновления приложения. Mistral-5-Nano, Muse-Glimmer-1.5-30B и Hy4.1-flash уже видны; описания свежих моделей пока на английском, пока не переведены.`,
+      es: `### ✨ Los modelos nuevos aparecen automáticamente
+
+**Catálogo autoactualizable** — la pestaña «Modelos» ahora se sincroniza con la documentación de Basalt: los modelos que publique el equipo del motor aparecen automáticamente, sin actualizar la aplicación. Mistral-5-Nano, Muse-Glimmer-1.5-30B y Hy4.1-flash ya están visibles; las descripciones de los modelos recién llegados quedan en inglés hasta que se traduzcan.`,
+      zh: `### ✨ 新模型自动出现
+
+**目录自动更新** — 「模型」标签页现在与 Basalt 文档同步：引擎团队发布的新模型会自动出现，无需更新应用。Mistral-5-Nano、Muse-Glimmer-1.5-30B 和 Hy4.1-flash 已经可见；新到模型的描述暂为英文，待翻译后补齐。`,
+    },
+  },
+  {
     version: '1.3.0',
     notes: {
       en: `### ✨ RPM package, benchmark history, smarter document search
