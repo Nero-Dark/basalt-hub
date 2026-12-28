@@ -174,6 +174,7 @@ const D: Record<string, Entry> = {
   'models.aliasLabel': ['Model alias — the name shown in chat', 'Имя модели (алиас) — по нему она будет видна в чате', 'Alias del modelo — el nombre que se muestra en el chat', '模型别名——聊天中显示的名称'],
   'models.kvLabel': ['KV cache (context compression)', 'KV-кэш (сжатие контекста)', 'Caché KV (compresión de contexto)', 'KV 缓存（上下文压缩）'],
   'models.kvInt8': ['int8 — saves memory (recommended)', 'int8 — экономит память (рекомендуется)', 'int8 — ahorra memoria (recomendado)', 'int8——节省内存（推荐）'],
+  'models.kvFp8': ['fp8 — balances quality and memory', 'fp8 — баланс качества и памяти', 'fp8 — equilibrio entre calidad y memoria', 'fp8——兼顾质量与内存'],
   'models.kvFp16': ['fp16 — best quality', 'fp16 — максимальное качество', 'fp16 — máxima calidad', 'fp16——最佳质量'],
   'models.ctxLabel': ['Max context (tokens)', 'Максимальный контекст (токенов)', 'Contexto máximo (tokens)', '最大上下文（tokens）'],
   'models.ctxLittle': ['{0} — little memory', '{0} — мало памяти', '{0} — poca memoria', '{0}——占用内存少'],

@@ -101,7 +101,7 @@ interface ActivationEntry {
   alias: string;
   file: string;
   repo: string;
-  kv: 'int8' | 'fp16';
+  kv: 'int8' | 'fp8' | 'fp16';
   maxContext: number;
   vision: 'off' | 'dynamic' | 'gpu0' | 'cpu';
   /** Content identity of the file as fetched — lets models:checkUpdates spot
@@ -175,7 +175,7 @@ export default function ModelsPage({
   const [downloaded, setDownloaded] = useState<Set<string>>(new Set());
   const [activateFor, setActivateFor] = useState<CatalogModel | null>(null);
   const [aliasDraft, setAliasDraft] = useState('');
-  const [kvDraft, setKvDraft] = useState<'int8' | 'fp16'>('int8');
+  const [kvDraft, setKvDraft] = useState<'int8' | 'fp8' | 'fp16'>('int8');
   const [ctxDraft, setCtxDraft] = useState(8192);
   const [visionDraft, setVisionDraft] = useState<'off' | 'dynamic' | 'gpu0' | 'cpu'>('off');
   const [formError, setFormError] = useState('');
@@ -969,8 +969,9 @@ export default function ModelsPage({
             </div>
             <div className="field">
               <label>{t('models.kvLabel')}</label>
-              <select className="select" value={kvDraft} onChange={(e) => setKvDraft(e.target.value as 'int8' | 'fp16')}>
+              <select className="select" value={kvDraft} onChange={(e) => setKvDraft(e.target.value as 'int8' | 'fp8' | 'fp16')}>
                 <option value="int8">{t('models.kvInt8')}</option>
+                <option value="fp8">{t('models.kvFp8')}</option>
                 <option value="fp16">{t('models.kvFp16')}</option>
               </select>
             </div>

@@ -139,6 +139,20 @@ describe('loadSettings', () => {
     expect(s.activatedModels).toHaveLength(1);
   });
 
+  it('keeps fp8 KV and falls back to int8 for unknown kv values', async () => {
+    fm.readFileSync.mockReturnValue(
+      JSON.stringify({
+        activatedModels: [
+          { alias: 'a', file: 'f.basalt', repo: 'r', kv: 'fp8', maxContext: 4096 },
+          { alias: 'b', file: 'f.basalt', repo: 'r', kv: 'q4_0', maxContext: 4096 },
+        ],
+      }),
+    );
+    const { loadSettings } = await freshStore();
+    const s = loadSettings();
+    expect(s.activatedModels.map((m) => m.kv)).toEqual(['fp8', 'int8']);
+  });
+
   it('treats a JSON top-level non-object as no settings at all', async () => {
     fm.readFileSync.mockReturnValue('[1,2,3]');
     const { loadSettings } = await freshStore();

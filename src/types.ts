@@ -22,7 +22,7 @@ export interface Settings {
     alias: string;
     file: string;
     repo: string;
-    kv: 'int8' | 'fp16';
+    kv: 'int8' | 'fp8' | 'fp16';
     maxContext: number;
     vision?: 'off' | 'dynamic' | 'gpu0' | 'cpu';
   }[];
@@ -70,7 +70,7 @@ export interface ServerMetrics {
   ram_experts_mib?: number;
   /** free VRAM in MiB — engine usage ≈ total VRAM minus this */
   vram_free_mib?: number;
-  /** KV cache quantization reported by the engine ('int8' / 'fp16') */
+  /** KV cache quantization reported by the engine ('int8' / 'fp8' / 'fp16') */
   kv?: string;
   /** engine spill info as reported, null when nothing spilled */
   spill?: unknown;

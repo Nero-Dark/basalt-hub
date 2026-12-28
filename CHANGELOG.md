@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Dates are the dates of the corresponding git tags.
 
+## [1.3.3] - 2026-12-28
+
+### Added
+
+- FP8 KV cache option in the model enable dialog: the KV selector now offers int8 / fp8 / fp16 in all four UI languages. The engine accepts `--kv fp8` for the models that support it (DeepSeek, ERNIE-5.5-Flash, Hy4-flash and friends); for models that do not, the engine reports the load error as usual. The tuning wizard keeps suggesting int8/fp16 based on the VRAM math.
+
 ## [1.3.2] - 2026-12-28
 
 ### Fixed
