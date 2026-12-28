@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Dates are the dates of the corresponding git tags.
 
+## [1.3.2] - 2026-12-28
+
+### Fixed
+
+- opencode integration now writes the current V2 config schema: `providers.basalt` with `package`/`settings`/`headers`/`models` instead of the deprecated V1 `provider`/`npm`/`options` block, so integrated models actually show up in opencode.
+- Apply is an idempotent merge: existing config keys, hand-added models and other providers are preserved; legacy V1 blocks are migrated in place; a config that does not parse is reported, never touched.
+- The engine API key is sent via an `Authorization` header; a custom key already in the config is kept when LAN sharing is off, and the stale `settings.apiKey` left by older applies is dropped.
+- The first apply picks `basalt/<model>` as the default model only when no default is set; the config snippet card shows the V2 schema.
+
 ## [1.0.0] - 2026-12-17
 
 ### Added
