@@ -211,3 +211,47 @@ describe('buildAutoModels', () => {
     expect(m.video).toBe(true);
   });
 });
+
+describe('recommend.kv', () => {
+  it('parses the recommended formats and drops unknown ones', () => {
+    const [one] = parseUpstreamModels([
+      {
+        id: 'a',
+        name: 'A',
+        pack: 'https://huggingface.co/o/r',
+        recommend: { kv: ['fp8', 'q4_0', 42, 'nvfp4'] },
+      },
+    ]);
+    expect(one.recommendKv).toEqual(['fp8', 'nvfp4']);
+  });
+
+  it('leaves recommendKv undefined when absent, empty or malformed', () => {
+    const [one] = parseUpstreamModels([{ id: 'a', name: 'A', pack: 'https://huggingface.co/o/r' }]);
+    expect(one.recommendKv).toBeUndefined();
+    const [two] = parseUpstreamModels([{ id: 'b', name: 'B', pack: 'https://huggingface.co/o/r', recommend: { kv: [] } }]);
+    expect(two.recommendKv).toBeUndefined();
+    const [three] = parseUpstreamModels([{ id: 'c', name: 'C', pack: 'https://huggingface.co/o/r', recommend: 'nope' }]);
+    expect(three.recommendKv).toBeUndefined();
+  });
+
+  it('gives auto models a kvFormats list from the feed recommendation', () => {
+    const parsed = parseUpstreamModels([
+      {
+        id: 'Muse-Glimmer-1.5-30B',
+        name: 'Muse Glimmer 1.5',
+        type: 'dense',
+        pack: 'https://huggingface.co/jesdga/Muse-Glimmer-1.5-Basalt',
+        packs: ['Muse-Glimmer-1.5-30B-NVFP4.basalt'],
+        recommend: { kv: ['int8', 'fp8'] },
+      },
+    ]);
+    const [m] = buildAutoModels(parsed, []);
+    expect(m.kvFormats).toEqual({ supported: ['int8', 'fp8'] });
+  });
+
+  it('auto models without a recommendation carry no kvFormats', () => {
+    const parsed = parseUpstreamModels([{ id: 'x', name: 'X', pack: 'https://huggingface.co/o/r' }]);
+    const [m] = buildAutoModels(parsed, []);
+    expect(m.kvFormats).toBeUndefined();
+  });
+});

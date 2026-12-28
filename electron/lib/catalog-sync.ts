@@ -1,4 +1,5 @@
 import type { CatalogModel, CatalogPack } from './catalog';
+import { KNOWN_KV_FORMATS } from './catalog';
 
 /**
  * Auto-sync of the model catalog with the upstream Basalt docs.
@@ -27,6 +28,10 @@ export interface UpstreamModel {
   pack: string; // Hugging Face repo URL
   packs: string[]; // pack file names
   guide?: string; // docs/models/<guide>.md
+  /** The feed's `recommend.kv`: KV formats the docs recommend for this model.
+   *  A subset of what the engine accepts — enough for the selector until the
+   *  model gets a curated entry with the full list. */
+  recommendKv?: string[];
 }
 
 const UPSTREAM_URL = 'https://raw.githubusercontent.com/jesdga95/basalt/main/docs/models/models.json';
@@ -78,6 +83,13 @@ export function parseUpstreamModels(json: unknown): UpstreamModel[] {
     const e = raw as Record<string, unknown>;
     if (typeof e.id !== 'string' || typeof e.name !== 'string') continue;
     if (typeof e.pack !== 'string' || repoFromPackUrl(e.pack) === '') continue;
+    const rec = (raw as Record<string, unknown>).recommend;
+    const recKv =
+      rec !== null && typeof rec === 'object' && Array.isArray((rec as { kv?: unknown }).kv)
+        ? ((rec as { kv: unknown[] }).kv.filter((x): x is string => typeof x === 'string') as string[]).filter((x) =>
+            (KNOWN_KV_FORMATS as readonly string[]).includes(x),
+          )
+        : undefined;
     out.push({
       id: e.id,
       name: e.name,
@@ -87,6 +99,7 @@ export function parseUpstreamModels(json: unknown): UpstreamModel[] {
       input: Array.isArray(e.input) ? e.input.filter((x): x is string => typeof x === 'string') : [],
       packs: Array.isArray(e.packs) ? e.packs.filter((x): x is string => typeof x === 'string') : [],
       guide: typeof e.guide === 'string' ? e.guide : undefined,
+      recommendKv: recKv && recKv.length > 0 ? recKv : undefined,
     });
   }
   return out;
@@ -128,6 +141,7 @@ export function buildAutoModels(upstream: UpstreamModel[], curated: CatalogModel
       moe: u.type === 'moe',
       description: `${u.name} in Basalt format: ${kind} model, ${ctx} context, ${inputs} input.`,
       packs,
+      kvFormats: u.recommendKv ? { supported: u.recommendKv } : undefined,
     });
   }
   return out;

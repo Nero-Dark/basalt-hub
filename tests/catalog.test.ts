@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CATALOG } from '../electron/lib/catalog';
+import { CATALOG, KNOWN_KV_FORMATS } from '../electron/lib/catalog';
 
 describe('CATALOG data invariants', () => {
   it('has unique model ids', () => {
@@ -53,6 +53,19 @@ describe('CATALOG data invariants', () => {
     expect(glm).toBeDefined();
     expect(glm!.repo).toBe('');
     expect(glm!.packs).toEqual([]);
+  });
+
+  it('kv lists are well-formed: known formats, default and experimental inside supported', () => {
+    const known = KNOWN_KV_FORMATS as readonly string[];
+    for (const m of CATALOG) {
+      const kf = m.kvFormats;
+      if (!kf) continue; // GLM takes no --kv flag; the UI falls back
+      expect(kf.supported.length, m.id).toBeGreaterThan(0);
+      for (const f of kf.supported) expect(known.includes(f), `${m.id}/${f}`).toBe(true);
+      expect(new Set(kf.supported).size, m.id).toBe(kf.supported.length);
+      if (kf.default) expect(kf.supported.includes(kf.default), `${m.id}/default`).toBe(true);
+      for (const f of kf.experimental ?? []) expect(kf.supported.includes(f), `${m.id}/experimental/${f}`).toBe(true);
+    }
   });
 
   it('every description exists in all four UI languages', () => {

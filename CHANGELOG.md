@@ -11,7 +11,8 @@ Dates are the dates of the corresponding git tags.
 
 ### Added
 
-- FP8 KV cache option in the model enable dialog: the KV selector now offers int8 / fp8 / fp16 in all four UI languages. The engine accepts `--kv fp8` for the models that support it (DeepSeek, ERNIE-5.5-Flash, Hy4-flash and friends); for models that do not, the engine reports the load error as usual. The tuning wizard keeps suggesting int8/fp16 based on the VRAM math.
+- Per-model KV cache format lists: the KV selector in the model enable dialog now offers only the formats the model's architecture actually accepts (the engine knows fp16, fp8, int8, nvfp4, k8v4, k8v5, f32 and each model takes its own set), with default and experimental markers, in all four UI languages. Curated catalog models carry the engine's full declared list; models added from the docs feed use the feed's recommended formats; models with no known list fall back to the generic int8/fp8/fp16 set.
+- The tuning wizard and quick setup clamp their int8/fp16 suggestions to the model's supported list, so they never write a format the engine would refuse at load (e.g. int8 on Hy4-flash).
 
 ## [1.3.2] - 2026-12-28
 

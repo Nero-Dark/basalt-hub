@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useT } from '../i18n';
 import type { Settings } from '../App';
+import { type KvFormats, preferredKv } from '../kv';
 
 // Local mirrors of the main-process types (electron/lib/tuning.ts, catalog.ts) —
 // the renderer talks to the main process only through window.basalt.
@@ -31,6 +32,7 @@ interface CatalogModel {
   vision: boolean;
   moe: boolean;
   packs: CatalogPack[];
+  kvFormats?: KvFormats;
 }
 
 /** 262144 -> "256K", 8192 -> "8K" */
@@ -128,6 +130,20 @@ export default function TuningWizard({
   const change = (cur: string | number, sug: string | number) =>
     String(cur) === String(sug) ? String(cur) : `${cur} → ${sug}`;
 
+  /** The wizard's math only covers int8/fp16. When the model's catalog entry
+   *  says it takes neither, keep the current format if it is supported, else
+   *  fall back to the model's own default — the engine refuses foreign --kv
+   *  values at load. */
+  const byRepo = new Map(catalog.map((c) => [c.repo, c]));
+  const effectiveKv = (m: Settings['activatedModels'][number], sug: TuningSuggestion | null | undefined): string => {
+    if (!sug) return String(m.kv);
+    const kf = byRepo.get(m.repo)?.kvFormats;
+    if (!kf) return sug.kv;
+    if (kf.supported.includes(sug.kv)) return sug.kv;
+    if (kf.supported.includes(m.kv)) return m.kv;
+    return preferredKv(kf);
+  };
+
   const apply = async () => {
     setApplying(true);
     const nextModels = models.map((m, i) => {
@@ -135,7 +151,7 @@ export default function TuningWizard({
       if (!s) return m;
       return {
         ...m,
-        kv: s.kv,
+        kv: effectiveKv(m, s) as Settings['activatedModels'][number]['kv'],
         maxContext: s.maxContext,
         // the wizard only upgrades vision (vision use case on a vision-capable
         // model); it never silently disables a mode the user picked explicitly
@@ -220,7 +236,7 @@ export default function TuningWizard({
                   {s ? (
                     <div className="muted" style={{ fontSize: 13, marginTop: 4, lineHeight: 1.7 }}>
                       <div>
-                        {t('models.kvLabel')}: {change(m.kv, s.kv)}
+                        {t('models.kvLabel')}: {change(m.kv, effectiveKv(m, s))}
                       </div>
                       <div>
                         {t('models.ctxLabel')}: {change(fmtCtx(m.maxContext), fmtCtx(s.maxContext))}

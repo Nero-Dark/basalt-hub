@@ -11,6 +11,7 @@ import {
   type ScenarioPreset,
 } from '../presets';
 import { quickPick, type QuickPickResult } from '../quickpick';
+import { type KvMode, type KvFormats, FALLBACK_KV, kvFormatsFor, preferredKv, clampKv } from '../kv';
 import ProgressBar from '../components/ProgressBar';
 
 /** Catalog strings carry English as the canonical value plus optional
@@ -47,6 +48,7 @@ interface CatalogModel {
   descriptionI18n?: LocAlt;
   packs: Pack[];
   packsLive?: Pack[];
+  kvFormats?: KvFormats;
   manualNote?: string;
   manualNoteI18n?: LocAlt;
 }
@@ -101,7 +103,7 @@ interface ActivationEntry {
   alias: string;
   file: string;
   repo: string;
-  kv: 'int8' | 'fp8' | 'fp16';
+  kv: KvMode;
   maxContext: number;
   vision: 'off' | 'dynamic' | 'gpu0' | 'cpu';
   /** Content identity of the file as fetched — lets models:checkUpdates spot
@@ -175,7 +177,7 @@ export default function ModelsPage({
   const [downloaded, setDownloaded] = useState<Set<string>>(new Set());
   const [activateFor, setActivateFor] = useState<CatalogModel | null>(null);
   const [aliasDraft, setAliasDraft] = useState('');
-  const [kvDraft, setKvDraft] = useState<'int8' | 'fp8' | 'fp16'>('int8');
+  const [kvDraft, setKvDraft] = useState<KvMode>('int8');
   const [ctxDraft, setCtxDraft] = useState(8192);
   const [visionDraft, setVisionDraft] = useState<'off' | 'dynamic' | 'gpu0' | 'cpu'>('off');
   const [formError, setFormError] = useState('');
@@ -184,6 +186,10 @@ export default function ModelsPage({
   // pack files the update check flagged as updated on Hugging Face (amber
   // badge + re-download button on their rows)
   const [updatedFiles, setUpdatedFiles] = useState<Set<string>>(new Set());
+  // KV options for the activation modal: the model's own supported list from
+  // the catalog when it has one, the generic fallback three otherwise
+  const kvModal = activateFor ? kvFormatsFor(activateFor) : FALLBACK_KV;
+  const kvModalKnown = activateFor?.kvFormats;
 
   // --- "set it up for me" quick setup ------------------------------------
   const [qsUseCase, setQsUseCase] = useState<QsUseCase>('chat');
@@ -318,7 +324,7 @@ export default function ModelsPage({
     setFormError('');
     setFfmpegNote('');
     setAliasDraft(aliasFor(m.id));
-    setKvDraft('int8');
+    setKvDraft(preferredKv(kvFormatsFor(m)));
     setCtxDraft(8192);
     setVisionDraft('off');
   };
@@ -359,7 +365,7 @@ export default function ModelsPage({
         alias: aliasDraft.trim(),
         file,
         repo: activateFor.repo,
-        kv: kvDraft,
+        kv: clampKv(kvFormatsFor(activateFor), kvDraft),
         maxContext: ctxDraft,
         vision: visionDraft,
         sourceOid: pack?.oid,
@@ -442,7 +448,7 @@ export default function ModelsPage({
       alias: aliasFor(model.id),
       file: packFile,
       repo: model.repo,
-      kv: tuning.kv,
+      kv: clampKv(kvFormatsFor(model), tuning.kv),
       maxContext: tuning.maxContext,
       // suggestTuning only proposes dynamic vision for a vision-capable model
       // under the vision use case; keep that guard explicit here too
@@ -969,10 +975,25 @@ export default function ModelsPage({
             </div>
             <div className="field">
               <label>{t('models.kvLabel')}</label>
-              <select className="select" value={kvDraft} onChange={(e) => setKvDraft(e.target.value as 'int8' | 'fp8' | 'fp16')}>
-                <option value="int8">{t('models.kvInt8')}</option>
-                <option value="fp8">{t('models.kvFp8')}</option>
-                <option value="fp16">{t('models.kvFp16')}</option>
+              <select className="select" value={kvDraft} onChange={(e) => setKvDraft(e.target.value as KvMode)}>
+                {kvModalKnown ? (
+                  kvModal.supported.map((f) => (
+                    <option key={f} value={f}>
+                      {f}
+                      {f === kvModal.default
+                        ? ` (${t('models.kvDefault')})`
+                        : kvModal.experimental?.includes(f)
+                          ? ` (${t('models.kvExperimental')})`
+                          : ''}
+                    </option>
+                  ))
+                ) : (
+                  <>
+                    <option value="int8">{t('models.kvInt8')}</option>
+                    <option value="fp8">{t('models.kvFp8')}</option>
+                    <option value="fp16">{t('models.kvFp16')}</option>
+                  </>
+                )}
               </select>
             </div>
             <div className="field">

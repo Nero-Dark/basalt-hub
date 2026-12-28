@@ -176,6 +176,8 @@ const D: Record<string, Entry> = {
   'models.kvInt8': ['int8 — saves memory (recommended)', 'int8 — экономит память (рекомендуется)', 'int8 — ahorra memoria (recomendado)', 'int8——节省内存（推荐）'],
   'models.kvFp8': ['fp8 — balances quality and memory', 'fp8 — баланс качества и памяти', 'fp8 — equilibrio entre calidad y memoria', 'fp8——兼顾质量与内存'],
   'models.kvFp16': ['fp16 — best quality', 'fp16 — максимальное качество', 'fp16 — máxima calidad', 'fp16——最佳质量'],
+  'models.kvDefault': ['default', 'по умолчанию', 'predeterminado', '默认'],
+  'models.kvExperimental': ['experimental', 'экспериментально', 'experimental', '实验性'],
   'models.ctxLabel': ['Max context (tokens)', 'Максимальный контекст (токенов)', 'Contexto máximo (tokens)', '最大上下文（tokens）'],
   'models.ctxLittle': ['{0} — little memory', '{0} — мало памяти', '{0} — poca memoria', '{0}——占用内存少'],
   'models.ctxMuch': ['{0} — lots of memory', '{0} — много памяти', '{0} — mucha memoria', '{0}——占用内存多'],

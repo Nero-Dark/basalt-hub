@@ -139,18 +139,22 @@ describe('loadSettings', () => {
     expect(s.activatedModels).toHaveLength(1);
   });
 
-  it('keeps fp8 KV and falls back to int8 for unknown kv values', async () => {
+  it('keeps every known KV format and falls back to int8 for unknown ones', async () => {
     fm.readFileSync.mockReturnValue(
       JSON.stringify({
         activatedModels: [
           { alias: 'a', file: 'f.basalt', repo: 'r', kv: 'fp8', maxContext: 4096 },
-          { alias: 'b', file: 'f.basalt', repo: 'r', kv: 'q4_0', maxContext: 4096 },
+          { alias: 'b', file: 'f.basalt', repo: 'r', kv: 'nvfp4', maxContext: 4096 },
+          { alias: 'c', file: 'f.basalt', repo: 'r', kv: 'f32', maxContext: 4096 },
+          { alias: 'd', file: 'f.basalt', repo: 'r', kv: 'k8v5', maxContext: 4096 },
+          { alias: 'e', file: 'f.basalt', repo: 'r', kv: 'q4_0', maxContext: 4096 },
+          { alias: 'f', file: 'f.basalt', repo: 'r', maxContext: 4096 },
         ],
       }),
     );
     const { loadSettings } = await freshStore();
     const s = loadSettings();
-    expect(s.activatedModels.map((m) => m.kv)).toEqual(['fp8', 'int8']);
+    expect(s.activatedModels.map((m) => m.kv)).toEqual(['fp8', 'nvfp4', 'f32', 'k8v5', 'int8', 'int8']);
   });
 
   it('treats a JSON top-level non-object as no settings at all', async () => {

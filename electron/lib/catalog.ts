@@ -10,6 +10,20 @@ export interface CatalogPack {
   recommended?: boolean;
 }
 
+/** KV cache formats the Basalt engine knows about; each model architecture
+ *  accepts only some of them (engine docs: data/flags.toml `kv.doc`). */
+export const KNOWN_KV_FORMATS = ['fp16', 'fp8', 'int8', 'nvfp4', 'k8v4', 'k8v5', 'f32'] as const;
+
+/** The `--kv` formats one model architecture accepts, as the engine declares
+ *  them. Absent on a catalog entry = the model takes no `--kv` flag (the
+ *  engine skips it) or the list is unknown — the UI then offers a generic
+ *  fallback set. */
+export interface CatalogKvFormats {
+  supported: string[];
+  default?: string;
+  experimental?: string[];
+}
+
 export interface CatalogModel {
   id: string;
   name: string;
@@ -24,6 +38,7 @@ export interface CatalogModel {
   description: string; // English
   descriptionI18n?: CatalogI18n;
   packs: CatalogPack[]; // curated list; refreshed from HF API at runtime
+  kvFormats?: CatalogKvFormats;
   manualNote?: string; // English
   manualNoteI18n?: CatalogI18n;
 }
@@ -31,6 +46,7 @@ export interface CatalogModel {
 export const CATALOG: CatalogModel[] = [
   {
     id: 'qwen4-35b-a3b',
+    kvFormats: { supported: ['fp16', 'int8', 'nvfp4', 'k8v4', 'k8v5'], default: 'fp16', experimental: ['k8v5'] },
     name: 'Qwen4-35B-A3B',
     repo: 'jesdga/Qwen4-35B-A3B-Basalt',
     hfUrl: 'https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt',
@@ -53,6 +69,7 @@ export const CATALOG: CatalogModel[] = [
   },
   {
     id: 'qwen38-27b',
+    kvFormats: { supported: ['fp16', 'int8', 'nvfp4', 'k8v5'], default: 'fp16', experimental: ['k8v5'] },
     name: 'Qwen3.8-27B',
     repo: 'jesdga/Qwen3.8-27B-Basalt',
     hfUrl: 'https://huggingface.co/jesdga/Qwen3.8-27B-Basalt',
@@ -72,6 +89,7 @@ export const CATALOG: CatalogModel[] = [
   },
   {
     id: 'qwen36-35b-a3b',
+    kvFormats: { supported: ['fp16', 'int8', 'nvfp4', 'k8v5'], default: 'fp16', experimental: ['k8v5'] },
     name: 'Qwen3.6-35B-A3B',
     repo: 'jesdga/Qwen3.6-35B-A3B-Basalt',
     hfUrl: 'https://huggingface.co/jesdga/Qwen3.6-35B-A3B-Basalt',
@@ -90,6 +108,7 @@ export const CATALOG: CatalogModel[] = [
   },
   {
     id: 'inkling2-mini',
+    kvFormats: { supported: ['fp16', 'fp8', 'int8', 'nvfp4'], default: 'fp16' },
     name: 'Inkling 2 Mini',
     repo: 'jesdga/Inkling-2-Mini-Basalt',
     hfUrl: 'https://huggingface.co/jesdga/Inkling-2-Mini-Basalt',
@@ -108,6 +127,7 @@ export const CATALOG: CatalogModel[] = [
   },
   {
     id: 'gemma4',
+    kvFormats: { supported: ['fp16', 'fp8'], default: 'fp16' },
     name: 'Gemma 4',
     repo: 'jesdga/Gemma-4-Basalt',
     hfUrl: 'https://huggingface.co/jesdga/Gemma-4-Basalt',
@@ -130,6 +150,7 @@ export const CATALOG: CatalogModel[] = [
   },
   {
     id: 'qwen38-flash-next',
+    kvFormats: { supported: ['fp16', 'int8', 'nvfp4', 'k8v4', 'k8v5'], default: 'fp16', experimental: ['k8v5'] },
     name: 'Qwen3.8-Flash-Next',
     repo: 'jesdga/Qwen3.8-Flash-Next-Basalt',
     hfUrl: 'https://huggingface.co/jesdga/Qwen3.8-Flash-Next-Basalt',
@@ -158,6 +179,7 @@ export const CATALOG: CatalogModel[] = [
   },
   {
     id: 'deepseek-v41-flash',
+    kvFormats: { supported: ['fp8', 'fp16'], default: 'fp8' },
     name: 'DeepSeek-V4.1-Flash',
     repo: 'jesdga/DeepSeek-V4.1-Flash-1017-Basalt',
     hfUrl: 'https://huggingface.co/jesdga/DeepSeek-V4.1-Flash-1017-Basalt',
@@ -179,6 +201,7 @@ export const CATALOG: CatalogModel[] = [
   },
   {
     id: 'hy4-flash',
+    kvFormats: { supported: ['fp16', 'fp8', 'f32'], default: 'fp16' },
     name: 'Hy4-flash',
     repo: 'jesdga/Hy4-flash-Basalt',
     hfUrl: 'https://huggingface.co/jesdga/Hy4-flash-Basalt',
@@ -197,6 +220,7 @@ export const CATALOG: CatalogModel[] = [
   },
   {
     id: 'ernie55-flash',
+    kvFormats: { supported: ['fp8', 'fp16'], default: 'fp8' },
     name: 'ERNIE-5.5-Flash',
     repo: 'florian862-art/ERNIE-5.5-Flash-Preview-Basalt',
     hfUrl: 'https://huggingface.co/florian862-art/ERNIE-5.5-Flash-Preview-Basalt',

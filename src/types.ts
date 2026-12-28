@@ -22,7 +22,7 @@ export interface Settings {
     alias: string;
     file: string;
     repo: string;
-    kv: 'int8' | 'fp8' | 'fp16';
+    kv: 'fp16' | 'fp8' | 'int8' | 'nvfp4' | 'k8v4' | 'k8v5' | 'f32';
     maxContext: number;
     vision?: 'off' | 'dynamic' | 'gpu0' | 'cpu';
   }[];

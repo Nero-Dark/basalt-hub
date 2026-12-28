@@ -35,7 +35,7 @@ export interface ActivatedModel {
   alias: string;
   file: string; // file name inside modelsDir
   repo: string;
-  kv: 'int8' | 'fp8' | 'fp16';
+  kv: 'fp16' | 'fp8' | 'int8' | 'nvfp4' | 'k8v4' | 'k8v5' | 'f32';
   maxContext: number;
   /** Basalt "vision" model setting: 'gpu0' maps to the GPU number 0 in the config. */
   vision?: 'off' | 'dynamic' | 'gpu0' | 'cpu';
@@ -90,7 +90,11 @@ function sanitizeActivatedModel(src: unknown): ActivatedModel | null {
     alias: e.alias,
     file: e.file,
     repo: e.repo,
-    kv: e.kv === 'fp8' ? 'fp8' : e.kv === 'fp16' ? 'fp16' : 'int8',
+    kv:
+      typeof e.kv === 'string' &&
+      (['fp16', 'fp8', 'int8', 'nvfp4', 'k8v4', 'k8v5', 'f32'] as string[]).includes(e.kv)
+        ? (e.kv as ActivatedModel['kv'])
+        : 'int8',
     maxContext: typeof e.maxContext === 'number' && Number.isFinite(e.maxContext) ? e.maxContext : 8192,
   };
   if (e.vision === 'off' || e.vision === 'dynamic' || e.vision === 'gpu0' || e.vision === 'cpu') out.vision = e.vision;
