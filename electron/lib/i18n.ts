@@ -137,6 +137,12 @@ const DICT: Record<string, [string, string, string, string]> = {
     'No hay ningún modelo seleccionado. Abra «Modelos» y active uno para el servidor.',
     '未选择任何模型。请打开“模型”，为服务器启用一个。',
   ],
+  'integrations.opencodeParseError': [
+    'The opencode config file exists but is not valid JSON. Fix it first — Basalt Hub did not touch it.',
+    'Файл конфига opencode существует, но это не валидный JSON. Сначала поправьте его — Basalt Hub его не трогал.',
+    'El archivo de config de opencode existe pero no es JSON válido. Corríjelo primero: Basalt Hub no lo ha tocado.',
+    '配置文件 opencode 存在，但不是有效的 JSON。请先修复它——Basalt Hub 没有改动它。',
+  ],
 
   // engine benchmark
   'bench.engineDown': [

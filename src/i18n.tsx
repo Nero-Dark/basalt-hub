@@ -552,10 +552,16 @@ const D: Record<string, Entry> = {
   'integrations.openConfig': ['Open config', 'Открыть конфиг', 'Abrir config', '打开配置'],
   'integrations.applyOk': ['Written to {0}. Restart opencode (or run /models) to see the local models.', 'Записано в {0}. Перезапустите opencode (или выполните /models), чтобы увидеть локальные модели.', 'Escrito en {0}. Reinicia opencode (o ejecuta /models) para ver los modelos locales.', '已写入 {0}。重启 opencode（或运行 /models）即可看到本地模型。'],
   'integrations.opencodeDesc': [
-    'Adds a "basalt" provider pointing at the local server. Existing keys in your opencode config are kept — only the provider.basalt entry is written.',
-    'Добавляет провайдера «basalt», указывающий на локальный сервер. Остальные ключи вашего конфига opencode сохраняются — запись затрагивает только provider.basalt.',
-    'Añade un proveedor «basalt» que apunta al servidor local. Las claves existentes de tu config de opencode se conservan — solo se escribe la entrada provider.basalt.',
-    '添加指向本地服务器的 "basalt" 提供商。你的 opencode 配置中现有的键会保留——只写入 provider.basalt 条目。',
+    'Adds a "basalt" provider pointing at the local server in the current opencode schema. Existing keys are kept, models you added by hand stay, and old V1 blocks are migrated.',
+    'Добавляет провайдера «basalt» в актуальной схеме opencode. Существующие ключи сохраняются, вручную добавленные модели остаются, старые V1-блоки мигрируют.',
+    'Añade un proveedor «basalt» con el esquema actual de opencode. Las claves existentes se conservan, los modelos añadidos manualmente quedan y los bloques V1 antiguos se migran.',
+    '按 opencode 当前模式添加指向本地服务器的 "basalt" 提供商。现有键保留、手动添加的模型保留、旧 V1 块自动迁移。',
+  ],
+  'integrations.opencodeParseError': [
+    'The opencode config file exists but is not valid JSON. Fix it first — Basalt Hub did not touch it.',
+    'Файл конфига opencode существует, но это не валидный JSON. Сначала поправьте его — Basalt Hub его не трогал.',
+    'El archivo de config de opencode existe pero no es JSON válido. Corríjelo primero: Basalt Hub no lo ha tocado.',
+    '配置文件 opencode 存在，但不是有效的 JSON。请先修复它——Basalt Hub 没有改动它。',
   ],
   'integrations.opencodeUsage': [
     'In opencode, use the models: {0} (for example, set "model" in the config or pick it via /models).',

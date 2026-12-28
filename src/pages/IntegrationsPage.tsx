@@ -71,14 +71,16 @@ export default function IntegrationsPage({
     </div>
   );
 
+  // current opencode V2 schema: providers.<id> with package/settings/headers/models
   const opencodeConfig = JSON.stringify(
     {
       $schema: 'https://opencode.ai/config.json',
-      provider: {
+      providers: {
         basalt: {
-          npm: '@ai-sdk/openai-compatible',
+          package: '@ai-sdk/openai-compatible',
           name: 'Basalt (local)',
-          options: { baseURL: baseUrl, apiKey },
+          settings: { baseURL: baseUrl },
+          headers: { Authorization: `Bearer ${apiKey}` },
           models: Object.fromEntries(modelList.map((a) => [a, { name: `${a} (Basalt local)` }])),
         },
       },

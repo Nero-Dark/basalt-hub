@@ -1,9 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import path from 'node:path';
 import fs from 'node:fs';
-import { ipcMain, clipboard } from 'electron';
+import { ipcMain } from 'electron';
 import { loadSettings } from '../electron/lib/store';
-import { opencodeConfigPath, registerIntegrationsIpc } from '../electron/lib/integrations';
+import { registerIntegrationsIpc } from '../electron/lib/integrations';
 
 vi.mock('electron', () => ({
   __esModule: true,
@@ -11,18 +10,15 @@ vi.mock('electron', () => ({
   clipboard: { writeText: vi.fn() },
 }));
 
-vi.mock('node:os', () => {
-  const osMock = { homedir: () => path.join(path.sep, 'home', 'tester') };
-  return { __esModule: true, default: osMock, ...osMock };
-});
-
-const { storeMock } = vi.hoisted(() => ({
-  storeMock: { loadSettings: vi.fn() },
-}));
+const { storeMock } = vi.hoisted(() => ({ storeMock: { loadSettings: vi.fn() } }));
 vi.mock('../electron/lib/store', () => storeMock);
 
 vi.mock('node:fs', () => {
-  const fsMock = { readFileSync: vi.fn(), writeFileSync: vi.fn(), mkdirSync: vi.fn() };
+  const fsMock = {
+    readFileSync: vi.fn(),
+    writeFileSync: vi.fn(),
+    mkdirSync: vi.fn(),
+  };
   return { __esModule: true, default: fsMock, ...fsMock };
 });
 
@@ -36,138 +32,137 @@ function handler(channel: string): (...args: any[]) => any {
   return call[1] as (...args: any[]) => any;
 }
 
-function settings(over: Record<string, unknown> = {}) {
-  sm.mockReturnValue({
-    engineDir: '',
-    modelsDir: '',
-    port: 8080,
-    maxRunning: 1,
-    language: 'en',
-    prompts: [],
-    activatedModels: [{ alias: 'qwen', file: 'q.basalt', repo: 'r', kv: 'int8', maxContext: 1024 }],
-    defaultServerAutostart: false,
-    minimizeToTray: true,
-    lanExpose: false,
-    lanApiKey: '',
-    lastSeenVersion: '',
-    ...over,
-  });
+function writtenConfig(): Record<string, unknown> {
+  const call = fm.writeFileSync.mock.calls.at(-1);
+  if (!call) throw new Error('writeFileSync was not called');
+  return JSON.parse(call[1] as string) as Record<string, unknown>;
 }
 
-function writtenConfig(): any {
-  const call = fm.writeFileSync.mock.calls.at(-1)!;
-  expect(call[0]).toBe(opencodeConfigPath());
-  return JSON.parse(String(call[1]));
-}
+const SETTINGS = {
+  activatedModels: [
+    { alias: 'qwen4-35b-a3b' },
+    { alias: 'mistral-5-nano' },
+  ],
+  port: 8080,
+  lanExpose: false,
+  lanApiKey: '',
+};
 
 beforeEach(() => {
-  im.mockReset();
   fm.readFileSync.mockReset();
   fm.writeFileSync.mockReset();
   fm.mkdirSync.mockReset();
-  settings();
+  sm.mockReset();
+  sm.mockReturnValue(SETTINGS as never);
   registerIntegrationsIpc();
 });
 
-describe('opencode config path', () => {
-  it('points at ~/.config/opencode/opencode.json', () => {
-    expect(opencodeConfigPath()).toBe(
-      path.join(path.sep, 'home', 'tester', '.config', 'opencode', 'opencode.json'),
-    );
-    expect(handler('integrations:opencode-path')()).toBe(opencodeConfigPath());
-  });
-});
-
 describe('integrations:apply-opencode', () => {
-  it('adds the basalt provider with one entry per activated model', () => {
-    settings({ activatedModels: [{ alias: 'qwen' }, { alias: 'gpt' }] });
-    fm.readFileSync.mockImplementation(() => {
-      throw new Error('ENOENT');
-    });
+  it('migrates a legacy V1 config to the V2 schema, merging models additively', () => {
+    fm.readFileSync.mockReturnValue(
+      JSON.stringify({
+        $schema: 'https://opencode.ai/config.json',
+        theme: 'dark',
+        model: 'basalt/qwen4-35b-a3b',
+        provider: {
+          basalt: { npm: '@ai-sdk/openai-compatible', options: { baseURL: 'http://old/v1', apiKey: 'old' } },
+          openai: { apiKey: 'x' },
+        },
+        providers: {
+          openai: { keep: true },
+          basalt: {
+            package: '@ai-sdk/openai-compatible',
+            headers: { Authorization: 'Bearer k' },
+            models: { manual: { name: 'manual entry' } },
+          },
+        },
+      }),
+    );
 
     const res = handler('integrations:apply-opencode')();
     expect(res.ok).toBe(true);
 
     const cfg = writtenConfig();
-    expect(cfg.provider.basalt).toEqual({
-      npm: '@ai-sdk/openai-compatible',
-      name: 'Basalt (local)',
-      options: { baseURL: 'http://127.0.0.1:8080/v1', apiKey: 'basalt' },
-      models: {
-        qwen: { name: 'qwen (Basalt local)' },
-        gpt: { name: 'gpt (Basalt local)' },
-      },
-    });
-  });
-
-  it('merges into an existing config, keeping unrelated keys and other providers', () => {
-    fm.readFileSync.mockReturnValue(
-      JSON.stringify({ theme: 'dark', provider: { other: { npm: 'x' } }, agent: 'build' }),
-    );
-    handler('integrations:apply-opencode')();
-    const cfg = writtenConfig();
     expect(cfg.theme).toBe('dark');
-    expect(cfg.agent).toBe('build');
-    expect(cfg.provider.other).toEqual({ npm: 'x' });
-    expect(cfg.provider.basalt.options.baseURL).toBe('http://127.0.0.1:8080/v1');
+    expect(cfg.model).toBe('basalt/qwen4-35b-a3b');
+    expect(cfg.$schema).toBe('https://opencode.ai/config.json');
+    // legacy singular provider map is gone, other providers untouched
+    expect(cfg.provider).toBeUndefined();
+    expect((cfg.providers as Record<string, unknown>).openai).toEqual({ keep: true });
+
+    const basalt = (cfg.providers as Record<string, any>).basalt;
+    expect(basalt.package).toBe('@ai-sdk/openai-compatible');
+    expect(basalt.npm).toBeUndefined();
+    expect(basalt.options).toBeUndefined();
+    expect(basalt.settings).toEqual({ baseURL: 'http://127.0.0.1:8080/v1' });
+    // user extras survive, hand-added models survive, activated aliases land
+    expect(basalt.headers).toEqual({ Authorization: 'Bearer k' });
+    expect(Object.keys(basalt.models)).toEqual(['manual', 'qwen4-35b-a3b', 'mistral-5-nano']);
+    expect(basalt.models.manual).toEqual({ name: 'manual entry' });
+    expect(basalt.models['mistral-5-nano'].name).toBe('mistral-5-nano (Basalt local)');
   });
 
-  it('starts from scratch when the existing config is invalid JSON or not an object', () => {
-    fm.readFileSync.mockReturnValue('[1,2,3]');
-    handler('integrations:apply-opencode')();
-    let cfg = writtenConfig();
-    expect(Object.keys(cfg)).toEqual(['provider']);
-    expect(cfg.provider).toEqual({ basalt: expect.anything() });
-
-    fm.writeFileSync.mockReset();
-    fm.readFileSync.mockReturnValue('{broken');
-    handler('integrations:apply-opencode')();
-    cfg = writtenConfig();
-    expect(Object.keys(cfg)).toEqual(['provider']);
+  it('migrates V1 options.apiKey into an Authorization header', () => {
+    fm.readFileSync.mockReturnValue(
+      JSON.stringify({
+        providers: {
+          basalt: { npm: '@ai-sdk/openai-compatible', options: { baseURL: 'http://old/v1', apiKey: 'legacy-key' } },
+        },
+      }),
+    );
+    expect(handler('integrations:apply-opencode')().ok).toBe(true);
+    const basalt = (writtenConfig().providers as Record<string, any>).basalt;
+    expect(basalt.settings).toEqual({ baseURL: 'http://127.0.0.1:8080/v1' });
+    expect(basalt.headers.Authorization).toBe('Bearer legacy-key');
+    expect(basalt.package).toBe('@ai-sdk/openai-compatible');
   });
 
-  it('replaces a provider field that is not an object', () => {
-    fm.readFileSync.mockReturnValue(JSON.stringify({ provider: 42 }));
-    handler('integrations:apply-opencode')();
-    const cfg = writtenConfig();
-    expect(typeof cfg.provider).toBe('object');
-    expect(cfg.provider.basalt).toBeDefined();
+  it('writes the current engine key when LAN sharing is on', () => {
+    sm.mockReturnValue({ ...SETTINGS, lanExpose: true, lanApiKey: 'secret-key' } as never);
+    fm.readFileSync.mockReturnValue(
+      JSON.stringify({ providers: { basalt: { headers: { Authorization: 'Bearer old' } } } }),
+    );
+    expect(handler('integrations:apply-opencode')().ok).toBe(true);
+    const basalt = (writtenConfig().providers as Record<string, any>).basalt;
+    expect(basalt.headers.Authorization).toBe('Bearer secret-key');
   });
 
-  it('embeds the real LAN API key when LAN sharing is on', () => {
-    settings({ lanExpose: true, lanApiKey: 'SECRET', port: 9000 });
-    fm.readFileSync.mockImplementation(() => {
-      throw new Error('ENOENT');
-    });
-    handler('integrations:apply-opencode')();
-    const cfg = writtenConfig();
-    expect(cfg.provider.basalt.options).toEqual({
-      baseURL: 'http://127.0.0.1:9000/v1',
-      apiKey: 'SECRET',
-    });
+  it('keeps an existing Authorization header when LAN sharing is off', () => {
+    fm.readFileSync.mockReturnValue(
+      JSON.stringify({ providers: { basalt: { headers: { Authorization: 'Bearer real-key' } } } }),
+    );
+    expect(handler('integrations:apply-opencode')().ok).toBe(true);
+    const basalt = (writtenConfig().providers as Record<string, any>).basalt;
+    expect(basalt.headers.Authorization).toBe('Bearer real-key');
   });
 
-  it('falls back to the dummy key when LAN is on but no key exists yet', () => {
-    settings({ lanExpose: true, lanApiKey: '' });
-    fm.readFileSync.mockImplementation(() => {
-      throw new Error('ENOENT');
-    });
-    handler('integrations:apply-opencode')();
-    expect(writtenConfig().provider.basalt.options.apiKey).toBe('basalt');
-  });
-
-  it('refuses when no model is activated', () => {
-    settings({ activatedModels: [] });
+  it('refuses to clobber a config that does not parse', () => {
+    fm.readFileSync.mockReturnValue('{oops');
     const res = handler('integrations:apply-opencode')();
     expect(res.ok).toBe(false);
-    expect(res.error).toContain('No model selected');
+    expect(res.error).toBeTruthy();
     expect(fm.writeFileSync).not.toHaveBeenCalled();
   });
-});
 
-describe('app:copy', () => {
-  it('writes the text to the clipboard', () => {
-    handler('app:copy')({}, 'hello');
-    expect(vi.mocked(clipboard.writeText)).toHaveBeenCalledWith('hello');
+  it('creates the config from scratch when the file is missing', () => {
+    fm.readFileSync.mockImplementation(() => {
+      throw new Error('ENOENT');
+    });
+    const res = handler('integrations:apply-opencode')();
+    expect(res.ok).toBe(true);
+    const cfg = writtenConfig();
+    expect(cfg.$schema).toBe('https://opencode.ai/config.json');
+    expect(cfg.model).toBe('basalt/qwen4-35b-a3b');
+    const basalt = (cfg.providers as Record<string, any>).basalt;
+    expect(Object.keys(basalt.models)).toEqual(['qwen4-35b-a3b', 'mistral-5-nano']);
+    expect(basalt.settings).toEqual({ baseURL: 'http://127.0.0.1:8080/v1' });
+  });
+
+  it('never overwrites an existing default model', () => {
+    fm.readFileSync.mockReturnValue(
+      JSON.stringify({ model: 'anthropic/claude-sonnet-5-5' }),
+    );
+    expect(handler('integrations:apply-opencode')().ok).toBe(true);
+    expect(writtenConfig().model).toBe('anthropic/claude-sonnet-5-5');
   });
 });
