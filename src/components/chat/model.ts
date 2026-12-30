@@ -79,6 +79,16 @@ export function appendStreamChunk(prev: ChatMessage[], chunk: ChatChunk): ChatMe
 }
 
 /**
+ * One-line preview of a reply for the system notification: collapse all
+ * whitespace runs, trim, and cut to `limit` characters with an ellipsis.
+ * Blank input gives '' — the caller then falls back to a generic body.
+ */
+export function replyPreview(text: string, limit = 140): string {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  return flat.length > limit ? `${flat.slice(0, limit).trimEnd()}…` : flat;
+}
+
+/**
  * Compact token count for badges and list rows: 999 -> '999', 1234 -> '1.2K',
  * 1_500_000 -> '1.5M' (one decimal, K/M suffixes).
  */

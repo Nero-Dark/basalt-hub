@@ -212,6 +212,15 @@ function AppInner() {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
+  // clicking the "reply finished" system notification: the main process
+  // restored the window and asks the renderer to switch to the chat tab
+  useEffect(() => {
+    const off = window.basalt.onNavigate((p: string) => {
+      if (p === 'chat') setPage('chat');
+    });
+    return off;
+  }, []);
+
   const refreshSettings = useCallback(async () => {
     const s = (await window.basalt.getSettings()) as Settings;
     setSettings(s);
@@ -394,7 +403,12 @@ function AppInner() {
               unsent input all survive tab switches */}
           {chatVisited && (
             <div style={{ display: page === 'chat' ? 'contents' : 'none' }}>
-              <ChatPage settings={settings} serverStatus={serverStatus} goSetup={() => setPage('setup')} />
+              <ChatPage
+                settings={settings}
+                serverStatus={serverStatus}
+                goSetup={() => setPage('setup')}
+                active={page === 'chat'}
+              />
             </div>
           )}
           {page === 'server' && (

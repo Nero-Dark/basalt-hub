@@ -9,6 +9,10 @@ Dates are the dates of the corresponding git tags.
 
 ## [1.3.4] - 2026-12-30
 
+### Added
+
+- System notification when a reply finishes while the chat is not on screen: another tab is active, the window is minimized or the app is unfocused. The notification carries the start of the answer; clicking it restores the window and navigates back to the chat. A reply stopped with the Stop button never notifies.
+
 ### Fixed
 
 - Chat state survives tab switches: the chat page stays mounted (hidden) after the first visit instead of unmounting, so the open conversation, the unsent input and a reply that is still streaming are all kept. Streamed chunks keep recording while the chat is hidden, and the conversation persists when the reply finishes, even from another tab. Previously the request and the streaming answer vanished from the view while the engine kept generating.

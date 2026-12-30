@@ -133,9 +133,12 @@ const api = {
     ipcRenderer.invoke('chat:title', req),
   onChatChunk: (cb: (c: { kind: 'text' | 'reasoning'; text: string }) => void) =>
     on('chat:chunk', cb),
-  onChatDone: (cb: (info: { tokensPerSec?: number; totalTokens?: number; promptTokens?: number; completionTokens?: number }) => void) =>
+  onChatDone: (cb: (info: { tokensPerSec?: number; totalTokens?: number; promptTokens?: number; completionTokens?: number; stopped?: boolean }) => void) =>
     on('chat:done', cb),
   onChatError: (cb: (err: string) => void) => on('chat:error', cb),
+  // system notification for a reply that finished while the chat was not on
+  // screen; the renderer composes the localized title/body
+  chatNotifyDone: (req: { title: string; body: string }) => ipcRenderer.invoke('chat:notifyDone', req),
 
   // conversations
   listConversations: () => ipcRenderer.invoke('conv:list'),
@@ -160,6 +163,9 @@ const api = {
   getLoginItem: () => ipcRenderer.invoke('app:get-login-item'),
   setLoginItem: (open: boolean) => ipcRenderer.invoke('app:set-login-item', open),
   setMinimizeTray: (open: boolean) => ipcRenderer.invoke('app:set-minimize-tray', open),
+  // navigation request from the main process (e.g. clicking the "reply
+  // finished" notification restores the window and asks for the chat tab)
+  onNavigate: (cb: (page: string) => void) => on('app:navigate', cb),
 
   // integrations
   applyOpencode: () => ipcRenderer.invoke('integrations:apply-opencode'),

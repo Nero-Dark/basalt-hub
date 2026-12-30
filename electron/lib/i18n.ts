@@ -205,8 +205,6 @@ const DICT: Record<string, [string, string, string, string]> = {
   // notifications
   'notify.downloadTitle': ['Basalt Hub', 'Basalt Hub', 'Basalt Hub', 'Basalt Hub'],
   'notify.downloadBody': ['Model download finished: {0}', 'Загрузка модели завершена: {0}', 'Descarga del modelo finalizada: {0}', '模型下载完成：{0}'],
-  'notify.genTitle': ['Basalt Hub', 'Basalt Hub', 'Basalt Hub', 'Basalt Hub'],
-  'notify.genBody': ['The response is ready', 'Ответ готов', 'La respuesta está lista', '回复已就绪'],
 
   // chat attachments (file reading)
   'files.pdfNoText': [

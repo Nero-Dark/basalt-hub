@@ -871,6 +871,10 @@ const D: Record<string, Entry> = {
   'chat.saveEdit': ['Save & resend', 'Сохранить и отправить', 'Guardar y reenviar', '保存并重新发送'],
   'chat.cancelEdit': ['Cancel', 'Отмена', 'Cancelar', '取消'],
 
+  // chat: system notification when a reply finishes out of view
+  'chat.notifyTitle': ['Response ready', 'Ответ готов', 'Respuesta lista', '回复已就绪'],
+  'chat.notifyBody': ['New reply in the conversation', 'Новый ответ в диалоге', 'Nueva respuesta en la conversación', '对话中有新回复'],
+
   // chat: system prompt
   'chat.promptBtn': ['Prompt', 'Промпт', 'Prompt', '提示词'],
   'chat.promptTitle': ['System prompt — sets the model behaviour in this conversation', 'Системный промпт — задаёт поведение модели в этом диалоге', 'Prompt de sistema — define el comportamiento del modelo en esta conversación', '系统提示词——设定模型在此对话中的行为'],

@@ -57,6 +57,29 @@ export function registerChatIpc(getWin: () => BrowserWindow | null) {
     return true;
   });
 
+  // "Reply finished" system notification. The renderer decides WHEN to fire it
+  // (the reply completed while the chat was not on screen: another tab active,
+  // window minimized or unfocused) and sends the localized text; a click
+  // restores the window and jumps back to the chat tab.
+  ipcMain.handle('chat:notifyDone', (_e, req: { title: string; body: string }) => {
+    const title = typeof req?.title === 'string' ? req.title : '';
+    const body = typeof req?.body === 'string' ? req.body : '';
+    try {
+      const n = new Notification({ title, body });
+      n.on('click', () => {
+        const w = getWin();
+        if (!w || w.isDestroyed()) return;
+        if (w.isMinimized()) w.restore();
+        w.focus();
+        w.webContents.send('app:navigate', 'chat');
+      });
+      n.show();
+    } catch {
+      /* no notification daemon (e.g. headless Linux) */
+    }
+    return true;
+  });
+
   ipcMain.handle(
     'chat:send',
     async (
@@ -134,19 +157,12 @@ export function registerChatIpc(getWin: () => BrowserWindow | null) {
             promptTokens,
             completionTokens,
           });
-          // long answers deserve a ping when the user has switched away
-          const win = getWin();
-          if (elapsed >= 10 && win && !win.isDestroyed() && !win.isFocused()) {
-            try {
-              new Notification({ title: tMain('notify.genTitle'), body: tMain('notify.genBody') }).show();
-            } catch {
-              /* no notification daemon (e.g. headless Linux) */
-            }
-          }
         } catch (err) {
           const name = (err as Error).name;
           if (name === 'AbortError') {
-            emit(getWin, 'chat:done', {});
+            // stopped on purpose (the Stop button) — the renderer skips the
+            // "reply ready" notification for a stopped stream
+            emit(getWin, 'chat:done', { stopped: true });
           } else {
             emit(getWin, 'chat:error', (err as Error).message || String(err));
           }

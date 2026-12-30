@@ -21,16 +21,24 @@ const CHANGELOG: ChangelogEntry[] = [
     notes: {
       en: `### 🐛 The chat survives tab switches
 
-Switching to another tab used to tear the chat page down: the request you just sent and the reply that was streaming in both vanished from the view, while the engine kept generating in the background. The chat now stays alive while hidden. Come back and everything is still there, and a reply that finishes on another tab is saved to the conversation as usual.`,
+Switching to another tab used to tear the chat page down: the request you just sent and the reply that was streaming in both vanished from the view, while the engine kept generating in the background. The chat now stays alive while hidden. Come back and everything is still there, and a reply that finishes on another tab is saved to the conversation as usual.
+
+Also new: a system notification arrives when a reply finishes while you have left the chat tab, minimized the window or switched to another application. It carries the start of the answer; clicking it restores the window and jumps back to the chat. A reply you stopped with the Stop button stays silent.`,
       ru: `### 🐛 Чат переживает переключение вкладок
 
-Раньше любое переключение вкладок разрушало чат: отправленный запрос и только что начавший ответ исчезали с экрана, хотя движок продолжал генерацию в фоне. Теперь чат остаётся живым, пока скрыт: после возвращения всё на месте, а ответ, закончившийся на другой вкладке, сохраняется в диалог как обычно.`,
+Раньше любое переключение вкладок разрушало чат: отправленный запрос и только что начавший ответ исчезали с экрана, хотя движок продолжал генерацию в фоне. Теперь чат остаётся живым, пока скрыт: после возвращения всё на месте, а ответ, закончившийся на другой вкладке, сохраняется в диалог как обычно.
+
+Ещё одно новшество: по окончании генерации придёт системное уведомление, если ты ушёл с вкладки чата, свернул окно или переключился в другое приложение. В уведомлении будет начало ответа; щелчок по нему разворачивает окно и возвращает в чат. Вручную остановленный ответ молчит.`,
       es: `### 🐛 El chat sobrevive a los cambios de pestaña
 
-Cambiar de pestaña desmontaba la página del chat: la petición que acababas de enviar y la respuesta que se estaba generando desaparecían de la vista, mientras el motor seguía trabajando en segundo plano. Ahora el chat permanece vivo aunque esté oculto: al volver, todo sigue en su sitio, y una respuesta que termine en otra pestaña se guarda en la conversación con normalidad.`,
+Cambiar de pestaña desmontaba la página del chat: la petición que acababas de enviar y la respuesta que se estaba generando desaparecían de la vista, mientras el motor seguía trabajando en segundo plano. Ahora el chat permanece vivo aunque esté oculto: al volver, todo sigue en su sitio, y una respuesta que termine en otra pestaña se guarda en la conversación con normalidad.
+
+Además: llega una notificación del sistema cuando una respuesta termina mientras has dejado la pestaña del chat, minimizado la ventana o cambiado a otra aplicación. Lleva el inicio de la respuesta; al hacer clic se restaura la ventana y vuelve al chat. Una respuesta detenida con el botón de detener se queda en silencio.`,
       zh: `### 🐛 切换标签页后聊天不再丢失
 
-以前切换标签页会把聊天页面整个卸载：刚发出的请求和正在生成的回复都会从视图中消失，而引擎仍在后台继续生成。现在聊天页面在隐藏期间保持存活：切换回来时一切都还在，在其他标签页期间完成的回复也会照常保存到对话中。`,
+以前切换标签页会把聊天页面整个卸载：刚发出的请求和正在生成的回复都会从视图中消失，而引擎仍在后台继续生成。现在聊天页面在隐藏期间保持存活：切换回来时一切都还在，在其他标签页期间完成的回复也会照常保存到对话中。
+
+另外：当回复完成时，如果你已离开聊天标签页、最小化了窗口或切换到了其他应用，会弹出系统通知，内容包含回复的开头。点击通知会恢复窗口并回到聊天。手动停止的回复不会弹出通知。`,
     },
   },
   {

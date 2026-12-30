@@ -11,6 +11,7 @@ import {
   appendStreamChunk,
   filterConversations,
   sortByPinned,
+  replyPreview,
   type ChatMessage,
   type Conversation,
 } from '../src/components/chat/model';
@@ -183,6 +184,32 @@ describe('appendStreamChunk', () => {
     const next = appendStreamChunk(prev, { kind: 'text', text: '!' });
     expect(next.slice(0, 3)).toEqual(prev.slice(0, 3));
     expect(next[3].content).toBe('a2!');
+  });
+});
+
+describe('replyPreview (system-notification body)', () => {
+  it('collapses whitespace runs and trims the edges', () => {
+    expect(replyPreview('  Раз\n\n  ответ\tтекст  ')).toBe('Раз ответ текст');
+  });
+
+  it('passes short replies through untouched', () => {
+    expect(replyPreview('Короткий ответ')).toBe('Короткий ответ');
+  });
+
+  it('cuts long replies at the limit and adds an ellipsis', () => {
+    const out = replyPreview('x'.repeat(200), 100);
+    expect(out).toHaveLength(101);
+    expect(out.endsWith('…')).toBe(true);
+    expect(out.slice(0, 100)).toBe('x'.repeat(100));
+  });
+
+  it('trims trailing whitespace introduced by the cut', () => {
+    expect(replyPreview(`${'y'.repeat(99)} zzz`, 100)).toBe(`${'y'.repeat(99)}…`);
+  });
+
+  it('returns an empty string for blank input (the caller falls back)', () => {
+    expect(replyPreview('')).toBe('');
+    expect(replyPreview('  \n\t ')).toBe('');
   });
 });
 

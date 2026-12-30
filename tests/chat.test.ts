@@ -3,11 +3,28 @@ import { ipcMain } from 'electron';
 import { loadSettings, engineAuthHeaders, type AppSettings } from '../electron/lib/store';
 import { completionOnce, registerChatIpc } from '../electron/lib/chat';
 
+/** Captures every Notification instance so tests can inspect the title/body
+ *  and fire the click handler. */
+const { notifSpy } = vi.hoisted(() => ({
+  notifSpy: {
+    instances: [] as { opts: { title: string; body: string }; handlers: Record<string, () => void> }[],
+  },
+}));
+
 vi.mock('electron', () => ({
   __esModule: true,
   ipcMain: { handle: vi.fn() },
   Notification: class {
+    opts: { title: string; body: string };
+    handlers: Record<string, () => void> = {};
+    constructor(opts: { title: string; body: string }) {
+      this.opts = opts;
+      notifSpy.instances.push(this);
+    }
     show() {}
+    on(ev: string, cb: () => void) {
+      this.handlers[ev] = cb;
+    }
   },
 }));
 
@@ -49,6 +66,9 @@ function handler(channel: string): (...args: any[]) => any {
 }
 
 let fetchMock: ReturnType<typeof vi.fn>;
+// the window getter handed to registerChatIpc — tests set it to a fake window
+// when they need webContents.send / focus / restore behaviour
+let winMock: any;
 
 beforeEach(() => {
   fetchMock = vi.fn();
@@ -56,9 +76,11 @@ beforeEach(() => {
   im.mockReset();
   sm.mockReset();
   em.mockReset();
+  notifSpy.instances.length = 0;
+  winMock = null;
   sm.mockReturnValue({ port: 8080, language: 'en', lanExpose: false, lanApiKey: '' } as AppSettings);
   em.mockReturnValue({});
-  registerChatIpc(() => null);
+  registerChatIpc(() => winMock);
 });
 
 afterEach(() => {
@@ -215,5 +237,65 @@ describe('chat:title (title tidy-up)', () => {
     const res = await handler('chat:title')({}, { model: 'm', userText: 'u', replyText: 'r' });
     expect(res.ok).toBe(false);
     expect(res.error).toBe('empty completion');
+  });
+});
+
+describe('chat:notifyDone (system notification)', () => {
+  it('shows a notification with the title and body composed by the renderer', async () => {
+    await handler('chat:notifyDone')({}, { title: 'T', body: 'B preview' });
+    expect(notifSpy.instances).toHaveLength(1);
+    expect(notifSpy.instances[0].opts).toEqual({ title: 'T', body: 'B preview' });
+  });
+
+  it('clicking it restores a minimized window and navigates back to the chat', async () => {
+    const win = {
+      isDestroyed: () => false,
+      isMinimized: () => true,
+      restore: vi.fn(),
+      focus: vi.fn(),
+      webContents: { send: vi.fn() },
+    };
+    winMock = win;
+    await handler('chat:notifyDone')({}, { title: 'T', body: 'B' });
+    notifSpy.instances[0].handlers.click();
+    expect(win.restore).toHaveBeenCalledTimes(1);
+    expect(win.focus).toHaveBeenCalledTimes(1);
+    expect(win.webContents.send).toHaveBeenCalledWith('app:navigate', 'chat');
+  });
+
+  it('does not restore a window that is already visible', async () => {
+    const win = {
+      isDestroyed: () => false,
+      isMinimized: () => false,
+      restore: vi.fn(),
+      focus: vi.fn(),
+      webContents: { send: vi.fn() },
+    };
+    winMock = win;
+    await handler('chat:notifyDone')({}, { title: 'T', body: 'B' });
+    notifSpy.instances[0].handlers.click();
+    expect(win.restore).not.toHaveBeenCalled();
+    expect(win.focus).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a click when the window is gone', async () => {
+    winMock = { isDestroyed: () => true };
+    await handler('chat:notifyDone')({}, { title: 'T', body: 'B' });
+    expect(() => notifSpy.instances[0].handlers.click()).not.toThrow();
+  });
+});
+
+describe('chat:send (stream lifecycle)', () => {
+  it('marks an aborted stream as stopped so the UI skips the notification', async () => {
+    const win = { isDestroyed: () => false, webContents: { send: vi.fn() } };
+    winMock = win;
+    fetchMock.mockRejectedValue(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+    const res = await handler('chat:send')({}, { model: 'm', messages: [] });
+    expect(res).toEqual({ ok: true });
+    await vi.waitFor(() => {
+      expect(win.webContents.send.mock.calls.some((c) => c[0] === 'chat:done')).toBe(true);
+    });
+    const done = win.webContents.send.mock.calls.find((c) => c[0] === 'chat:done');
+    expect(done?.[1]).toEqual({ stopped: true });
   });
 });

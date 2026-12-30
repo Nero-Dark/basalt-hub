@@ -58,6 +58,7 @@ import {
   uid,
   accumulateTokens,
   fmtTokens,
+  replyPreview,
   type ChatMessage,
   type Conversation,
   type TokenUsage,
@@ -148,10 +149,16 @@ export default function ChatPage({
   settings,
   serverStatus,
   goSetup,
+  active,
 }: {
   settings: Settings;
   serverStatus: ServerStatus;
   goSetup: () => void;
+  /** Whether the chat tab is the currently visible page (App knows the active
+   *  tab; this page stays mounted while hidden). Drives the "reply finished"
+   *  system notification: a reply completing while another tab is active (or
+   *  the window unfocused) pings the user instead of passing silently. */
+  active: boolean;
 }) {
   const t = useT();
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -220,6 +227,12 @@ export default function ChatPage({
   const messagesRef = useRef<ChatMessage[]>([]);
   const streamingRef = useRef(false);
   const currentIdRef = useRef<string | null>(null);
+  // is the chat tab the visible page right now? (the once-registered event
+  // handlers read this when a reply finishes, to decide about the notification)
+  const activeRef = useRef(active);
+  // text of the current reply accumulated from the stream chunks — the system
+  // notification previews it; reset whenever a new stream starts
+  const replyTextRef = useRef('');
   // event handlers registered once must always reach the LATEST persist logic
   // (a plain closure would keep the mount-time state: currentId, prompt, pins…)
   const persistRef = useRef<(msgs: ChatMessage[], convId?: string) => Promise<void>>(async () => {});
@@ -244,6 +257,9 @@ export default function ChatPage({
   useEffect(() => {
     currentIdRef.current = currentId;
   }, [currentId]);
+  useEffect(() => {
+    activeRef.current = active;
+  }, [active]);
   useEffect(() => {
     docsRef.current = docs;
   }, [docs]);
@@ -361,6 +377,7 @@ export default function ChatPage({
 
     const offChunk = window.basalt.onChatChunk((c) => {
       // pure copy-then-modify updater (see model.ts) — never mutates `prev`
+      if (c.kind === 'text') replyTextRef.current += c.text;
       setMessages((prev) => appendStreamChunk(prev, c));
     });
     const offDone = window.basalt.onChatDone((info) => {
@@ -389,6 +406,15 @@ export default function ChatPage({
         maybeTitleRef.current(next);
         return next;
       });
+      // the user is not looking at the chat (another tab is active, or the
+      // window is minimized/unfocused): let a system notification deliver the
+      // finished reply. A deliberate stop (the Stop button) never pings.
+      if (!info.stopped && (!activeRef.current || !document.hasFocus())) {
+        void window.basalt.chatNotifyDone({
+          title: t('chat.notifyTitle'),
+          body: replyPreview(replyTextRef.current) || t('chat.notifyBody'),
+        });
+      }
     });
     const offErr = window.basalt.onChatError((err) => {
       setStreaming(false);
@@ -762,6 +788,8 @@ export default function ChatPage({
     // a fresh stream starts with no pending token delta (the previous reply's
     // was already consumed by persistCurrent — see tokensDeltaRef above)
     tokensDeltaRef.current = null;
+    // the notification preview collects this stream's text from scratch
+    replyTextRef.current = '';
     let id = currentId;
     if (!id) {
       id = uid();
