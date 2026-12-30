@@ -17,6 +17,23 @@ export interface ChangelogEntry {
 
 const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.3.4',
+    notes: {
+      en: `### 🐛 The chat survives tab switches
+
+Switching to another tab used to tear the chat page down: the request you just sent and the reply that was streaming in both vanished from the view, while the engine kept generating in the background. The chat now stays alive while hidden. Come back and everything is still there, and a reply that finishes on another tab is saved to the conversation as usual.`,
+      ru: `### 🐛 Чат переживает переключение вкладок
+
+Раньше любое переключение вкладок разрушало чат: отправленный запрос и только что начавший ответ исчезали с экрана, хотя движок продолжал генерацию в фоне. Теперь чат остаётся живым, пока скрыт: после возвращения всё на месте, а ответ, закончившийся на другой вкладке, сохраняется в диалог как обычно.`,
+      es: `### 🐛 El chat sobrevive a los cambios de pestaña
+
+Cambiar de pestaña desmontaba la página del chat: la petición que acababas de enviar y la respuesta que se estaba generando desaparecían de la vista, mientras el motor seguía trabajando en segundo plano. Ahora el chat permanece vivo aunque esté oculto: al volver, todo sigue en su sitio, y una respuesta que termine en otra pestaña se guarda en la conversación con normalidad.`,
+      zh: `### 🐛 切换标签页后聊天不再丢失
+
+以前切换标签页会把聊天页面整个卸载：刚发出的请求和正在生成的回复都会从视图中消失，而引擎仍在后台继续生成。现在聊天页面在隐藏期间保持存活：切换回来时一切都还在，在其他标签页期间完成的回复也会照常保存到对话中。`,
+    },
+  },
+  {
     version: '1.3.3',
     notes: {
       en: `### 🧩 KV cache: only what your model supports

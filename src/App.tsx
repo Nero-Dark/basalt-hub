@@ -179,6 +179,15 @@ function CrashBanner({ status, onGoServer }: { status: ServerStatus; onGoServer:
 function AppInner() {
   const { t, lang, setLang, syncLang } = useI18n();
   const [page, setPage] = useState<PageId>('setup');
+  // Chat stays mounted after the first visit and is hidden (display:none)
+  // while another tab is active. Unmounting it on tab switch used to drop
+  // the open conversation, the unsent input and the listeners for the
+  // streaming reply: the request and the answer vanished from the view while
+  // the engine kept generating, and the exchange was never persisted.
+  const [chatVisited, setChatVisited] = useState(false);
+  useEffect(() => {
+    if (page === 'chat') setChatVisited(true);
+  }, [page]);
   // renderer-only theme preference (localStorage, not electron settings)
   const [theme, setTheme] = useState<Theme>(() => resolveTheme(localStorage.getItem(THEME_KEY)));
   const changeTheme = useCallback((next: Theme) => {
@@ -378,8 +387,15 @@ function AppInner() {
           {page === 'models' && (
             <ModelsPage settings={settings} onSettingsChanged={onSettingsChanged} />
           )}
-          {page === 'chat' && (
-            <ChatPage settings={settings} serverStatus={serverStatus} goSetup={() => setPage('setup')} />
+          {/* Chat stays mounted after the first visit: display:contents keeps
+              it laid out exactly like a direct child of the page container
+              while it is the active page; display:none hides it WITHOUT
+              unmounting, so the conversation, the stream listeners and the
+              unsent input all survive tab switches */}
+          {chatVisited && (
+            <div style={{ display: page === 'chat' ? 'contents' : 'none' }}>
+              <ChatPage settings={settings} serverStatus={serverStatus} goSetup={() => setPage('setup')} />
+            </div>
           )}
           {page === 'server' && (
             <ServerPage

@@ -351,7 +351,12 @@ export default function ChatPage({
     window.basalt.listConversations().then((list) => {
       const convs = sortByPinned(list as Conversation[]);
       setConversations(convs);
-      if (convs.length > 0) openConversation(convs[0]);
+      // Auto-open a conversation only when none is open yet. This effect also
+      // re-runs on a language switch (t changes identity) and the page now
+      // stays mounted across tab switches — re-opening the first conversation
+      // there would yank the user out of the one they are in, dropping the
+      // unsaved exchange with it.
+      if (convs.length > 0 && !currentIdRef.current) openConversation(convs[0]);
     });
 
     const offChunk = window.basalt.onChatChunk((c) => {

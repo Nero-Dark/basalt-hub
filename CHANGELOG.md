@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Dates are the dates of the corresponding git tags.
 
+## [1.3.4] - 2026-12-30
+
+### Fixed
+
+- Chat state survives tab switches: the chat page stays mounted (hidden) after the first visit instead of unmounting, so the open conversation, the unsent input and a reply that is still streaming are all kept. Streamed chunks keep recording while the chat is hidden, and the conversation persists when the reply finishes, even from another tab. Previously the request and the streaming answer vanished from the view while the engine kept generating.
+- Auto-opening the first conversation no longer interrupts the conversation the user is in when the language is switched mid-session: the chat page's effect re-runs on a language change, and the auto-open now happens only when no conversation is open yet.
+
 ## [1.3.3] - 2026-12-28
 
 ### Added
